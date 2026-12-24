@@ -26,7 +26,7 @@ Wizard101 does almost everything on a single core, while other cores and the GPU
 ## Install it
 
 1. Close the game.
-2. Put `d3d9.dll` into the game's `Bin` folder, usually `C:\ProgramData\KingsIsle Entertainment\Wizard101\Bin`.
+2. Download [`d3d9.dll`](https://github.com/41Baloo/dudx-fps/releases/latest/download/d3d9.dll) and put it into the game's `Bin` folder, usually `C:\ProgramData\KingsIsle Entertainment\Wizard101\Bin`.
 3. Start the game as always.
 
 To remove it, close the game and delete that file.
