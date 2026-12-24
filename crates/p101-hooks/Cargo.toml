@@ -1,0 +1,30 @@
+[package]
+name = "p101-hooks"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[features]
+minimal-log = ["tracing/release_max_level_warn"]
+testing = ["dep:tempfile"]
+
+[dependencies]
+crossbeam-queue.workspace = true
+hashbrown.workspace = true
+microseh.workspace = true
+p101-engine = { path = "../p101-engine" }
+rayon-core.workspace = true
+tempfile = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+windows.workspace = true
+
+[dev-dependencies]
+p101-hooks = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true

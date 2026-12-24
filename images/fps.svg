@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 268" width="840" height="268" role="img" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif">
+<title>Wizard101 alone: 55 frames per second on average, 42 in the slowest moments. With DUDX FPS: 190 and 137.</title>
+<rect width="840" height="268" rx="12" fill="#191919"/>
+<text x="32" y="44" font-size="20" fill="#efefef" font-weight="600" text-anchor="start">Frames per second in a crowd</text>
+<rect x="32" y="63" width="12" height="12" rx="3" fill="#6e6e6e"/>
+<text x="52" y="74" font-size="14" fill="#9c9c9c" font-weight="400" text-anchor="start">Wizard101 alone</text>
+<rect x="182" y="63" width="12" height="12" rx="3" fill="#338ced"/>
+<text x="202" y="74" font-size="14" fill="#9c9c9c" font-weight="400" text-anchor="start">with DUDX FPS</text>
+<text x="32" y="133" font-size="15" fill="#efefef" font-weight="600" text-anchor="start">On average</text>
+<path d="M232.0 104.0h139.0a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-139.0z" fill="#6e6e6e"/>
+<text x="385" y="122" font-size="17" fill="#efefef" font-weight="600" text-anchor="start">55</text>
+<path d="M232.0 130.0h490.0a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-490.0z" fill="#338ced"/>
+<text x="736" y="148" font-size="17" fill="#efefef" font-weight="600" text-anchor="start">190</text>
+<text x="32" y="205" font-size="15" fill="#efefef" font-weight="600" text-anchor="start">In the slowest moments</text>
+<text x="32" y="225" font-size="13" fill="#9c9c9c" font-weight="400" text-anchor="start">the slowest 1% of all frames</text>
+<path d="M232.0 184.0h105.2a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-105.2z" fill="#6e6e6e"/>
+<text x="351.2" y="202" font-size="17" fill="#efefef" font-weight="600" text-anchor="start">42</text>
+<path d="M232.0 210.0h352.2a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-352.2z" fill="#338ced"/>
+<text x="598.2" y="228" font-size="17" fill="#efefef" font-weight="600" text-anchor="start">137</text>
+<path d="M232 96V242" stroke="#383838"/>
+</svg>

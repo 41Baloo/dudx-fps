@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 332" width="840" height="332" role="img" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif">
+<title>Alone, one core thinks, moves, sorts and draws for 18 milliseconds and makes one frame. With DUDX FPS several cores share the work and make more than three.</title>
+<rect width="840" height="332" rx="12" fill="#191919"/>
+<text x="32" y="44" font-size="20" fill="#efefef" font-weight="600" text-anchor="start">What your processor does in 18 thousandths of a second</text>
+<text x="32" y="84" font-size="15" fill="#efefef" font-weight="600" text-anchor="start">Wizard101 alone</text>
+<text x="808" y="84" font-size="15" fill="#efefef" font-weight="600" text-anchor="end">1 frame</text>
+<text x="32" y="117" font-size="14" fill="#9c9c9c" font-weight="400" text-anchor="start">one core</text>
+<path d="M196.0 100.0h606.0a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-606.0z" fill="#6e6e6e"/>
+<text x="206" y="117" font-size="13" fill="#ffffff" font-weight="600" text-anchor="start">think, move, sort and draw, one after the other</text>
+<text x="32" y="149" font-size="14" fill="#9c9c9c" font-weight="400" text-anchor="start">all other cores</text>
+<text x="206" y="149" font-size="14" fill="#9c9c9c" font-weight="400" text-anchor="start">wait</text>
+<text x="32" y="204" font-size="15" fill="#efefef" font-weight="600" text-anchor="start">With DUDX FPS</text>
+<text x="808" y="204" font-size="15" fill="#efefef" font-weight="600" text-anchor="end">more than 3 frames</text>
+<text x="32" y="237" font-size="14" fill="#9c9c9c" font-weight="400" text-anchor="start">the game&#8217;s core</text>
+<text x="32" y="269" font-size="14" fill="#9c9c9c" font-weight="400" text-anchor="start">helper cores</text>
+<text x="32" y="301" font-size="14" fill="#9c9c9c" font-weight="400" text-anchor="start">the drawing core</text>
+<path d="M196.0 220.0h164.4a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-164.4z" fill="#338ced"/>
+<text x="206" y="237" font-size="13" fill="#ffffff" font-weight="600" text-anchor="start">frame 1</text>
+<path d="M303.5 252.0h20.9a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-20.9z" fill="#338ced"/>
+<path d="M366.4 284.0h127.4a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-127.4z" fill="#338ced"/>
+<text x="376.392" y="301" font-size="13" fill="#ffffff" font-weight="600" text-anchor="start">draw 1</text>
+<path d="M366.4 220.0h164.4a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-164.4z" fill="#338ced"/>
+<text x="376.392" y="237" font-size="13" fill="#ffffff" font-weight="600" text-anchor="start">frame 2</text>
+<path d="M473.9 252.0h20.9a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-20.9z" fill="#338ced"/>
+<path d="M536.8 284.0h127.4a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-127.4z" fill="#338ced"/>
+<text x="546.784" y="301" font-size="13" fill="#ffffff" font-weight="600" text-anchor="start">draw 2</text>
+<path d="M536.8 220.0h164.4a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-164.4z" fill="#338ced"/>
+<text x="546.784" y="237" font-size="13" fill="#ffffff" font-weight="600" text-anchor="start">frame 3</text>
+<path d="M644.3 252.0h20.9a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-20.9z" fill="#338ced"/>
+<path d="M707.2 284.0h94.8a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-94.8z" fill="#338ced"/>
+<text x="717.176" y="301" font-size="13" fill="#ffffff" font-weight="600" text-anchor="start">draw 3</text>
+<path d="M707.2 220.0h94.8a4 4 0 0 1 4 4v16.0a4 4 0 0 1 -4 4h-94.8z" fill="#338ced"/>
+<text x="717.176" y="237" font-size="13" fill="#ffffff" font-weight="600" text-anchor="start">frame 4</text>
+</svg>

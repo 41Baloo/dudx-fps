@@ -1,0 +1,27 @@
+[package]
+name = "p101-cuts"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+corosensei.workspace = true
+glam.workspace = true
+hashbrown.workspace = true
+p101-engine = { path = "../p101-engine" }
+p101-hooks = { path = "../p101-hooks" }
+p101-scene = { path = "../p101-scene" }
+thiserror.workspace = true
+tracing.workspace = true
+windows.workspace = true
+
+[dev-dependencies]
+fastrand.workspace = true
+p101-scene = { path = "../p101-scene", features = ["testing"] }
+
+[lints]
+workspace = true

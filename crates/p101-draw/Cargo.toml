@@ -1,0 +1,31 @@
+[package]
+name = "p101-draw"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[features]
+testing = ["p101-scene/testing"]
+
+[dependencies]
+hashbrown.workspace = true
+p101-hooks = { path = "../p101-hooks" }
+p101-mirror = { path = "../p101-mirror" }
+p101-scene = { path = "../p101-scene" }
+spin.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+windows-numerics.workspace = true
+zerocopy = { workspace = true, features = ["alloc"] }
+
+[dev-dependencies]
+p101-draw = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true

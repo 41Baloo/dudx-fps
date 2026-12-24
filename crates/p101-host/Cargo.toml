@@ -1,0 +1,37 @@
+[package]
+name = "p101-host"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+name = "d3d9"
+crate-type = ["cdylib"]
+
+[features]
+default = ["minimal-log"]
+minimal-log = ["p101-hooks/minimal-log"]
+no-watermark = []
+
+[dependencies]
+glam.workspace = true
+p101-cuts = { path = "../p101-cuts" }
+p101-draw = { path = "../p101-draw" }
+p101-engine = { path = "../p101-engine" }
+p101-hooks = { path = "../p101-hooks" }
+p101-mirror = { path = "../p101-mirror" }
+p101-scene = { path = "../p101-scene" }
+thiserror.workspace = true
+tracing.workspace = true
+windows.workspace = true
+
+[dev-dependencies]
+libloading.workspace = true
+object.workspace = true
+p101-draw = { path = "../p101-draw", features = ["testing"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

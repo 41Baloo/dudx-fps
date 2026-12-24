@@ -1,0 +1,255 @@
+client.instance at 0x33eca00
+client.timer +0x21300
+client.frame_length +0x21320
+client.total_time +0x21328
+client.global_time at 0x347615c
+client.root_object +0x21378
+client.player_id +0x213a8
+client.presenter +0x222b0
+client.cutscene_camera +0x22310
+client.camera_controller +0x22300
+client.active_camera +0x88
+client.window +0x22298
+client.limit_frame_rate +0xc8 is code at 0x1a17640 in 0x2cbe8d8
+client.update_avatar +0x558 is code at 0x1386cc0 in 0x2cbe8d8
+object.id +0x48
+object.update +0x1c8 is code at 0x17b0e90 in 0x2cc8e40 0x2d2d7d0 0x2e5e160 0x2e5e380 0x2e5ea48 0x2e61558 0x2e71e30 0x2e72178
+object.children +0x188
+object.render_behavior +0x1b8
+behavior.tick_movement +0x70 is code at 0x17b7d80 in 0x2d2dd10 0x2e75970
+behavior.tick_slope +0x70 is code at 0x1a76320 in 0x2d90d38
+behavior.tick_effects +0x70 is code at 0x15aef60 in 0x2cf5e28 0x2d26810
+behavior.tick_states +0x70 is code at 0x15c1810 in 0x2cf85d8
+behavior.owner +0x48
+behavior.movement_state +0x70
+behavior.slope_speeds +0x70
+render_behavior.tick_animated +0x70 is code at 0x1a3b290 in 0x2cbe688 0x2d8a8f0
+render_behavior.tick_unanimated +0x70 is code at 0x178ff30 in 0x2d29670
+render_behavior.body +0x70
+render_behavior.actor_manager +0x210
+render_behavior.controller_manager +0x28
+body.update +0x90 is code at 0x19fcb30 in 0x2d7f480
+body.update_actor +0x90 is code at 0x1a2c6f0 in 0x2d87938
+body.update_character +0x90 is code at 0x28f780 in 0x2a81a90
+body.update_static +0x90 is code at 0x1ad0330 in 0x2da3e28
+body.owner +0x48
+body.placement +0x58
+body.is_dirty +0x88
+body.placeholder +0x1a0
+body.model +0x270
+body.parent_node +0x278
+body.fade_alpha +0x2ac
+body.preserves_rotation +0x428
+body.scale_timer +0x440
+body.shadow_kind +0x47c
+body.shadow +0x480
+body.liquids +0x6b0
+controller_manager.vtable at 0x2e9e598
+controller_manager.palette +0xa8
+controller_manager.binding +0xb0
+controller_manager.handler +0xc0
+controller_manager.target_count +0xa0
+controller_manager.targets +0xa8
+controller_manager.expected_target_count +0x1a
+controller_manager.target_ids +0x28
+controller_manager.target_id_count +0x30
+controller_manager.add_sequence_name +0x18 is code at 0x1a6f5e0 in 0x2e890b8
+object_palette.find +0x90 is code at 0x2330a60 in 0x2e99c50
+object_palette.insert +0x98 is code at 0x23310a0 in 0x2e99c50
+object_palette.clear +0xa0 is code at 0x2330f80 in 0x2e99c50
+object_palette.delete +0x0 is code at 0x2330960 in 0x2e99c50
+object_palette.bucket_count +0x18
+object_palette.buckets +0x20
+object_palette.search_root +0x38
+presenter.update +0x8 is code at 0x13faf60 in 0x2cc2fb0
+presenter.add_to_scene +0x60 is code at 0x13fa860 in 0x2cc2fb0
+presenter.view +0x68
+presenter.world_root +0x90
+view.draw +0x40 is code at 0x1a6e2b0 in 0x2cc3c98 0x2d8fd90
+view.cull +0x20 is code at 0x23e2330 in 0x2eafd80
+camera.engine_camera +0xc8
+camera.frustum +0x120
+camera.is_orthographic +0x138
+renderer.instance at 0x3516370
+renderer.target +0x968
+renderer.surface +0x10
+renderer.default_material +0x38
+renderer.draw_mesh +0x2c8 is code at 0x23e6c10 in 0x2eaff78
+renderer.upload_all +0x168 is code at 0x23eab60 in 0x2eaff78
+renderer.upload_lists +0x568
+renderer.upload_lock +0x88
+accumulator.finish +0x98 is code at 0x1b05e60 in 0x2d9a740
+accumulator.sorted_index +0x50
+accumulator.sorted_depths +0x48
+shading.bone_palette_name at 0x3516570
+shading.address_modes at 0x351adb0
+shading.filters at 0x351add0
+shading.environment_projection +0x168
+shading.light_attenuation_or_direction +0x168
+node.vtable at 0x2e87eb0
+node.reference_count +0x8
+node.name +0x10
+node.first_controller +0x18
+node.extra_data +0x20
+node.extra_count +0x28
+node.flags +0x30
+node.parent +0x38
+node.world_bound +0x40
+node.local +0x50
+node.world +0x84
+node.properties +0xc0
+node.next_property +0x0
+node.property +0x10
+node.property_controller +0x18
+node.collision +0xd8
+node.children +0xe8
+node.billboard_mode +0x128
+node.delete +0x8
+node.class_of +0x10
+node.update_controllers +0x90 is code at 0x22ba450 in 0x2e87eb0
+node.update_model_bound +0x98 is code at 0x22ba790 in 0x2e87eb0
+node.find_by_name +0xa0 is code at 0x22b8ee0 in 0x2e87eb0
+node.find_self code at 0x22b6da0
+node.collect +0xa8 is code at 0x22b8f70 in 0x2e87eb0
+node.update_effects code at 0x22b7f30
+node.update_effects_down +0xf0 is code at 0x22ba650 in 0x2e87eb0
+node.update_flags +0xb0 is code at 0x22ba010 in 0x2e87eb0
+node.update +0xc0 is code at 0x22ba520 in 0x2e87eb0
+node.update_ancestor_bounds +0x140 is code at 0x22bac30 in 0x2e87eb0
+node.attach_child +0x118 is code at 0x22b87f0 in 0x2d8c108 0x2d8c250 0x2e87eb0 0x2e999f0 0x2e9acd8 0x2e9ae30 0x2e9b458 0x2eaf980 0x2eafac8 0x2eafc10
+node.set_child_at +0x130 is code at 0x22b9de0 in 0x2d8c108 0x2d8c250 0x2e87eb0 0x2e999f0 0x2e9acd8 0x2e9ae30 0x2e9b458 0x2eaf980 0x2eafac8 0x2eafc10
+node.detach_child +0x120 is code at 0x22b8c20 in 0x2d8c108 0x2d8c250 0x2e87eb0 0x2e999f0 0x2e9b458 0x2eaf980 0x2eafac8 0x2eafc10
+node.detach_child_at +0x128 is code at 0x22b8d10 in 0x2d8c108 0x2d8c250 0x2e87eb0 0x2e999f0 0x2e9b458 0x2eaf980 0x2eafac8 0x2eafc10
+node.switch_detach +0x120 is code at 0x2338d40 in 0x2e9acd8 0x2e9ae30
+node.switch_detach_at +0x128 is code at 0x2338da0 in 0x2e9acd8 0x2e9ae30
+node.reserve_children +0x138 is code at 0x22b9120 in 0x2d8c108 0x2d8c250 0x2e87eb0 0x2e999f0 0x2e9acd8 0x2e9ae30 0x2e9b458 0x2eaf980 0x2eafac8 0x2eafc10
+node.class at 0x3515e78
+node.unsearchable_name at 0x3515e88
+extra_data.name +0x10
+extra_data.text +0x18
+extra_data.float +0x18
+extra_data.integer +0x18
+controller.flags +0x10
+controller.target +0x38
+controller.next +0x40
+controller.transform_vtable at 0x2ea49f8
+controller.visibility_vtable at 0x2ea4e98
+update_process.instance at 0x3515e70
+update_process.start_jobs +0x20 is code at 0x24791d0 in 0x2ece0c8
+update_process.make_job_list code at 0x243b400
+mesh.vtable at 0x2ecdf78
+mesh.draw_state +0xe0
+mesh.local_bound +0x108
+particles.arrays +0x1d8
+particles.masters +0x2d0
+particles.time +0x1d0
+particles.emitters +0x1a8
+particles.simulator +0x198
+particles.steps +0x30
+particles.influences +0x50
+particles.update_trees +0x160 is code at 0x23b2aa0 in 0x2ea7388
+particles.store_time code at 0x23afa50
+particles.cull +0x108 is code at 0x23b29d0 in 0x2ea7388
+particles.complete +0xc8 is code at 0x23b6d90 in 0x2ea79b0
+particles.update_bound +0x90 is code at 0x23b3b50 in 0x2ea7530
+particles.quad_generator_vtable at 0x2ea7668
+data_stream.unlock_mutable +0xb0 is code at 0x23f5e30 in 0x2eb2160
+data_stream.unlock_static +0xb0 is code at 0x23f5f40 in 0x2eb2058
+data_stream.unlock_counted +0xb0 is code at 0x23f6060 in 0x2eb2268
+data_stream.delete +0x8 is code at 0x25f9e0 in 0x2eb2160 0x2eb2058 0x2eb2268
+chat.show +0x1b8 is code at 0x75d7a0 in 0x2b26aa0
+chat.logs +0x7b0
+chat.logs +0x7d0
+chat.logs +0x7f0
+chat.logs +0x810
+chat.channel_logs +0x850
+figure_building.collect_options +0x1a8 is code at 0x297da0 in 0x2a81a90
+figure_building.load_parts +0xc8 is code at 0x28ec70 in 0x2a81a90
+figure_building.attach_weapons code at 0x293d70
+figure_building.bind_animations code at 0x235d970
+figure_building.enter_scene +0xd0 is code at 0x28ec60 in 0x2a81a90
+figure_building.complete_part code at 0x297d40
+figure_building.initialize_animations code at 0x1a3e7a0
+figure_building.pending_parts +0x574
+figure_building.needs_rebuild +0x6b5
+figure_building.weak_self +0x8
+figure_building.animation_behavior +0x520
+figure_building.animation_file +0x2c0
+figure_building.resolved_path +0x198
+figure_building.request_state +0x190
+figure_building.loaded_animations +0x1e0
+figure_building.loaded_animations +0x1f0
+figure_building.callback_behavior +0x8
+figure_building.callback_type +0x8 is code at 0x1a464a0 in 0x2d8aba0
+figure_building.resource_manager at 0x33ed870
+figure_building.load_lock +0x1f8
+collision.collide +0x48 is code at 0x24dcb70 in 0x2edc5e0
+collision.clean code at 0x24dcad0
+collision.test_pair code at 0x24dd350
+collision.get_bounds code at 0x24df5f0
+p101_engine::behavior::SMOOTH_SLOPE at 0x1a76939
+p101_engine::behavior::STOP_MOVEMENT at 0x17b8c39
+p101_engine::behavior::TICK_ANIMATED at 0x1a3b290
+p101_engine::behavior::TICK_EFFECTS at 0x15aef60
+p101_engine::behavior::TICK_MOVEMENT at 0x17b7d80
+p101_engine::behavior::TICK_SLOPE at 0x1a76320
+p101_engine::behavior::TICK_STATES at 0x15c1810
+p101_engine::body::FADE at 0x19fcc94
+p101_engine::body::PLACE_NODE at 0x19fd04e
+p101_engine::body::UPDATE_ACTOR at 0x1a2c6f0
+p101_engine::body::UPDATE_BODY at 0x19fcb30
+p101_engine::body::UPDATE_CHARACTER at 0x28f780
+p101_engine::body::UPDATE_LIQUIDS at 0x298f95
+p101_engine::body::UPDATE_STATIC at 0x1ad0330
+p101_engine::chat::BUILD_CHAT at 0x757714
+p101_engine::chat::LOG_OF_TAB at 0x760e80
+p101_engine::chat::SHOW_CHAT at 0x75d7a0
+p101_engine::client::FRAME_STEPS at 0x1738159
+p101_engine::client::LOCAL_PLAYER at 0x1790ef0
+p101_engine::client::OBJECT_POSITION at 0x17b1d28
+p101_engine::client::PRE_RENDER at 0x1392640
+p101_engine::client::RENDER_CAMERA at 0x1a15c90
+p101_engine::client::STORE_TOTAL_TIME at 0x1738039
+p101_engine::client::UPDATE_AVATAR at 0x1386cc0
+p101_engine::client::UPDATE_CHILDREN at 0x17b0f16
+p101_engine::client::UPDATE_OBJECT at 0x17b0e90
+p101_engine::client::UPDATE_PRESENTER at 0x1a1fd7c
+p101_engine::client::UPDATE_ROOT at 0x1738081
+p101_engine::collision::COLLIDE at 0x24dcb70
+p101_engine::collision::GET_BOUNDS at 0x24df5f0
+p101_engine::controller_manager::BUILD_MANAGER at 0x2360fb0
+p101_engine::controller_manager::FIND at 0x2330a60
+p101_engine::data_stream::UNLOCK_COUNTED at 0x23f6060
+p101_engine::data_stream::UNLOCK_MUTABLE at 0x23f5e30
+p101_engine::data_stream::UNLOCK_STATIC at 0x23f5f40
+p101_engine::figure_building::ANIMATIONS_LOADED at 0x1a43aeb
+p101_engine::figure_building::BIND_ANIMATIONS at 0x2931f3
+p101_engine::figure_building::COMPLETE_PART at 0x297d40
+p101_engine::figure_building::COPY_FILE_NAME at 0x1a3bd3a
+p101_engine::figure_building::LOCK_ANIMATION at 0x29315d
+p101_engine::figure_building::LOCK_BODY at 0x1a3b7da
+p101_engine::figure_building::LOCK_LOADING at 0x14ccbe5
+p101_engine::figure_building::MAKE_CALLBACK at 0x1a3beff
+p101_engine::figure_building::REQUEST_FILE at 0x1a3bf40
+p101_engine::mesh::DRAW_IMMEDIATE at 0x24422a0
+p101_engine::node::BUILD_NODE at 0x22b8216
+p101_engine::node::DETACH_FROM_SWITCH at 0x2338d40
+p101_engine::node::MOVE_NODE at 0x23a1cc0
+p101_engine::node::SHOW_NODE at 0x23a4bf0
+p101_engine::particles::COMPLETE_SIMULATION at 0x23b6d90
+p101_engine::particles::MAKE_QUADS at 0x23b5d60
+p101_engine::particles::UPDATE_BOUND at 0x23b3b50
+p101_engine::particles::UPDATE_TREES at 0x23b2aa0
+p101_engine::presenter::CULL at 0x23e2330
+p101_engine::presenter::DRAW_VIEW at 0x1a6e2b0
+p101_engine::presenter::RENDER at 0x1a5608d
+p101_engine::presenter::UPDATE at 0x13faf60
+p101_engine::renderer::DRAW_MESH at 0x23e6c10
+p101_engine::renderer::DRAW_VISIBLE at 0x22e4e37
+p101_engine::renderer::REGISTER at 0x1b06470
+p101_engine::shading::FIND_BONE_PALETTE at 0x2416984
+p101_engine::shading::SET_CLAMP at 0x241275a
+p101_engine::shading::SET_FILTER at 0x241285f
+p101_engine::update_process::MAKE_JOB_LIST at 0x243b400
+p101_engine::update_process::START_JOBS at 0x24791d0
+p101_engine::update_process::UPDATE_SCENE at 0x22b7d70

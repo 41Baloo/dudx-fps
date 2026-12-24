@@ -1,0 +1,22 @@
+[package]
+name = "p101-engine"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[features]
+testing = []
+
+[dependencies]
+aho-corasick.workspace = true
+iced-x86.workspace = true
+object.workspace = true
+pastey.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

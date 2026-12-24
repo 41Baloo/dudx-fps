@@ -1,0 +1,74 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+repository = "https://github.com/41baloo/dudx-fps"
+
+[workspace.dependencies]
+aho-corasick = { version = "1.1.5", default-features = false, features = ["std"] }
+allocation-counter = "0.8.1"
+arrayvec = "0.7.9"
+bitflags = "2.13.2"
+corosensei = "0.3.4"
+crossbeam-queue = "0.3.14"
+fastrand = "2.5.0"
+glam = { version = "0.33.12", default-features = false, features = ["std", "i32"] }
+hashbrown = { version = "0.17.2", default-features = false, features = ["default-hasher", "inline-more"] }
+iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "decoder"] }
+indexmap = "2.15.0"
+libloading = "0.9.1"
+microseh = { version = "1.2.0", default-features = false }
+object = { version = "0.41.1", default-features = false, features = ["read_core", "pe", "unaligned", "std"] }
+pastey = "0.2.3"
+rayon-core = "1.13.0"
+rpds = "1.2.1"
+rtrb = "0.4.1"
+spin = { version = "0.12.3", default-features = false, features = ["spin_mutex"] }
+tempfile = "3.27.0"
+thiserror = "2.0.24"
+thunderdome = "0.6.1"
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+windows = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D9",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-core = "0.101.0"
+windows-numerics = "0.101.0"
+zerocopy = { version = "0.8.66", features = ["derive"] }
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+unused_workspace_dependencies = "deny"
+
+[workspace.lints.clippy]
+allow_attributes_without_reason = "warn"
+
+[profile.release]
+codegen-units = 1
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
