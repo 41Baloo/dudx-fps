@@ -1,10 +1,10 @@
 use super::{Camera, CameraMatrices, Draw, FramePlan};
-use glam::{Mat3, Quat};
+use glam::{Mat3, Quat, Vec3};
 use hashbrown::HashMap;
 use p101_scene::stream::{self, NodeId};
 use std::array;
 
-/// Units per second. A draw is faster only when it jumps.
+/// Units per second. A draw faster than this both in the world and against the camera has jumped.
 const MAX_SPEED: f32 = 2500.;
 /// Units per second. The camera is faster only when it jumps.
 const MAX_CAMERA_SPEED: f32 = 10_000.;
@@ -46,14 +46,16 @@ impl Camera {
 
 impl Draw {
     /// Returns whether this is what the previous frame drew with the same ID, and has not jumped.
+    /// `in_view` moves a place of the previous frame along with the camera.
     ///
     /// A particle whose age has not grown by about the time between the frames is a new one in the
     /// place of the old.
-    fn continues(&self, previous: &Self, frame_time: f32) -> bool {
-        let distance = (self.world.translation).distance(previous.world.translation);
+    fn continues(&self, previous: &Self, in_view: impl Fn(Vec3) -> Vec3, frame_time: f32) -> bool {
+        let before = previous.world.translation;
+        let is_near = |place| self.world.translation.distance(place) <= MAX_SPEED * frame_time;
         let aged = self.time - previous.time;
         self.mesh == previous.mesh
-            && distance <= MAX_SPEED * frame_time
+            && (is_near(before) || is_near(in_view(before)))
             && (!self.is_particle || aged > 0. && aged < 3. * frame_time)
     }
 }
@@ -91,14 +93,19 @@ impl FramePlan {
         let mut next = self.clone();
         next.time += steps * frame_time;
         let (frame_time, steps) = (frame_time as f32, steps as f32);
-        let camera = self.camera().extrapolate(&previous.camera(), turn, steps)?;
-        next.matrices = CameraMatrices::new(&camera);
+        let (camera, previous_camera) = (self.camera(), previous.camera());
+        let next_camera = camera.extrapolate(&previous_camera, turn, steps)?;
+        next.matrices = CameraMatrices::new(&next_camera);
+        let in_view = |place: Vec3| {
+            camera.world.translation + turn * (place - previous_camera.world.translation)
+        };
 
         let previous_draws = previous.lists.draws.iter().map(|draw| (draw.id, draw));
         let previous_draws: HashMap<_, _> = previous_draws.collect();
         for draw in &mut next.lists.draws {
             let before = previous_draws.get(&draw.id);
-            let Some(before) = before.filter(|before| draw.continues(before, frame_time)) else {
+            let Some(before) = before.filter(|before| draw.continues(before, in_view, frame_time))
+            else {
                 continue;
             };
             draw.world.translation += (draw.world.translation - before.world.translation) * steps;
