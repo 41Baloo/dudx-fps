@@ -4,7 +4,7 @@ use super::{
     fps_display::FpsDisplay,
     frame_times::FrameTimes,
     game_window::GameWindow,
-    message_hook::MessageHook,
+    message_hook::{MessageHook, MouseEvent},
     movable_window::MovableWindow,
     placement::Placement,
     watermark::Watermark,
@@ -16,11 +16,14 @@ use std::{
     sync::{Mutex, PoisonError},
     time::Duration,
 };
-use windows::Win32::{
-    Foundation::*, System::SystemServices::MK_LBUTTON, UI::WindowsAndMessaging::*,
+use windows::{
+    Win32::{
+        Foundation::*, Graphics::Gdi::InvalidateRect, System::SystemServices::MK_LBUTTON,
+        UI::WindowsAndMessaging::*,
+    },
+    core::w,
 };
 
-/// Held by each test that makes a [`MessageHook`], because only one may live at a time.
 static MESSAGE_HOOK_LOCK: Mutex<()> = Mutex::new(());
 
 fn game_window(area_corner: IVec2, area_size: IVec2, scale: f32) -> GameWindow {
@@ -106,6 +109,26 @@ fn watermark_stays_visible_when_fps_toggles() {
         assert_eq!(is_visible(&overlay.fps_window), !is_fps_hidden);
         assert_eq!(overlay.watermark_window.as_ref().map(is_visible), watermark);
     }
+}
+
+#[test]
+fn request_to_paint_comes_once() {
+    let (flags, class, style) = (WS_EX_NOACTIVATE, w!("STATIC"), WS_POPUP | WS_VISIBLE);
+    let window = unsafe {
+        CreateWindowExW(
+            flags, class, None, style, -20_000, -20_000, 1, 1, None, None, None, None,
+        )
+    };
+    let window = window.unwrap();
+    let mut message = MSG::default();
+    let mut is_asked_to_paint = || unsafe {
+        PeekMessageW(&mut message, Some(window), WM_PAINT, WM_PAINT, PM_NOREMOVE).as_bool()
+    };
+    unsafe { InvalidateRect(Some(window), None, false) }.unwrap();
+    assert!(is_asked_to_paint());
+    assert!(MouseEvent::next(window).is_none());
+    assert!(!is_asked_to_paint());
+    unsafe { DestroyWindow(window) }.unwrap();
 }
 
 #[test]
