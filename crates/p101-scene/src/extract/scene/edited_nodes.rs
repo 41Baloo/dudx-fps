@@ -23,6 +23,7 @@ impl SceneTracker {
         game_root: *mut Node,
     ) -> Result<(), Interrupt> {
         edits.check()?;
+        self.remove_detached(context)?;
         if let Some(root) = self.tree.root
             && self.tree.nodes[root].game_node != game_root
         {
