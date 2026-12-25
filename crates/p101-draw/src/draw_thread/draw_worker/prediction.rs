@@ -9,19 +9,26 @@ pub(super) struct Prediction {
 }
 
 impl DrawWorker {
-    /// Moves a frame on to the refresh that it is aimed at, as it changed since the frame before. Returns
-    /// `None` if there is none before it, if the scene changed too much, if the camera moves and we do not
-    /// know a shader's constants for it, or if a device call has failed within the last second.
     pub(super) fn predict(
         &mut self,
         commands: &CommandBuffer,
         frame: &FramePlan,
     ) -> Option<Prediction> {
         let seconds = self.pace.record_world_age(frame.time);
+        let newest = self.earlier_plans.back();
+        if !newest.is_some_and(|newest| frame.continues(newest)) {
+            self.earlier_plans.clear();
+        }
+        let is_old_enough = |plan: &FramePlan| {
+            frame.timestamp.saturating_sub(plan.timestamp) >= self.pace.refresh_interval()
+        };
+        while self.earlier_plans.get(1).is_some_and(is_old_enough) {
+            self.earlier_plans.pop_front();
+        }
         if self.interleaver.has_failed_recently() {
             return None;
         }
-        let plan = frame.extrapolate(self.previous_plan.as_ref()?, seconds)?;
+        let plan = frame.extrapolate(self.earlier_plans.front()?, seconds)?;
         let engine_draws = if plan.camera() == frame.camera() {
             vec![]
         } else {
