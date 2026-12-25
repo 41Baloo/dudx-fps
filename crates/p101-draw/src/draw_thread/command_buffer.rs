@@ -7,7 +7,11 @@ use p101_scene::{
     stream::NodeId,
     world_split::{DrawId, FrameId},
 };
-use std::{iter, time::Duration};
+use std::{
+    iter,
+    sync::mpsc::Sender,
+    time::{Duration, Instant},
+};
 use windows::core::IUnknown;
 
 /// A place between the game's calls at which our draws come in.
@@ -63,6 +67,8 @@ pub(super) struct CommandBuffer {
     /// timestamp of a plan.
     pub frame_start: Duration,
     pub split_draws: Option<SplitDraws>,
+    /// The draw thread drops the sender as soon as Present returns.
+    pub expected_present_end: Option<Sender<Instant>>,
 }
 
 /// Our part of a split frame.
