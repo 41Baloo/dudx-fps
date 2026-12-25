@@ -31,6 +31,7 @@ use pace::FramePacing;
 use plans::{PlanError, Plans};
 use prediction::Prediction;
 use std::{
+    collections::VecDeque,
     mem::replace,
     ptr::null,
     sync::{
@@ -66,8 +67,8 @@ pub(super) struct DrawWorker {
     /// The units of the last split frame that was played. Its extra frames draw them too.
     our_units: HashSet<NodeId>,
     last_frame: LastFrame,
-    /// `None` if a frame since had another camera or was not split.
-    previous_plan: Option<FramePlan>,
+    /// Oldest first, back to the newest one that is a refresh old.
+    earlier_plans: VecDeque<FramePlan>,
     pace: FramePacing,
     camera_encoder: CameraDrawEncoder,
 }
@@ -75,7 +76,6 @@ pub(super) struct DrawWorker {
 #[derive(Default)]
 struct LastFrame {
     commands: CommandBuffer,
-    /// For its extra frames, and what the next frame is moved on from. `None` if it may be used for neither.
     plan: Option<FramePlan>,
 }
 
@@ -106,7 +106,7 @@ impl DrawWorker {
             logged_errors: HashSet::new(),
             our_units: HashSet::new(),
             last_frame: LastFrame::default(),
-            previous_plan: None,
+            earlier_plans: VecDeque::new(),
             pace: FramePacing::new(),
             camera_encoder: CameraDrawEncoder::default(),
         })
@@ -143,8 +143,8 @@ impl DrawWorker {
 
     fn present_game_frame(&mut self, began: Instant) -> Result<(), DrawError> {
         let ready = self.finish_picture(began.elapsed())?;
-        self.pace.record_cost(ready);
         self.present_on_time()?;
+        self.pace.record_cost(ready);
         present_counts::BY_DRAW_THREAD.fetch_add(1, SeqCst);
         Ok(())
     }
@@ -185,8 +185,10 @@ impl DrawWorker {
         }
         let camera_of = |frame: &CommandBuffer| Some(frame.split_draws.as_ref()?.camera_id);
         let is_same_camera = camera_of(&self.last_frame.commands) == camera_of(&commands);
-        let last_plan = self.last_frame.plan.take().or(self.previous_plan.take());
-        self.previous_plan = last_plan.filter(|_| is_same_camera);
+        self.earlier_plans.extend(self.last_frame.plan.take());
+        if !is_same_camera {
+            self.earlier_plans.clear();
+        }
         self.interleaver.begin_frame();
         let drawn = FEATURE
             .run_guarded(|| self.draw_or_skip(&commands))

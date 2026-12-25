@@ -1,4 +1,5 @@
 use crate::refreshes::Refreshes;
+use p101_scene::extract::MonotonicClock;
 use std::time::{Duration, Instant};
 
 #[derive(Default)]
@@ -104,6 +105,10 @@ impl FramePacing {
         }
     }
 
+    pub fn refresh_interval(&self) -> Duration {
+        self.refreshes.interval
+    }
+
     /// Aims the game's next frame at the first refresh that it can reach.
     pub fn begin_frame(&mut self, now: Instant, refreshes: Refreshes, frame_start: Duration) {
         let game_interval = frame_start.saturating_sub(self.frame_start);
@@ -161,12 +166,16 @@ impl FramePacing {
         self.target + self.refreshes.interval / 2
     }
 
-    /// Counts the age of a world that the game made at this time on its clock, also if the frame is then
-    /// not moved on. Returns by how many seconds to move it on.
+    /// Returns by how many seconds to advance the world.
     pub fn record_world_age(&mut self, game_time: f64) -> f64 {
         let age = self.age_at(self.target, game_time);
         self.world_age.last = Some(age);
-        self.world_age.offset(age).min(Self::MAX_AHEAD)
+        let offset = self.world_age.offset(age).min(Self::MAX_AHEAD);
+        if self.has_spare_time() {
+            return offset;
+        }
+        let frame_age = MonotonicClock::now().saturating_sub(self.frame_start);
+        offset.min(frame_age.as_secs_f64())
     }
 
     pub fn record_cost(&mut self, ready: Instant) {

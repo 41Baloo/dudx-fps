@@ -59,14 +59,11 @@ impl Draw {
 }
 
 impl FramePlan {
-    /// Returns this plan moved on by these seconds, or back, at most to the previous frame. The camera,
-    /// the places and times of the draws and the skin matrices go on as they changed since then. The
-    /// draws keep their order.
-    ///
-    /// Goes less far after a very short frame, or if the camera would turn out of the view that the
-    /// frame was planned for. Returns `None` if `previous` is not of the same world and shortly
-    /// before this plan, or if the camera has jumped.
-    pub fn extrapolate(&self, previous: &Self, seconds: f64) -> Option<Self> {
+    pub fn continues(&self, previous: &Self) -> bool {
+        self.camera_turn_since(previous).is_some()
+    }
+
+    fn camera_turn_since(&self, previous: &Self) -> Option<(Quat, f32)> {
         let frame_time = self.time - previous.time;
         if self.epoch != previous.epoch
             || self.world_root != previous.world_root
@@ -75,14 +72,26 @@ impl FramePlan {
         {
             return None;
         }
-        let (camera, previous_camera) = (self.camera(), previous.camera());
-        let (turn, angle) = camera.turn_since(&previous_camera, frame_time as f32)?;
+        self.camera()
+            .turn_since(&previous.camera(), frame_time as f32)
+    }
+
+    /// Returns this plan moved on by these seconds, or back, at most to the previous frame. The camera,
+    /// the places and times of the draws and the skin matrices go on as they changed since then. The
+    /// draws keep their order.
+    ///
+    /// Goes less far after a very short frame, or if the camera would turn out of the view that the
+    /// frame was planned for. Returns `None` if `previous` is not of the same world and shortly
+    /// before this plan, or if the camera has jumped.
+    pub fn extrapolate(&self, previous: &Self, seconds: f64) -> Option<Self> {
+        let (turn, angle) = self.camera_turn_since(previous)?;
+        let frame_time = self.time - previous.time;
         let limit = f64::from(stream::Camera::MAX_PREDICTED_TURN / angle).min(MAX_STEPS);
         let steps = (seconds / frame_time).clamp(-limit.min(1.), limit);
         let mut next = self.clone();
         next.time += steps * frame_time;
         let (frame_time, steps) = (frame_time as f32, steps as f32);
-        let camera = camera.extrapolate(&previous_camera, turn, steps)?;
+        let camera = self.camera().extrapolate(&previous.camera(), turn, steps)?;
         next.matrices = CameraMatrices::new(&camera);
 
         let previous_draws = previous.lists.draws.iter().map(|draw| (draw.id, draw));
