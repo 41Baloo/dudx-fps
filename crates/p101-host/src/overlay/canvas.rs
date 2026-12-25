@@ -2,13 +2,15 @@ use super::black_pixels::BlackPixels;
 use glam::{IVec2, Vec2};
 use std::ptr::{null_mut, slice_from_raw_parts_mut};
 use windows::{
-    Win32::{Foundation::COLORREF, Graphics::Gdi::*},
+    Win32::{
+        Foundation::{COLORREF, POINT},
+        Graphics::Gdi::*,
+    },
     core::{Error, Owned, Result},
 };
 
-/// How the picture of a window looks. Lengths are in pixels at a scale of one.
+/// Lengths are in pixels at a scale of one.
 pub struct CanvasStyle {
-    /// Whether the picture changes all the time, so that the window is drawn again at each update.
     pub is_animated: bool,
     pub size: Vec2,
     pub font: &'static str,
@@ -16,7 +18,7 @@ pub struct CanvasStyle {
     pub letter_spacing: f32,
 }
 
-/// The picture of a window. What is drawn on it is given in pixels at a scale of one.
+/// What is drawn on it is given in pixels at a scale of one.
 pub struct Canvas {
     dc: HDC,
     bitmap: Bitmap,
@@ -55,7 +57,6 @@ impl Bitmap {
         })
     }
 
-    /// Returns the pixels in row order.
     fn pixels(&mut self) -> &mut [u32] {
         unsafe {
             let _ = GdiFlush();
@@ -105,7 +106,7 @@ impl Canvas {
         self.dc
     }
 
-    /// Returns the scaled width and height, in pixels of the screen.
+    /// The scaled size, in pixels of the screen.
     pub fn size(&self) -> IVec2 {
         self.bitmap.size
     }
@@ -114,15 +115,12 @@ impl Canvas {
         self.scale
     }
 
-    /// Returns the pixels in row order as `0xAARRGGBB`.
     #[cfg(test)]
     pub fn pixels(&mut self) -> &[u32] {
         self.bitmap.pixels()
     }
 
-    /// Makes the next picture black where the background is bright, and white where it is dark. `corner` is where
-    /// the window's upper left corner lies on the background, in pixels. Returns whether that changes any pixel.
-    /// Until the next [`Self::redraw`] the canvas holds a copy of the background.
+    /// Returns whether the picture changes. Until the next [`Self::redraw`] the canvas holds a copy of the background.
     pub fn adapt_to_background(&mut self, background: HDC, corner: IVec2) -> bool {
         let [width, height] = self.size().to_array();
         let IVec2 { x, y } = corner;
@@ -131,7 +129,6 @@ impl Canvas {
         copied.is_ok() && self.black_pixels.update(self.bitmap.pixels())
     }
 
-    /// Replaces the picture. While `draw` runs, the lowest byte of a pixel is its opacity.
     pub fn redraw(&mut self, draw: impl FnOnce(&mut Self)) {
         self.bitmap.pixels().fill(0);
         draw(self);
@@ -149,6 +146,13 @@ impl Canvas {
         let _ = unsafe { MoveToEx(self.dc, x, y, None) };
     }
 
+    /// Returns where the next text starts, on its baseline.
+    pub fn position(&self) -> Vec2 {
+        let mut position = POINT::default();
+        let _ = unsafe { GetCurrentPositionEx(self.dc, &mut position) };
+        IVec2::new(position.x, position.y).as_vec2() / self.scale
+    }
+
     /// Draws the text from the current position on, and moves to its end.
     pub fn draw_text(&mut self, text: &str, opacity: u8) {
         let gray = COLORREF(u32::from_le_bytes([opacity, opacity, opacity, 0]));
@@ -159,8 +163,7 @@ impl Canvas {
         }
     }
 
-    /// Adds a rectangle, which may touch others but not overlap them. Its top and bottom are rounded to whole
-    /// pixels, its left and right are not.
+    /// The rectangle may touch others but not overlap them.
     pub fn fill_rect(&mut self, left_top: Vec2, right_bottom: Vec2, opacity: u8) {
         let [left, top] = (left_top * self.scale).to_array();
         let [right, bottom] = (right_bottom * self.scale).to_array();
@@ -179,7 +182,6 @@ impl Canvas {
 }
 
 impl Drop for Canvas {
-    /// Deletes the device context before the bitmap and the font that are selected into it.
     fn drop(&mut self) {
         let _ = unsafe { DeleteDC(self.dc) };
     }
