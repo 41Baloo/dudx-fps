@@ -2,7 +2,6 @@ use super::{ParallelWalk, figure_queue::FigureQueue};
 use p101_engine::abi::{JobList, Node};
 use p101_hooks::{Session, StopSignal, Walker};
 use std::{
-    arch::x86_64,
     iter::{from_fn, once},
     ptr::null_mut,
     sync::{Mutex, MutexGuard, OnceLock, PoisonError},
@@ -70,9 +69,7 @@ impl FigureWalker {
     }
 
     /// Walks through the figures and starts their jobs.
-    #[expect(deprecated, reason = "the only other way is assembly")]
     fn walk_figures(walk: ParallelWalk, first_figure: *mut Node) {
-        unsafe { x86_64::_mm_setcsr(walk.mxcsr) };
         let walk_subtree = walk.engine_walk();
         let mut process = WalkerProcess(walk);
         for figure in once(first_figure).chain(from_fn(FigureQueue::take_figure)) {
