@@ -31,6 +31,17 @@ Wizard101 does almost everything on a single core, while other cores and the GPU
 
 To remove it, close the game and delete that file.
 
+If the game changes too much due to an update DUDX FPS switches itself off and will ask you to update it. Close the game and replace `d3d9.dll` with the latest download (or remove it for the time being).
+
+## Linux, Steam Deck and Wine
+
+Put the same `d3d9.dll` in the game's `Bin` folder.
+
+- In **Steam (Proton)**, right-click Wizard101 and choose **Manage** --> **Browse local files** to find `Bin`.
+  Under **Properties** --> **General** --> **Launch Options**, enter `WINEDLLOVERRIDES="d3d9=n,b" %command%`.
+- If you used the game's launcher in **Wine**, look in your Wine folder under `drive_c/ProgramData/KingsIsle Entertainment/Wizard101/Bin`.
+  Wine 11.7 and newer load the file automatically. On older versions, open `winecfg`, go to **Libraries** and add `d3d9` as **native, builtin**.
+
 ## While you play
 
 ![The overlay in its three sizes, and the letters DUDX FPS](images/overlay.jpg)
@@ -40,6 +51,7 @@ DUDX FPS comes with an overlay:
 - **Drag** it to where you want it.
 - **Click** it to change its size: small, medium or large.
 - **F9** hides it and shows it again.
+- **Right-click** it to limit FPS to your monitor's refresh rate and save power. Right-click again to turn the limit off.
 
 The "DUDX FPS" watermark can be dragged and changed in size the same way.
 
