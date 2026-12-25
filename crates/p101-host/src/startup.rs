@@ -1,6 +1,6 @@
 use crate::{
-    frame_hooks::FrameHooks, overlay::Overlay, refresh_rate_limit::RefreshRateLimit,
-    settings::SettingsFile, split_hooks::SplitHooks,
+    frame_hooks::FrameHooks, overlay::Overlay, preview_speed::PreviewSpeed,
+    refresh_rate_limit::RefreshRateLimit, settings::SettingsFile, split_hooks::SplitHooks,
 };
 use p101_cuts::{CompiledShaderCache, Cuts};
 use p101_draw::DrawThread;
@@ -80,6 +80,7 @@ impl Startup {
         if Shutdown::is_requested() {
             return Ok(());
         }
+        Self::log_failed_start("preview speed", PreviewSpeed::start(engine));
         let shaders = CompiledShaderCache::start(folder.join("shaders"), session);
         Self::log_failed_start("shader cache", shaders);
         Self::log_failed_start("overlay", Overlay::start(session));

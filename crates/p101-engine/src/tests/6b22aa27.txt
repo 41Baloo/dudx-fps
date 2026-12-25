@@ -70,6 +70,10 @@ view.cull +0x20 is code at 0x23e2330 in 0x2eafd80
 camera.engine_camera +0xc8
 camera.frustum +0x120
 camera.is_orthographic +0x138
+preview.move_body +0x48 is code at 0x1a98020 in 0x2cabed8 0x2cc44a8 0x2d96c70
+preview.yaw_step +0xa4
+preview.bob_step at 0x2a7c37c
+preview.bob_phase +0xac
 renderer.instance at 0x3516370
 renderer.target +0x968
 renderer.surface +0x10
@@ -244,6 +248,9 @@ p101_engine::presenter::CULL at 0x23e2330
 p101_engine::presenter::DRAW_VIEW at 0x1a6e2b0
 p101_engine::presenter::RENDER at 0x1a5608d
 p101_engine::presenter::UPDATE at 0x13faf60
+p101_engine::preview::BOB at 0x1a981bd
+p101_engine::preview::MOVE_BODY at 0x1a98020
+p101_engine::preview::TURN at 0x1a9811b
 p101_engine::renderer::DRAW_MESH at 0x23e6c10
 p101_engine::renderer::DRAW_VISIBLE at 0x22e4e37
 p101_engine::renderer::REGISTER at 0x1b06470
