@@ -4,8 +4,15 @@ use crate::{
     testing::{Color, Quad, TestScene},
 };
 use p101_hooks::{Shutdown, testing::TestProcess};
-use p101_mirror::live::LiveMirror;
-use p101_scene::{extract::MonotonicClock, stream::NodeId, world_split::FrameId};
+use p101_mirror::{
+    live::LiveMirror,
+    plan::{Camera, CameraMatrices, Transform},
+};
+use p101_scene::{
+    extract::MonotonicClock,
+    stream::{self, NodeId},
+    world_split::FrameId,
+};
 use std::sync::Arc;
 
 const STRIP_COLOR: Color = [0x40, 0x20, 0x10];
@@ -136,4 +143,34 @@ fn panic_loses_no_calls_of_game() {
         assert_eq!([22, 41].map(|x| shown.color(x, 32)), [STRIP_COLOR, [0; 3]]);
         assert_eq!(game.render_state(D3DRS_ZENABLE), 0);
     });
+}
+
+#[test]
+fn figure_moves_on_with_fast_camera() {
+    let device = TestDevice::new();
+    let mut scene = TestScene::new(&device.device);
+    let [figure, teleported] = [0; 2].map(|_| scene.add_quad(Quad::FULL_SCREEN));
+    scene.draw_mut(figure).world.translation.x = 300.;
+    let previous = scene.plan.clone();
+
+    let (sin, cos) = 0.1_f32.sin_cos();
+    let world = Transform::from(stream::Transform {
+        rotation: [[cos, 0., sin], [0., 1., 0.], [-sin, 0., cos]],
+        translation: [0., 0., -42.],
+        scale: 1.,
+    });
+    let camera = previous.camera();
+    scene.plan.matrices = CameraMatrices::new(&Camera { world, ..camera });
+    scene.plan.time += 0.01;
+    let start = scene.draw_mut(figure).world.translation;
+    let translation = world.matrix().transform_point3(start);
+    scene.draw_mut(figure).world = world;
+    scene.draw_mut(figure).world.translation = translation;
+    scene.shift(teleported, 200.);
+
+    let shown = scene.plan.extrapolate(&previous, 0.002).unwrap();
+    let [figure, still] = [figure, teleported].map(|it| shown.lists.draws[it.index()]);
+    let expected = translation + (translation - start) * 0.2;
+    assert!((figure.world.translation).abs_diff_eq(expected, 0.001));
+    assert_eq!(still, *scene.draw_mut(teleported));
 }
