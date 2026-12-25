@@ -2,7 +2,7 @@ use glam::IVec2;
 use std::{
     ffi::c_void,
     ptr::{null_mut, with_exposed_provenance_mut},
-    sync::atomic::{AtomicPtr, Ordering::Relaxed},
+    sync::atomic::{AtomicBool, AtomicPtr, Ordering::Relaxed},
 };
 use windows::{
     Win32::{
@@ -14,19 +14,23 @@ use windows::{
     core::Owned,
 };
 
-const PRESS: u32 = WM_APP;
-const RELEASE: u32 = WM_APP + 1;
-const RELEASE_ELSEWHERE: u32 = WM_APP + 2;
+const LEFT_PRESS: u32 = WM_APP;
+const LEFT_RELEASE: u32 = WM_APP + 1;
+const LEFT_RELEASE_ELSEWHERE: u32 = WM_APP + 2;
+const RIGHT_CLICK: u32 = WM_APP + 3;
 
-static WINDOWS: [AtomicPtr<c_void>; 2] = [const { AtomicPtr::new(null_mut()) }; 2];
-static PRESSED: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
+static FPS_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
+static WATERMARK_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
+static LEFT_PRESSED_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
+static IS_RIGHT_PRESSED: AtomicBool = AtomicBool::new(false);
 
 /// The points are the cursor's place on the screen.
 pub enum MouseEvent {
-    Press(IVec2),
-    Release(IVec2),
-    /// The button was released where the game gets no `WM_LBUTTONUP`: on its title bar, or outside of its window.
-    ReleaseElsewhere,
+    LeftPress(IVec2),
+    LeftRelease(IVec2),
+    /// Where the game gets no `WM_LBUTTONUP`: on its title bar, or outside its window.
+    LeftReleaseElsewhere,
+    RightClick,
 }
 
 impl MouseEvent {
@@ -36,9 +40,10 @@ impl MouseEvent {
         while unsafe { PeekMessageW(&mut message, Some(window), 0, 0, PM_REMOVE) }.as_bool() {
             let cursor = IVec2::new(message.wParam.0 as i32, message.lParam.0 as i32);
             match message.message {
-                PRESS => return Some(Self::Press(cursor)),
-                RELEASE => return Some(Self::Release(cursor)),
-                RELEASE_ELSEWHERE => return Some(Self::ReleaseElsewhere),
+                LEFT_PRESS => return Some(Self::LeftPress(cursor)),
+                LEFT_RELEASE => return Some(Self::LeftRelease(cursor)),
+                LEFT_RELEASE_ELSEWHERE => return Some(Self::LeftReleaseElsewhere),
+                RIGHT_CLICK => return Some(Self::RightClick),
                 WM_PAINT => {
                     let _ = unsafe { ValidateRect(Some(window), None) };
                 }
@@ -55,17 +60,16 @@ pub struct MessageHook {
 }
 
 impl MessageHook {
-    pub fn new(windows: [HWND; 2], game_window: HWND) -> Self {
-        for (slot, window) in WINDOWS.iter().zip(windows) {
-            slot.store(window.0, Relaxed);
-        }
-        PRESSED.store(null_mut(), Relaxed);
+    pub fn new([fps_window, watermark_window]: [HWND; 2], game_window: HWND) -> Self {
+        FPS_WINDOW.store(fps_window.0, Relaxed);
+        WATERMARK_WINDOW.store(watermark_window.0, Relaxed);
+        LEFT_PRESSED_WINDOW.store(null_mut(), Relaxed);
+        IS_RIGHT_PRESSED.store(false, Relaxed);
         let hook = unsafe {
             let thread_id = GetWindowThreadProcessId(game_window, None);
             SetWindowsHookExW(WH_GETMESSAGE, Some(Self::filter_message), None, thread_id)
         };
-        let hook =
-            hook.inspect_err(|error| tracing::warn!("overlay cannot be moved or resized: {error}"));
+        let hook = hook.inspect_err(|error| tracing::warn!("overlay takes no clicks: {error}"));
         Self {
             _hook: hook.ok().map(|hook| unsafe { Owned::new(hook) }),
         }
@@ -75,25 +79,26 @@ impl MessageHook {
     /// Only Windows may call this, as a `WH_GETMESSAGE` hook.
     unsafe extern "system" fn filter_message(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code >= 0 && wparam.0 as u32 & PM_REMOVE.0 != 0 {
-            let message = with_exposed_provenance_mut::<MSG>(lparam.0 as usize);
-            Self::forward_press(unsafe { &mut *message });
+            let message = unsafe { &mut *with_exposed_provenance_mut::<MSG>(lparam.0 as usize) };
+            Self::forward_left_button(message);
+            Self::forward_right_button(message);
         }
         unsafe { CallNextHookEx(None, code, wparam, lparam) }
     }
 
-    fn forward_press(message: &mut MSG) {
-        let is_held = message.wParam.0 as u32 & MK_LBUTTON.0 != 0;
+    fn forward_left_button(message: &mut MSG) {
+        let is_left_held = message.wParam.0 as u32 & MK_LBUTTON.0 != 0;
         let event = match message.message {
-            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => PRESS,
-            WM_LBUTTONUP => RELEASE,
-            WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK | WM_NCLBUTTONUP => RELEASE_ELSEWHERE,
-            WM_MOUSEMOVE if !is_held => RELEASE_ELSEWHERE,
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => LEFT_PRESS,
+            WM_LBUTTONUP => LEFT_RELEASE,
+            WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK | WM_NCLBUTTONUP => LEFT_RELEASE_ELSEWHERE,
+            WM_MOUSEMOVE if !is_left_held => LEFT_RELEASE_ELSEWHERE,
             _ => return,
         };
-        let mut window = HWND(PRESSED.swap(null_mut(), Relaxed));
-        if event == PRESS {
+        let mut window = HWND(LEFT_PRESSED_WINDOW.swap(null_mut(), Relaxed));
+        if event == LEFT_PRESS {
             window = Self::window_at(Self::cursor(message)).unwrap_or_default();
-            PRESSED.store(window.0, Relaxed);
+            LEFT_PRESSED_WINDOW.store(window.0, Relaxed);
         }
         if window.0.is_null() {
             return;
@@ -101,8 +106,27 @@ impl MessageHook {
         let POINT { x, y } = Self::cursor(message);
         let (x, y) = (WPARAM(x as usize), LPARAM(y as isize));
         let _ = unsafe { PostMessageW(Some(window), event, x, y) };
-        if event != RELEASE_ELSEWHERE {
+        if event != LEFT_RELEASE_ELSEWHERE {
             message.message = WM_NULL;
+        }
+    }
+
+    fn forward_right_button(message: &mut MSG) {
+        let is_press = match message.message {
+            WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => true,
+            WM_RBUTTONUP => false,
+            _ => return,
+        };
+        let fps_window = Some(HWND(FPS_WINDOW.load(Relaxed)));
+        let is_over_fps = Self::window_at(Self::cursor(message)) == fps_window;
+        let was_pressed = IS_RIGHT_PRESSED.swap(is_press && is_over_fps, Relaxed);
+        let is_ours = if is_press { is_over_fps } else { was_pressed };
+        if !is_ours {
+            return;
+        }
+        message.message = WM_NULL;
+        if !is_press && is_over_fps {
+            let _ = unsafe { PostMessageW(fps_window, RIGHT_CLICK, WPARAM(0), LPARAM(0)) };
         }
     }
 
@@ -114,11 +138,14 @@ impl MessageHook {
     }
 
     fn window_at(cursor: POINT) -> Option<HWND> {
-        let windows = WINDOWS.iter().map(|window| HWND(window.load(Relaxed)));
-        let mut visible = windows.filter(|&window| unsafe { IsWindowVisible(window) }.as_bool());
-        visible.find(|&window| {
+        let windows = [&FPS_WINDOW, &WATERMARK_WINDOW].map(|window| HWND(window.load(Relaxed)));
+        windows.into_iter().find(|&window| {
             let mut area = RECT::default();
-            unsafe { GetWindowRect(window, &mut area).is_ok() && PtInRect(&area, cursor).as_bool() }
+            unsafe {
+                IsWindowVisible(window).as_bool()
+                    && GetWindowRect(window, &mut area).is_ok()
+                    && PtInRect(&area, cursor).as_bool()
+            }
         })
     }
 }

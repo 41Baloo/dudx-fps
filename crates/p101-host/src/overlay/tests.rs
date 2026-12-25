@@ -4,11 +4,13 @@ use super::{
     fps_display::FpsDisplay,
     frame_times::FrameTimes,
     game_window::GameWindow,
+    layered_window::LayeredWindow,
     message_hook::{MessageHook, MouseEvent},
     movable_window::MovableWindow,
     placement::Placement,
     watermark::Watermark,
 };
+use crate::refresh_rate_limit::RefreshRateLimit;
 use glam::{IVec2, ivec2};
 use std::{
     fs, iter,
@@ -50,6 +52,19 @@ fn assert_draws_within(style: &CanvasStyle, scale: f32, draw: impl FnOnce(&mut C
     assert!(!edges.any(is_lit));
 }
 
+fn reaches_game(game_window: HWND, message: u32, held_buttons: usize, cursor: IVec2) -> bool {
+    let position = LPARAM((cursor.y as isize) << 16 | cursor.x as u16 as isize);
+    let handle = Some(game_window);
+    let mut received = MSG::default();
+    let mut receive = |removal| unsafe {
+        assert!(PeekMessageW(&mut received, handle, message, message, removal).as_bool());
+        received.message == message
+    };
+    unsafe { PostMessageW(handle, message, WPARAM(held_buttons), position) }.unwrap();
+    assert!(receive(PM_NOREMOVE));
+    receive(PM_REMOVE)
+}
+
 #[test]
 fn draws_everything_within_its_window() {
     const HOUR: u64 = 3_600_000;
@@ -61,7 +76,7 @@ fn draws_everything_within_its_window() {
     }
     for scale in [1.0, 4.0 / 3.0, 2.0] {
         assert_draws_within(&FpsDisplay::STYLE, scale, |canvas| {
-            display.draw(canvas, 144);
+            display.draw(canvas, 144, true);
         });
         assert_draws_within(&Watermark::STYLE, scale, Watermark::draw);
     }
@@ -132,8 +147,8 @@ fn request_to_paint_comes_once() {
 }
 
 #[test]
-fn drag_moves_and_click_enlarges() {
-    const HELD: usize = MK_LBUTTON.0 as usize;
+fn left_drag_moves_and_left_click_enlarges() {
+    const LEFT_HELD: usize = MK_LBUTTON.0 as usize;
     let _lock = MESSAGE_HOOK_LOCK
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
@@ -147,71 +162,120 @@ fn drag_moves_and_click_enlarges() {
     let (mut window, window_of_game) = (new_window(file.clone()), new_window(PathBuf::new()));
     let game_handle = window_of_game.handle();
     let _message_hook = MessageHook::new([HWND::default(), window.handle()], game_handle);
-    let reaches_game = |message, held, cursor: IVec2| {
-        let position = LPARAM((cursor.y as isize) << 16 | cursor.x as u16 as isize);
-        let handle = Some(game_handle);
-        let mut received = MSG::default();
-        let mut receive = |removal| unsafe {
-            assert!(PeekMessageW(&mut received, handle, message, message, removal).as_bool());
-            received.message == message
-        };
-        unsafe { PostMessageW(handle, message, WPARAM(held), position) }.unwrap();
-        assert!(receive(PM_NOREMOVE));
-        receive(PM_REMOVE)
-    };
-    let press_reaches_game = |cursor| reaches_game(WM_LBUTTONDOWN, HELD, cursor);
-    let release_reaches_game = |cursor| reaches_game(WM_LBUTTONUP, 0, cursor);
+    let reaches_game =
+        |message, held_buttons, cursor| reaches_game(game_handle, message, held_buttons, cursor);
+    let left_press_reaches_game = |cursor| reaches_game(WM_LBUTTONDOWN, LEFT_HELD, cursor);
+    let left_release_reaches_game = |cursor| reaches_game(WM_LBUTTONUP, 0, cursor);
     let start = Placement::TOP_CENTER.corner(&game, size);
     let (thrown, dragged, elsewhere) = (start + 10, start + ivec2(-12, 5), start + 300);
 
-    assert!(press_reaches_game(start));
-    assert!(release_reaches_game(start));
+    assert!(left_press_reaches_game(start));
+    assert!(left_release_reaches_game(start));
     window.update(&game, |_| ()).unwrap();
     assert_eq!(saved(), None);
 
-    assert!(!press_reaches_game(start));
-    assert!(reaches_game(WM_MOUSEMOVE, HELD, thrown));
-    assert!(!release_reaches_game(thrown));
+    assert!(!left_press_reaches_game(start));
+    assert!(reaches_game(WM_MOUSEMOVE, LEFT_HELD, thrown));
+    assert!(!left_release_reaches_game(thrown));
     window.update(&game, |_| ()).unwrap();
     assert_eq!(saved(), Some((thrown, 1.0)));
 
-    assert!(!press_reaches_game(thrown));
+    assert!(!left_press_reaches_game(thrown));
     window.take_mouse_events(&game);
     for _ in 0..2 {
-        window.move_press(&game, dragged);
+        window.move_left_press(&game, dragged);
     }
     assert_eq!(saved(), Some((thrown, 1.0)));
     assert!(reaches_game(WM_MOUSEMOVE, 0, elsewhere));
     window.update(&game, |_| ()).unwrap();
     assert_eq!(saved(), Some((dragged, 1.0)));
 
-    assert!(press_reaches_game(elsewhere));
-    assert!(release_reaches_game(dragged));
-    assert!(!press_reaches_game(dragged));
+    assert!(left_press_reaches_game(elsewhere));
+    assert!(left_release_reaches_game(dragged));
+    assert!(!left_press_reaches_game(dragged));
     window.take_mouse_events(&game);
     assert_eq!(saved(), Some((dragged, 1.0)));
-    assert!(!release_reaches_game(dragged + 3));
+    assert!(!left_release_reaches_game(dragged + 3));
     window.update(&game, |_| ()).unwrap();
     assert_eq!(saved(), Some((dragged, 1.5)));
 
     for message in [WM_MOUSEMOVE, WM_NCLBUTTONUP, WM_NCLBUTTONDOWN] {
-        assert!(!press_reaches_game(dragged));
+        assert!(!left_press_reaches_game(dragged));
         assert!(reaches_game(message, 0, elsewhere));
-        assert!(release_reaches_game(elsewhere));
+        assert!(left_release_reaches_game(elsewhere));
         window.update(&game, |_| ()).unwrap();
         assert_eq!(saved(), Some((dragged, 1.5)));
     }
 
-    assert!(!press_reaches_game(dragged));
+    assert!(!left_press_reaches_game(dragged));
     window.hide();
-    assert!(!release_reaches_game(elsewhere));
-    assert!(press_reaches_game(dragged));
+    assert!(!left_release_reaches_game(elsewhere));
+    assert!(left_press_reaches_game(dragged));
     window.update(&game, |_| ()).unwrap();
     assert_eq!(saved(), Some((dragged, 1.5)));
 
-    window.begin_press(&game, dragged);
-    window.move_press(&game, start - 5000);
+    window.begin_left_press(&game, dragged);
+    window.move_left_press(&game, start - 5000);
     assert_eq!(saved(), Some((dragged, 1.5)));
     window.hide();
     assert_eq!(fs::read_to_string(&file).unwrap(), "0 0 1.5");
+}
+
+#[test]
+fn right_click_switches_and_saves_limit() {
+    let _lock = MESSAGE_HOOK_LOCK
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let window_of_game = LayeredWindow::new(&Watermark::STYLE).unwrap();
+    let game = GameWindow {
+        handle: window_of_game.handle(),
+        ..game_window(IVec2::splat(-20_000), ivec2(1000, 500), 1.0)
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let saved = |file| fs::read_to_string(folder.path().join(file)).unwrap_or_default();
+    let mut overlay = Overlay::new(&game, folder.path()).unwrap();
+    let mut limit = || {
+        overlay.update_windows(&game, false).unwrap();
+        (RefreshRateLimit::is_on(), saved("refresh_rate_limit.txt"))
+    };
+    let reaches_game = |message, cursor| reaches_game(game.handle, message, 0, cursor);
+    let right_click_reaches_game = |start, end| {
+        [
+            reaches_game(WM_RBUTTONDOWN, start),
+            reaches_game(WM_RBUTTONUP, end),
+        ]
+    };
+    let place = |placement: Placement, style: &CanvasStyle| {
+        placement.corner(&game, style.size.as_ivec2()) + 1
+    };
+    let fps = place(Placement::TOP_CENTER, &FpsDisplay::STYLE);
+    let watermark = place(Placement::BELOW_GAME_BUTTONS, &Watermark::STYLE);
+    let elsewhere = fps + 200;
+    assert_eq!(limit(), (false, "".into()));
+
+    for [start, end] in [[elsewhere, fps], [watermark, watermark]] {
+        assert_eq!(right_click_reaches_game(start, end), [true, true]);
+        assert_eq!(limit(), (false, "".into()));
+    }
+    assert_eq!(right_click_reaches_game(fps, elsewhere), [false, false]);
+    assert_eq!(limit(), (false, "".into()));
+
+    for (right_press, is_on, text) in [
+        (WM_RBUTTONDOWN, true, "on"),
+        (WM_RBUTTONDBLCLK, false, "off"),
+    ] {
+        assert!(!reaches_game(right_press, fps));
+        assert!(reaches_game(WM_MOUSEMOVE, fps));
+        assert!(!reaches_game(WM_RBUTTONUP, fps));
+        assert_eq!(limit(), (is_on, text.into()));
+    }
+
+    assert!(!reaches_game(WM_LBUTTONDOWN, fps));
+    assert_eq!(right_click_reaches_game(fps, fps), [false, false]);
+    assert!(!reaches_game(WM_LBUTTONUP, fps));
+    assert_eq!(limit(), (true, "on".into()));
+    assert_eq!(saved("overlay.txt"), "0.5 0 1.5");
+
+    RefreshRateLimit::toggle(&folder.path().join("missing"));
+    assert!(!RefreshRateLimit::is_on());
 }
