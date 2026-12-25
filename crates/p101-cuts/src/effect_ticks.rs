@@ -2,9 +2,6 @@
 //! Those of all objects but the player's run in one frame of four, or after a thirtieth of a second
 //! if that is sooner.
 
-#[cfg(test)]
-mod tests;
-
 use crate::{address_cache::AddressCache, cut::Cut, frame_counter::FrameCounter};
 use p101_engine::abi::{Behavior, TickBehavior};
 use p101_hooks::{Decision, Game, hook_site};

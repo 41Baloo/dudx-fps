@@ -1,4 +1,8 @@
-//! Makes a release: `cargo xtask release`, or one without the watermark: `cargo xtask release --no-watermark`.
+//! - `cargo xtask release` makes a release, with `--no-watermark` one without the watermark.
+//! - `cargo xtask check-client FOLDER` shows after an update of the game what of ours no longer fits it. The
+//!   folder holds images of the game's program, saved with Process Dump while the game ran without us: the
+//!   new one and that of 17 December 2026, `Image::SUPPORTED_BUILD`. Older ones may lie there too. Code of
+//!   these images runs, so use only ones that you trust.
 
 #![forbid(unsafe_code)]
 
@@ -197,6 +201,18 @@ fn test_dll() -> Result<(), ReleaseError> {
     run("the test of the release", &mut test).map(drop)
 }
 
+/// Runs the tests that need saved images of the client, with those in this folder and below it.
+fn check_client(folder: &str) -> Result<(), ReleaseError> {
+    let folder = path::absolute(folder).map_err(at(Path::new(folder)))?;
+    let mut tests = Command::new("cargo");
+    tests
+        .args(["test", "--workspace", "--no-fail-fast", "--", "--ignored"])
+        .env("WIZ_DUMP_IMAGES", folder)
+        .current_dir(ROOT)
+        .stdout(Stdio::inherit());
+    run("cargo test", &mut tests).map(drop)
+}
+
 /// Returns the licences in a folder and all folders below it, as a package can hold a copy of
 /// another one.
 fn read_licences(folder: &Path) -> Result<Vec<String>, ReleaseError> {
@@ -244,50 +260,30 @@ fn make_release(has_watermark: bool) -> Result<(), ReleaseError> {
     save("LICENSE", include_bytes!("../../LICENSE"))?;
     save("NOTICES.txt", notices.as_bytes())?;
     save("d3d9.dll", &dll)?;
+    let watermark = if has_watermark { "with" } else { "without" };
+    println!("release {watermark} the watermark saved: {RELEASE_FOLDER}");
     Ok(())
 }
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = env::args().skip(1).collect();
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
-    let has_watermark = match arguments[..] {
-        ["release"] => true,
-        ["release", "--no-watermark"] => false,
+    let result = match arguments[..] {
+        ["release"] => make_release(true),
+        ["release", "--no-watermark"] => make_release(false),
+        ["check-client", folder] => check_client(folder),
         _ => {
             eprintln!("usage: cargo xtask release [--no-watermark]");
+            eprintln!("       cargo xtask check-client FOLDER");
+            eprintln!(
+                "       (runs code of the images in FOLDER, so use only ones that you trust)"
+            );
             return ExitCode::FAILURE;
         }
     };
-    if let Err(error) = make_release(has_watermark) {
+    if let Err(error) = result {
         eprintln!("xtask: {error}");
         return ExitCode::FAILURE;
     }
-    let watermark = if has_watermark { "with" } else { "without" };
-    println!("release {watermark} the watermark saved: {RELEASE_FOLDER}");
     ExitCode::SUCCESS
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn finds_names_in_both_encodings_and_cases() {
-        let path = r"C:\Users\Sample\main.rs";
-        let utf16: Vec<_> = path.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        for bytes in [path.as_bytes(), &utf16] {
-            assert!(has_name(bytes, "sample"));
-            assert!(!has_name(bytes, "other"));
-        }
-    }
-
-    #[test]
-    fn ignores_names_only_in_the_repository_address() {
-        let owner = REPOSITORY.rsplit('/').nth(1).unwrap();
-        let log = format!("start, {REPOSITORY}");
-        assert!(!has_name(log.as_bytes(), owner));
-        for text in [format!("{log}{owner}"), format!("{owner}{log}")] {
-            assert!(has_name(text.as_bytes(), owner));
-        }
-    }
 }

@@ -10,7 +10,7 @@ doctest = false
 
 [features]
 minimal-log = ["tracing/release_max_level_warn"]
-testing = ["dep:tempfile"]
+testing = ["dep:tempfile", "p101-engine/testing"]
 
 [dependencies]
 crossbeam-queue.workspace = true

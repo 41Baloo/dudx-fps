@@ -360,11 +360,4 @@ impl SceneTree {
     pub(super) fn has_figure_fallback(&self, index: Index) -> bool {
         self.enclosing_figures(index).any(|it| it.fade.is_err())
     }
-
-    /// Yields the reason of each figure that is left to the game.
-    #[cfg(test)]
-    pub fn figure_fallbacks(&self) -> impl Iterator<Item = FigureFallback> {
-        let fallback = |&root: &Index| self.nodes[root].figure.as_ref()?.fade.err();
-        self.figures.iter().filter_map(fallback)
-    }
 }

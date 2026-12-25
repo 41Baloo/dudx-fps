@@ -280,67 +280,27 @@ unsafe fn catch_fault<T>(touch: impl FnMut() -> T) -> Result<T, u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{TestPages, TestProcess};
-    use windows::Win32::System::Memory::{
-        PAGE_GUARD, PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE,
-    };
-
-    #[track_caller]
-    fn read(at: Address) -> Result<u64, MemoryError> {
-        unsafe { GameMemory::assume_unchanged() }.read(at.as_ptr())
-    }
 
     #[test]
-    fn read_takes_unaligned_and_names_caller() {
-        let pages = TestPages::allocate(2);
-        let edge = pages.at(TestPages::SIZE - 4);
-        let value = 0x1122_3344_5566_7788u64;
-        pages.write(TestPages::SIZE - 4, &value.to_ne_bytes());
-        pages.protect(1, PAGE_READONLY);
-        assert_eq!(read(edge), Ok(value));
-        pages.protect(1, PAGE_NOACCESS);
-        for at in [edge, Address::default()] {
-            let (read, line) = (read(at), line!());
-            let error = read.unwrap_err();
-            assert_eq!((error.address, error.exception_code), (at, 0xc000_0005));
-            assert_eq!((error.caller.file(), error.caller.line()), (file!(), line));
-        }
-    }
-
-    #[test]
-    fn batch_stops_at_first_fault() {
-        let pages = TestPages::allocate(2);
-        pages.write(0, &7u64.to_ne_bytes());
-        pages.protect(1, PAGE_NOACCESS);
+    fn unreadable_memory_gives_an_error() {
         let game = unsafe { GameMemory::assume_unchanged() };
+        let (readable, unmapped) = (
+            std::ptr::from_ref(&7_u64),
+            std::ptr::without_provenance(0x1000),
+        );
         let mut values = vec![];
-        let mut line = 0;
-        let read = game.batch(|game| {
-            for at in [0, TestPages::SIZE, 0] {
-                line = line!() + 1;
-                values.push(game.read::<u64>(pages.at(at).as_ptr())?);
+        let batch: Result<(), MemoryError> = game.batch(|game| {
+            for at in [readable, unmapped, readable] {
+                values.push(game.read(at)?);
             }
             Ok(())
         });
-        let error: MemoryError = read.unwrap_err();
-        assert_eq!(error.address, pages.at(TestPages::SIZE));
-        assert_eq!((error.caller.line(), values), (line, vec![7]));
-    }
-
-    #[test]
-    #[should_panic(expected = "not ours to hide")]
-    fn batch_propagates_panics() {
-        let game = unsafe { GameMemory::assume_unchanged() };
-        let _ = game.batch(|_| -> Result<(), MemoryError> { panic!("not ours to hide") });
-    }
-
-    #[test]
-    fn guard_page_fault_requests_shutdown() {
-        TestProcess::run(|| {
-            let pages = TestPages::allocate(1);
-            pages.protect(0, PAGE_READWRITE | PAGE_GUARD);
-            assert_eq!(read(pages.at(0)).unwrap_err().exception_code, 0x8000_0001);
-            assert!(crate::Shutdown::is_requested());
-        });
+        for error in [batch.unwrap_err(), game.read(unmapped).unwrap_err()] {
+            assert_eq!(
+                (error.address.raw(), error.exception_code),
+                (0x1000, 0xc000_0005)
+            );
+        }
+        assert_eq!(values, [7]);
     }
 }

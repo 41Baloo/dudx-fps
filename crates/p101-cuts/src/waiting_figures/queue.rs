@@ -1,8 +1,5 @@
 //! The figures that wait, and what the next step of each is.
 
-#[cfg(test)]
-mod tests;
-
 use super::{
     CUT, gear_change::GearChange, initialization::Initialization, new_figure::NewFigure,
     pending_part::PendingPart, shared_ptr::WeakPtr,

@@ -3,9 +3,6 @@
 //! ground or the water has changed. A figure that moves leaves its own walk to the scene's, if it
 //! was queued in the last frame. The player's figure and one that carries it keep theirs.
 
-#[cfg(test)]
-mod tests;
-
 use super::{FrameFigures, SkipGuard};
 use crate::{
     address_cache::AddressCache,

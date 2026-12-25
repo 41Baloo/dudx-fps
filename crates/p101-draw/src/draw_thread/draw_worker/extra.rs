@@ -50,7 +50,7 @@ impl DrawWorker {
 
     /// Plays the last frame again as this prediction, or returns `None` if a device call fails. All its
     /// writes into buffers are played again in order, discards too.
-    pub(super) fn play_extra_frame(
+    fn play_extra_frame(
         &mut self,
         commands: &CommandBuffer,
         prediction: &Prediction,

@@ -63,7 +63,7 @@ pub(crate) struct Budget {
 }
 
 impl Budget {
-    pub const STEPS_PER_CHECK: u32 = 8;
+    const STEPS_PER_CHECK: u32 = 8;
 
     /// Counts a step. Fails with [`Interrupt::OutOfTime`] if the deadline has passed.
     pub fn step(&mut self) -> Result<(), Interrupt> {

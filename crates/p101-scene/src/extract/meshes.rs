@@ -130,23 +130,6 @@ impl MeshTracker {
         self.lights.clear();
     }
 
-    #[cfg(test)]
-    pub fn fallbacks(&self) -> impl Iterator<Item = MeshFallback> {
-        self.fallbacks.iter().map(|(_, reason)| *reason)
-    }
-
-    /// Returns the number of fallbacks and of sent meshes.
-    #[cfg(test)]
-    pub fn counts(&self) -> [usize; 2] {
-        [self.fallbacks.len(), self.sent.len()]
-    }
-
-    /// Returns whether a sent mesh changed in more than its inputs and could not be read again yet.
-    #[cfg(test)]
-    pub fn has_outdated(&self) -> bool {
-        self.sent.iter().any(|(_, mesh)| mesh.is_outdated)
-    }
-
     /// Starts a new update. Call it before any other method.
     pub fn begin_update(&mut self) {
         self.lights.begin_update();

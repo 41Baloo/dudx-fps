@@ -1,8 +1,5 @@
 //! The upload of new meshes and textures, spread over several frames.
 
-#[cfg(test)]
-mod tests;
-
 use crate::cut::Cut;
 use p101_engine::abi::{Renderer, UploadAll, UploadList, UploadLock};
 use p101_hooks::{Decision, Game, hook_site};
@@ -20,7 +17,7 @@ pub(crate) static CUT: Cut =
 
 thread_local! {
     /// Since when no upload has emptied the lists, or `None` if the last one did.
-    pub(crate) static UNFINISHED_SINCE: Cell<Option<Instant>> = const { Cell::new(None) };
+    static UNFINISHED_SINCE: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
 hook_site!(

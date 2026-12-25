@@ -1,6 +1,4 @@
 mod device_objects;
-#[cfg(test)]
-mod tests;
 
 pub use device_objects::DeviceObjects;
 

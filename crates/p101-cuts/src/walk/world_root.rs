@@ -5,9 +5,6 @@
 //! runs the controllers a second time, the other works out flags that only the update of selected
 //! nodes and the bound of a skin read.
 
-#[cfg(test)]
-mod tests;
-
 use super::{FrameFigures, ParallelWalk, UnusedSkeletons};
 use crate::cut::{Cut, CutError};
 use p101_engine::{

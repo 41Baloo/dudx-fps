@@ -27,7 +27,7 @@ struct SkippedSkeleton {
 impl SkippedSkeletons {
     /// Frames for which the skeletons of a figure stay skipped after its scan. Each frame scans one
     /// figure, so a whole crowd has to fit in.
-    pub const MAX_SCAN_AGE: u64 = 2000;
+    const MAX_SCAN_AGE: u64 = 2000;
 
     pub fn is_skipped(walker: Walker<'_>, root: *mut Node) -> Result<bool, CutError> {
         let skipped = SKIPPED.read().unwrap_or_else(PoisonError::into_inner);

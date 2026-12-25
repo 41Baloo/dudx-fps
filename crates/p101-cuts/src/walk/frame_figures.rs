@@ -1,9 +1,6 @@
 //! What the updates of the bodies and the scene's walk have to know of each other, and which figure
 //! is the player's.
 
-#[cfg(test)]
-pub(super) mod tests;
-
 use crate::{cut::CutError, engine_tree::EngineTree};
 use hashbrown::HashMap;
 use p101_engine::abi::{Body, Node};

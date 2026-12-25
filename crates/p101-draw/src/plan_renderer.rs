@@ -4,7 +4,7 @@ mod draw_resources;
 mod fallback_log;
 mod our_draws;
 #[cfg(test)]
-pub mod tests;
+mod tests;
 mod verifier;
 
 use crate::{

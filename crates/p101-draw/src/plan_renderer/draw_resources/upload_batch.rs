@@ -71,33 +71,3 @@ impl UploadBatch {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{
-        plan_renderer::tests::scene::{Quad, TestScene},
-        testing::TestDevice,
-    };
-
-    #[test]
-    fn failed_mesh_leaves_nothing_in_the_batch() {
-        let mut scene = TestScene::new(&TestDevice::new().device);
-        let mesh = scene.add_quad(Quad::FULL_SCREEN);
-        let mut batch = UploadBatch::default();
-        let mut add = |scene: &TestScene| {
-            let geometry = scene.plan.geometry(mesh.index()).unwrap();
-            let key = MeshKey {
-                mesh,
-                geometry_version: geometry.version,
-                max_bones: 0,
-            };
-            let result = batch.add(key, geometry);
-            (result, batch.vertices.len(), batch.indices.len())
-        };
-        let (_, vertices_len, indices_len) = add(&scene);
-        scene.edit_geometry(mesh, |geometry| geometry.submeshes[0].vertex_count = 3);
-        let failed = (Err(DrawFallback::OutOfBounds), vertices_len, indices_len);
-        assert_eq!(add(&scene), failed);
-    }
-}

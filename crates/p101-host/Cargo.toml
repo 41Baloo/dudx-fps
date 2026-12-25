@@ -29,8 +29,7 @@ windows.workspace = true
 
 [dev-dependencies]
 libloading.workspace = true
-object.workspace = true
-p101-draw = { path = "../p101-draw", features = ["testing"] }
+p101-hooks = { path = "../p101-hooks", features = ["testing"] }
 tempfile.workspace = true
 
 [lints]

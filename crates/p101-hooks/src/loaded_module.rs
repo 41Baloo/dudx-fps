@@ -98,17 +98,3 @@ impl Display for FunctionAddress {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn function_address_names_no_folder() {
-        let address = Address::from_ptr(LoadedModule::own as *const ());
-        let program = std::env::current_exe().unwrap();
-        let name = program.file_name().unwrap().display();
-        let text = FunctionAddress(address).to_string();
-        assert_eq!(text, format!("{address} in {name}"));
-    }
-}

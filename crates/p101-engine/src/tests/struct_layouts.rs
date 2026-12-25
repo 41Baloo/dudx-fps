@@ -1,4 +1,4 @@
-use super::found_in;
+use super::{found_in, images_to_fit};
 use crate::{
     abi::{mesh::*, *},
     code::{Code, Signature},
@@ -146,16 +146,16 @@ compared_code! {
 }
 
 #[test]
-#[ignore = "needs WIZ_DUMP_IMAGES"]
+#[ignore = "run by `cargo xtask check-client FOLDER`"]
 fn all_builds_use_same_struct_layouts() {
-    let images = Image::all_saved();
-    let addressed = images.iter().find(|it| it.timestamp() == ADDRESSED_BUILD);
-    let addressed = addressed.expect("WIZ_DUMP_IMAGES has no image of 17 Dec");
+    let mut images = Image::all_saved().into_iter();
+    let addressed = images.find(|it| it.timestamp() == ADDRESSED_BUILD);
+    let addressed = addressed.expect("the image of 17 Dec is missing");
     let signatures = COMPARED_CODE.iter();
     let signatures: Vec<_> = signatures
-        .map(|(name, rvas)| signature(addressed, name, rvas.clone()))
+        .map(|(name, rvas)| signature(&addressed, name, rvas.clone()))
         .collect();
-    for image in &images {
+    for image in &images_to_fit() {
         found_in(image, Code::scan(image, &signatures));
     }
 }

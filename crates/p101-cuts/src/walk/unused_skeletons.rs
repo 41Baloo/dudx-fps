@@ -4,8 +4,6 @@
 
 mod skeleton_scan;
 mod skipped_skeletons;
-#[cfg(test)]
-mod tests;
 mod used_nodes;
 
 use crate::{

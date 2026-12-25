@@ -75,15 +75,6 @@ impl LoopControl {
         });
     }
 
-    /// Lets no loop start before this time is over. The log says again why none starts.
-    #[cfg(feature = "testing")]
-    pub fn delay_start(delay: Duration) {
-        LOOP_CONTROL.set(Self {
-            next_start: Some(Instant::now() + delay),
-            ..Self::default()
-        });
-    }
-
     /// Starts the loop. Makes a state block first, only because that fails while a program records one:
     /// the recording would swallow what the draw thread sets.
     pub fn start_loop(device: &IDirect3DDevice9) -> Result<(), StartError> {

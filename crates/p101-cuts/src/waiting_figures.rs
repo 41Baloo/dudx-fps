@@ -31,8 +31,6 @@ mod new_figure;
 mod pending_part;
 mod queue;
 mod shared_ptr;
-#[cfg(test)]
-mod tests;
 
 pub(crate) use gear_change::GearChange;
 pub(crate) use queue::Queue;

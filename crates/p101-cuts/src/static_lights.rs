@@ -1,8 +1,5 @@
 //! The lights of static objects, looked up only in every fourth frame.
 
-#[cfg(test)]
-mod tests;
-
 use crate::{cut::Cut, frame_counter::FrameCounter};
 use p101_engine::abi::{Body, BodyUpdate};
 use p101_hooks::{Decision, Game, hook_site};

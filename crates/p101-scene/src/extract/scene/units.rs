@@ -252,12 +252,6 @@ impl SceneTracker {
     }
 
     #[cfg(test)]
-    pub fn waits_for_shader(&self, mesh: *mut Node) -> bool {
-        let mesh = self.tree.find(mesh);
-        mesh.is_some_and(|mesh| self.tree.nodes[mesh].waits_for_shader)
-    }
-
-    #[cfg(test)]
     pub fn is_drawn_by_us(&self, mesh: *mut Node) -> bool {
         let unit = self
             .tree

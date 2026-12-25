@@ -12,14 +12,8 @@ mod device_methods;
 mod device_vtable;
 mod forward;
 mod state_block;
-#[cfg(feature = "testing")]
-mod test_present;
 
 pub(super) use back_buffer::BackBuffer;
 pub(super) use buffer_hooks::hook_buffer_class;
 pub(super) use device_creation::hook_device_creation;
-#[cfg(test)]
-pub(super) use device_methods::D3DERR_DEVICELOST;
 pub(super) use device_vtable::DeviceVtable;
-#[cfg(feature = "testing")]
-pub use test_present::before_present;

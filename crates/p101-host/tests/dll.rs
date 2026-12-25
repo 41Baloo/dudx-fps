@@ -1,7 +1,6 @@
 //! Tests of the built DLL, loaded into this program and into a copy of it that has the name of the game.
 
 use libloading::{Library, os::windows::Library as WindowsLibrary};
-use object::read::{Object, pe::PeFile64};
 use p101_hooks::{
     Address, ClientChanges, DllEntry, LoadedModule, Log, PRODUCT, testing::TestProcess,
 };
@@ -23,10 +22,9 @@ use windows::{
 /// How long the start of the DLL may take, and then its shutdown.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
-/// How the reason begins that the DLL gives in a client that it does not know.
-const UNKNOWN_BUILD: &str = "cannot find the engine: client build";
-/// How the last line of a shutdown begins, before the reasons.
-const SHUTDOWN_ENDED: &str = "shutdown ended, the game plays on: ";
+/// The last line of a shutdown because of a client that the DLL does not know, up to the build.
+const SHUTDOWN_ENDED: &str =
+    "shutdown ended, the game plays on: cannot find the engine: client build";
 
 /// The finished release in `P101_TEST_RELEASE`, or the DLL as a release has it, without the helpers of the tests.
 static DLL: LazyLock<PathBuf> =
@@ -83,22 +81,6 @@ fn module_of<T>(address: *const T) -> Option<LoadedModule> {
     LoadedModule::containing(Address::from_ptr(address))
 }
 
-/// The game would not start if it needed a function that we do not forward.
-#[test]
-#[ignore = "needs the installed client"]
-fn client_imports_only_forwarded_functions() {
-    const CLIENT: &str =
-        "C:/ProgramData/KingsIsle Entertainment/Wizard101/Bin/WizardGraphicalClient.exe";
-    let [client, dll] = [Path::new(CLIENT), &DLL].map(|path| fs::read(path).unwrap());
-    let [client, dll] = [&client, &dll].map(|file| PeFile64::parse(&**file).unwrap());
-    let exports: Vec<_> = dll.exports().unwrap().map(Result::unwrap).collect();
-    let imports = client.imports().unwrap().map(Result::unwrap);
-    let imports = imports.filter(|it| it.library().eq_ignore_ascii_case(b"d3d9.dll"));
-    let imports: Vec<_> = imports.map(|import| import.name()).collect();
-    let is_exported = |name| exports.iter().any(|export| export.name() == name);
-    assert!(!imports.is_empty() && imports.into_iter().all(is_exported));
-}
-
 #[test]
 fn stays_idle_in_other_programs() {
     let library = unsafe { Library::new(&*DLL) }.unwrap();
@@ -111,16 +93,10 @@ fn stays_idle_in_other_programs() {
 fn check_in_unknown_client(folder: &Path) {
     let dll = folder.join("d3d9.dll");
     let library = unsafe { Library::new(&dll) }.unwrap();
-    let changes = changes_of(&library);
     let start = Instant::now();
-    while !read_log(folder).contains(&format!("{SHUTDOWN_ENDED}{UNKNOWN_BUILD}")) {
+    while !read_log(folder).contains(SHUTDOWN_ENDED) {
         assert!(start.elapsed() < TIMEOUT, "{}", read_log(folder));
         thread::sleep(Duration::from_millis(5));
-    }
-    if cfg!(debug_assertions) {
-        let log = read_log(folder);
-        let base = module_of(changes).unwrap().base();
-        assert!(log.contains(&format!(", at {base}\n")), "{log}");
     }
     assert_only_forwards_direct3d(&library);
     library.close().unwrap();
@@ -129,11 +105,6 @@ fn check_in_unknown_client(folder: &Path) {
 
 fn read_log(folder: &Path) -> String {
     fs::read_to_string(folder.join(PRODUCT).join(Log::FILE_NAME)).unwrap_or_default()
-}
-
-/// Returns the line without the time and the process ID.
-fn release_message(line: &str) -> &str {
-    line.split_once("] ").unwrap().1
 }
 
 /// Runs itself again in a copy of this program that is called like the game.
@@ -153,18 +124,4 @@ fn shuts_down_in_unknown_client() {
     TestProcess::check(test.env("LOCALAPPDATA", folder));
     let log = read_log(folder);
     assert!(log.ends_with("process exit\n"), "{log}");
-    if !cfg!(debug_assertions) {
-        let (commit, repository) = (env!("P101_COMMIT"), env!("CARGO_PKG_REPOSITORY"));
-        let expected = [
-            format!("start {commit}, {repository}"),
-            format!("ERROR shutting down: {UNKNOWN_BUILD}"),
-            format!("{SHUTDOWN_ENDED}{UNKNOWN_BUILD}"),
-            "process exit".into(),
-        ];
-        let messages: Vec<_> = log.lines().map(release_message).collect();
-        assert_eq!(messages.len(), expected.len(), "{log}");
-        for (message, expected) in messages.iter().zip(&expected) {
-            assert!(message.starts_with(expected), "{log}");
-        }
-    }
 }

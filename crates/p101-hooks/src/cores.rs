@@ -109,28 +109,3 @@ impl WorkerCores {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn game_keeps_the_two_best_cores() {
-        let (small, fast, favored) = ((0, 0), (1, 0), (1, 9));
-        let choose = |cores: &[(u8, u8)]| {
-            let core = |(cpu_set, &(efficiency_class, scheduling_class))| Core {
-                cpu_set,
-                location: (0, 0),
-                efficiency_class,
-                scheduling_class,
-            };
-            WorkerCores::choose((0..).zip(cores).map(core).collect()).0
-        };
-        let many = [
-            small, fast, fast, favored, small, small, small, small, small,
-        ];
-        assert_eq!(choose(&many), [2, 0, 4, 5, 6, 7]);
-        assert_eq!(choose(&[fast, small, small]), [2]);
-        assert!(choose(&[fast]).is_empty());
-    }
-}

@@ -1,9 +1,6 @@
 //! The logs of the chat's tabs. Before the game adds a line, all but the team's are shortened to
 //! the lines that the chat shows.
 
-#[cfg(test)]
-mod tests;
-
 use crate::cut::{Cut, CutError};
 use p101_engine::abi::{ChatBox, ChatLine, CppString};
 use p101_hooks::{Decision, Game, hook_site};

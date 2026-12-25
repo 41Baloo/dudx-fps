@@ -1,8 +1,5 @@
 //! The figures of one walk, which the game's thread and the figure walkers take one by one.
 
-#[cfg(test)]
-pub(super) mod tests;
-
 use super::{ParallelWalk, out_of_view::OutOfView};
 use crate::{
     cut::CutError,

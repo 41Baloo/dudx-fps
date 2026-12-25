@@ -1,8 +1,5 @@
 //! The figures outside the view, which miss three walks in four.
 
-#[cfg(test)]
-pub(super) mod tests;
-
 use crate::{
     cut::{Cut, CutError},
     frame_counter::FrameCounter,

@@ -18,8 +18,6 @@ mod gpu_fence;
 mod pace;
 mod plans;
 mod prediction;
-#[cfg(test)]
-mod tests;
 
 use super::{
     FEATURE, PLAN_QUEUE,

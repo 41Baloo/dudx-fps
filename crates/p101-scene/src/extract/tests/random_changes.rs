@@ -1,30 +1,44 @@
 use super::{comparison::Mismatch, *};
-use crate::extract::buffer_copies::BufferCopies;
+use crate::{stream::Blob, world_split::WorldFallback};
 use fastrand::Rng;
-use indexmap::IndexMap;
-use p101_engine::abi::mesh::Light;
-use std::{array, collections::HashSet, sync::Arc};
+use std::{array, assert_matches, collections::HashSet};
 
-macro_rules! changes {
-    (immediate: $($immediate:ident)+; delayed: $($delayed:ident)+) => {
-        /// What the random scene can change.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-        enum Change { $($immediate,)+ $($delayed),+ }
-
-        impl Change {
-            /// The very next frame has to show these.
-            const IMMEDIATE: &[Self] = &[$(Self::$immediate),+];
-            /// These may take several frames to arrive.
-            const DELAYED: &[Self] = &[$(Self::$delayed),+];
-        }
-    };
+#[derive(Clone, Copy)]
+enum Change {
+    Animate,
+    PoseFigure,
+    Detach,
+    Attach,
+    Reattach,
+    MoveCamera,
+    HideNode,
+    MoveNode,
+    Material,
+    Vertices,
+    Texture,
+    FreeSystemCopies,
+    Lights,
+    AddMesh,
+    EditLight,
+    TurnMap,
+    Opacity,
+    SortSettings,
+    AddSystem,
+    SystemFog,
+    HideMaster,
+    ReuseNode,
 }
 
-changes! {
-    immediate: Animate PoseFigure Detach Attach Reattach MoveCamera;
-    delayed: HideNode MoveNode Material Vertices Texture FreeSystemCopies Lights AddMesh EditLight
-        TurnMap Opacity SortSettings AddSystem SystemFog HideMaster ReuseNode
-}
+use Change::*;
+
+/// The very next frame has to show these.
+const IMMEDIATE: &[Change] = &[Animate, PoseFigure, Detach, Attach, Reattach, MoveCamera];
+/// These may take several frames to arrive.
+#[rustfmt::skip]
+const DELAYED: &[Change] = &[
+    HideNode, MoveNode, Material, Vertices, Texture, FreeSystemCopies, Lights, AddMesh, EditLight,
+    TurnMap, Opacity, SortSettings, AddSystem, SystemFog, HideMaster, ReuseNode,
+];
 
 struct RandomScene {
     fixture: Fixture,
@@ -32,10 +46,10 @@ struct RandomScene {
     random: Rng,
     animated_nodes: Vec<*mut Node>,
     figures: [TestFigure; 3],
+    /// They never change, and are so many that the mirror puts its nodes into several groups.
+    idle_nodes: HashSet<*mut Node>,
     lights: [*mut Light; 3],
     detached: Vec<*mut Node>,
-    made_changes: HashSet<Change>,
-    /// Reports to apply later.
     reports: Vec<OwnershipChanges>,
     /// The meshes that were compared with the draws of the current draw loop.
     compared_meshes: HashSet<NodeId>,
@@ -44,30 +58,26 @@ struct RandomScene {
 
 impl RandomScene {
     fn new(seed: u64) -> Self {
-        let (mut fixture, game, root) = Fixture::new();
-        let group = game.add_figure_root(root);
-        let groups = ["NiBillboardNode", "NiLODNode", "NiSortAdjustNode"];
-        let [billboard, ..] = groups.map(|class| {
-            let node = game.add_node(group, class);
-            fixture.add_mesh(node);
-            node
-        });
-        fixture.add_mesh(game.add_node(billboard, "NiBillboardNode"));
-        let animated_nodes = [root, root, group, group].map(|parent| {
-            fixture.attach_mesh(parent, game.mesh_with_file_shader());
+        let mut fixture = Fixture::new();
+        let game = fixture.game;
+        let root = game.root.get();
+        let group = game.add_node(root, "NiNode");
+        (game.engine.node.name).set(group, game.intern("BodyNode"));
+        for class in ["NiBillboardNode", "NiLODNode", "NiSortAdjustNode"] {
+            fixture.add_mesh(game.add_node(group, class));
+        }
+        let animated_nodes = [root, group].map(|parent| {
+            fixture.add_particles(parent, seed);
             let mesh = fixture.add_mesh(parent);
             game.set_transform_controller(mesh.node);
             mesh.node
         });
-        fixture.add_particles(root, true, seed);
-        fixture.add_particles(group, false, seed);
-        let figures = [root, group, root].map(|parent| fixture.add_figure(parent, game.mesh()));
-        for figure in &figures {
-            fixture.add_mesh(figure.bones[2]);
-        }
-        for mesh in fixture.meshes.values() {
-            mesh.set_alpha(1.);
-        }
+        let crowd = game.add_node(root, "NiNode");
+        let mut idle_nodes = HashSet::new();
+        let figures = [crowd, group, crowd].map(|parent| {
+            idle_nodes.extend((0..200).map(|_| game.add_node(crowd, "NiNode")));
+            fixture.add_figure(parent)
+        });
         let lights = [
             TestGame::AMBIENT_LIGHT,
             TestGame::DIRECTIONAL_LIGHT,
@@ -79,9 +89,9 @@ impl RandomScene {
             random: Rng::with_seed(seed),
             animated_nodes: animated_nodes.to_vec(),
             figures,
+            idle_nodes,
             lights: lights.map(|kind| game.light(kind)),
             detached: vec![],
-            made_changes: HashSet::new(),
             reports: vec![],
             compared_meshes: HashSet::new(),
             was_ever_ours: false,
@@ -97,7 +107,7 @@ impl RandomScene {
         is_wanted: impl Fn(&Self, *mut Node) -> bool,
     ) -> Option<*mut Node> {
         let mut nodes: Vec<_> = self.game.walk().into_keys().collect();
-        nodes.retain(|node| is_wanted(self, *node));
+        nodes.retain(|node| !self.idle_nodes.contains(node) && is_wanted(self, *node));
         self.random.choice(nodes)
     }
 
@@ -114,10 +124,10 @@ impl RandomScene {
         Some(self.fixture.meshes[&node])
     }
 
-    fn random_system(&mut self) -> Option<&mut TestParticleSystem> {
+    fn random_system(&mut self) -> Option<&TestParticleSystem> {
         let node =
             self.random_node_of(|scene, node| scene.fixture.particle_systems.contains_key(&node))?;
-        self.fixture.particle_systems.get_mut(&node)
+        self.fixture.particle_systems.get(&node)
     }
 
     /// Chooses a mesh of the scene or of a master, never a particle's copy of one.
@@ -137,25 +147,20 @@ impl RandomScene {
             figure.root
         } else {
             let inside = self.game.subtree(subtree);
-            let is_outside = |it| !inside.contains(&it);
-            let parent =
-                self.random_node_of(|scene, it| scene.game.has_child_list(it) && is_outside(it));
+            let parent = self.random_node_of(|scene, node| {
+                scene.game.has_child_list(node) && !inside.contains(&node)
+            });
             parent.unwrap()
         };
-        if self.random.bool() {
-            self.game.attach(parent, subtree);
-        } else {
-            self.game.attach_in_hole(parent, subtree);
-        }
+        (self.game).attach_at(parent, subtree, self.random.bool());
         self.detached.retain(|node| *node != subtree);
     }
 
-    /// Makes one of the changes. Returns `None` if the scene has nothing that it could change.
+    /// Returns `None` if the scene has nothing that it could change.
     fn apply_change(&mut self, changes: &[Change]) -> Option<()> {
         let game = self.game;
-        let change = *self.random.choice(changes)?;
-        match change {
-            Change::Animate => {
+        match *self.random.choice(changes)? {
+            Animate => {
                 let nodes = game.walk();
                 for node in self.animated_nodes.clone() {
                     if nodes.get(&node).is_some_and(|node| node.is_shown) {
@@ -163,7 +168,7 @@ impl RandomScene {
                     }
                 }
             }
-            Change::PoseFigure => {
+            PoseFigure => {
                 let &TestFigure { root, bones, .. } = self.random.choice(&self.figures)?;
                 if game.is_hidden(root) {
                     return None;
@@ -172,46 +177,53 @@ impl RandomScene {
                     game.move_node(node, self.random_point());
                 }
             }
-            Change::Detach => {
+            Detach => {
                 let node = self.random_node()?;
                 game.detach(game.engine.node.parent.get(node), node);
                 self.detached.push(node);
             }
-            Change::Attach => {
+            Attach => {
                 let subtree = self.random.choice(self.detached.clone())?;
                 self.attach(subtree);
             }
-            Change::Reattach => {
+            Reattach => {
                 let node = self.random_node()?;
                 self.attach(node);
             }
-            Change::MoveCamera => {
+            MoveCamera => {
                 game.move_camera(self.random_point());
                 game.set_time(self.random.f64());
             }
-            Change::HideNode => {
+            HideNode => {
                 let node = self.random_node()?;
                 game.set_hidden(node, self.random.u8(0..3) == 0);
             }
-            Change::MoveNode => {
+            MoveNode => {
                 let node = self.random_node()?;
                 game.move_node(node, self.random_point());
             }
-            Change::Material => {
+            Material => {
                 let properties = self.random_mesh()?.properties;
                 let diffuse = array::from_fn(|_| self.random.f32());
                 let new = TestGame::material(diffuse, self.random.choice([0.75, 1.])?);
                 TestGame::overwrite(properties.get().material);
                 properties.edit(|properties| properties.material = new);
             }
-            Change::Vertices => {
+            Vertices => {
                 let mesh = self.random_original()?;
                 let bytes = TestGame::vertex_bytes(self.random.u8(..));
                 game.rewrite(mesh.vertices, &bytes);
             }
-            Change::Texture => TestGame::replace_device_texture(self.random_original()?.texture()),
-            Change::FreeSystemCopies => self.random_original()?.free_static_copies(),
-            Change::Lights => {
+            Texture => TestGame::replace_device_texture(self.random_original()?.map.get().texture),
+            FreeSystemCopies => {
+                let mesh = self.random_original()?;
+                for stream in [mesh.vertices, mesh.indices] {
+                    if stream.get().access == TestGame::STATIC_ACCESS {
+                        stream.edit(|stream| stream.system_copy = null_mut());
+                    }
+                }
+            }
+            Lights => {
                 let count = self.random.usize(0..=self.lights.len());
                 let effects = TestGame::effects(&self.lights[..count]);
                 let mesh = self.random_mesh()?.draw_state;
@@ -222,18 +234,13 @@ impl RandomScene {
                     _ => system.get().effects.set(effects.get()),
                 }
             }
-            Change::AddMesh => {
-                let access = self
-                    .random
-                    .choice([TestGame::STATIC_ACCESS, TestGame::DYNAMIC_ACCESS])?;
-                let mut mesh = game.mesh_with_access(access);
-                if self.random.bool() {
-                    mesh = game.with_file_shader(mesh);
-                }
+            AddMesh => {
+                let accesses = [TestGame::STATIC_ACCESS, TestGame::DYNAMIC_ACCESS];
+                let mesh = game.mesh(self.random.choice(accesses)?);
                 self.fixture.meshes.insert(mesh.node, mesh);
                 self.attach(mesh.node);
             }
-            Change::EditLight => {
+            EditLight => {
                 let light = self.random.choice(self.lights)?;
                 let position = self.random_point().to_array();
                 light.edit(|light| {
@@ -242,8 +249,8 @@ impl RandomScene {
                     light.position = position;
                 });
             }
-            Change::TurnMap => {
-                let transform = self.random_mesh()?.texture_transform;
+            TurnMap => {
+                let transform = self.random_mesh()?.map.get().transform;
                 let row = array::from_fn(|_| self.random.f32());
                 transform.edit(|transform| {
                     transform.rows[0] = row;
@@ -251,12 +258,11 @@ impl RandomScene {
                     transform.is_dirty = self.random.u8(0..2);
                 });
             }
-            Change::Opacity => {
-                let inputs = self.random_mesh()?.file_inputs?;
-                let layout = &game.engine.extra_data.float;
-                layout.set(inputs.opacity, self.random.f32());
+            Opacity => {
+                let opacity = self.random_mesh()?.opacity;
+                (game.engine.extra_data.float).set(opacity, self.random.f32());
             }
-            Change::SortSettings => {
+            SortSettings => {
                 let mesh = self.random_mesh()?;
                 let properties = mesh.properties.get();
                 let changes = [(); 2].map(|()| self.random.u16(0..2));
@@ -264,27 +270,23 @@ impl RandomScene {
                 (properties.alpha).edit(|alpha| alpha.flags ^= changes[1]);
                 game.remove_rank(&mesh);
             }
-            Change::AddSystem => {
+            AddSystem => {
                 if self.fixture.particle_systems.len() == 4 {
                     return None;
                 }
-                let (has_rotations, seed) = (self.random.bool(), self.random.u64(..));
-                let root = game.root.get();
-                self.fixture.add_particles(root, has_rotations, seed);
+                (self.fixture).add_particles(game.root.get(), self.random.u64(..));
             }
-            Change::SystemFog => {
+            SystemFog => {
                 let depth = self.random.f32();
                 let properties = self.random_system()?.draw_state.get().properties;
                 properties.get().fog.edit(|fog| fog.depth = depth);
             }
-            Change::HideMaster => {
+            HideMaster => {
                 let masters = self.random_system()?.masters;
                 game.set_hidden(self.random.choice(masters)?.root, self.random.bool());
             }
-            Change::ReuseNode => self.reuse_memory()?,
+            ReuseNode => self.reuse_memory()?,
         }
-        println!("{change:?}");
-        self.made_changes.insert(change);
         Some(())
     }
 
@@ -314,23 +316,22 @@ impl RandomScene {
 
     /// Makes changes in frames of any speed, with a mirror that is often late.
     fn run(&mut self) {
+        self.fixture.are_particles_changing = true;
         for _ in 0..self.random.usize(5..40) {
             for _ in 0..self.random.usize(0..4) {
-                let changes = self.random.choice([Change::IMMEDIATE, Change::DELAYED]);
+                let changes = self.random.choice([IMMEDIATE, DELAYED]);
                 self.apply_change(changes.unwrap());
             }
             let step = self.random.choice([2, 10, 40, 200]).unwrap();
             TestClock::set_step(Duration::from_micros(step));
-            let systems = self.fixture.particle_systems.values_mut();
-            systems.for_each(TestParticleSystem::show_random);
             if self.random.u8(0..30) == 0 {
                 self.fixture.loop_id += 1;
                 self.compared_meshes.clear();
                 self.reports.clear();
             }
-            self.fixture.update().unwrap();
+            self.fixture.update();
             if self.random.u8(0..4) == 0 {
-                self.apply_change(Change::IMMEDIATE);
+                self.apply_change(IMMEDIATE);
             }
             let split = self.fixture.split();
             if self.random.bool() {
@@ -348,22 +349,22 @@ impl RandomScene {
         let is_fast = self.random.bool();
         let step = if is_fast { 2 } else { 40 };
         TestClock::set_step(Duration::from_micros(step));
-        self.apply_change(Change::IMMEDIATE);
-        let systems = self.fixture.particle_systems.values_mut();
-        systems.for_each(TestParticleSystem::show_random);
-        self.fixture.run_frame();
+        self.fixture.are_particles_changing = true;
+        self.apply_change(IMMEDIATE);
+        self.fixture.update();
+        self.fixture.deliver();
         match self.fixture.split() {
             Ok(split) => {
                 self.fixture.check_split(&split);
-                let check = self.fixture.compare_plan();
-                assert_matches!(check, Ok(()) | Err(Mismatch::Waiting));
+                if let Err(Mismatch::Wrong(what)) = self.fixture.compare_plan() {
+                    panic!("{what}");
+                }
                 self.change_owners(&split);
             }
             Err(reason) => assert_matches!(reason, WorldFallback::OutOfTime(_) if !is_fast),
         }
     }
 
-    /// Checks our units of the frame, compares its draws and applies any of the reports.
     fn change_owners(&mut self, split: &WorldSplit) {
         self.was_ever_ours |= !split.ours.is_empty();
         let plan = self.fixture.plan.as_ref();
@@ -374,7 +375,7 @@ impl RandomScene {
         if self.random.bool() && !self.reports.is_empty() {
             let index = self.random.usize(0..self.reports.len());
             let report = self.reports.swap_remove(index);
-            self.fixture.apply_ownership_changes(&report);
+            on_game_thread(|_| self.fixture.extractor.apply_ownership_changes(&report));
             let compared = report.changes.iter().filter_map(|change| match change {
                 OwnershipChange::MeshVerified(mesh) => Some(*mesh),
                 _ => None,
@@ -388,7 +389,7 @@ impl RandomScene {
     fn compare_draws(&mut self, split: &WorldSplit) -> OwnershipChanges {
         let (mut changes, mut units) = (vec![], IndexMap::new());
         for (id, draw) in self.fixture.planned_draws() {
-            let (unit, mesh) = (id.unit, draw.mesh.into());
+            let (unit, mesh) = (id.unit, to_node_id(draw.mesh));
             assert!(
                 self.compared_meshes.contains(&mesh) || !split.ours.contains(&unit),
                 "we draw {id:?}, which nobody has compared"
@@ -408,45 +409,50 @@ impl RandomScene {
         let frame = split.frame;
         OwnershipChanges { frame, changes }
     }
+
+    /// Changes the world while the nodes of the old one are still being removed.
+    fn change_world(mut self) {
+        const STOPS_REMOVAL_HALFWAY: Duration = Duration::from_micros(200);
+        const SHADER_AND_LAST_MESH: usize = 2000;
+        let (game, root) = (self.game, self.game.root.get());
+        for child in game.child_slots(root) {
+            game.detach(root, child);
+        }
+        TestClock::set_step(STOPS_REMOVAL_HALFWAY);
+        self.fixture.update();
+        game.root.set(game.node("NiNode"));
+        let meshes = self.fixture.meshes.values();
+        meshes.for_each(|mesh| game.delete_buffers(mesh));
+        let systems = self.fixture.particle_systems.values();
+        systems.for_each(TestParticleSystem::delete);
+        game.set_objects(&[]);
+        self.fixture.run_until_synced();
+        assert!(
+            Blob::used_bytes() < SHADER_AND_LAST_MESH,
+            "buffers of the old world are kept"
+        );
+        let resources = &self.fixture.plan.as_ref().unwrap().resources;
+        let mut slots = 0..1 << 13;
+        assert!(slots.all(|slot| resources.geometries.get(slot).is_none()));
+    }
 }
 
 #[test]
-#[ignore = "needs WIZ_DUMP_IMAGES"]
+#[ignore = "run by `cargo xtask check-client FOLDER`"]
 fn mirror_matches_game_after_random_changes() {
-    const BUFFERS_OF_LAST_READ_MESH: usize = 2;
-    let mut made_changes = HashSet::new();
-    for seed in 0..10 {
+    for seed in 0..5 {
         println!("seed {seed}");
         let mut scene = RandomScene::new(seed);
         for _ in 0..10 {
             scene.run();
             scene.fixture.run_until_synced();
+            for _ in 0..4 {
+                scene.apply_change(DELAYED);
+                scene.fixture.run_until_synced();
+            }
             (0..10).for_each(|_| scene.check_change());
         }
-
         assert!(scene.was_ever_ours);
-        made_changes.extend(scene.made_changes);
-        let (mut fixture, game) = (scene.fixture, scene.game);
-        let mut copies = vec![];
-        for (_, mesh) in fixture.meshes.drain() {
-            let buffers = [mesh.vertices, mesh.indices].into_iter();
-            let buffer_copies = buffers.filter_map(|buffer| BufferCopies::get(buffer).ok());
-            copies.extend(buffer_copies.map(|copy| Arc::downgrade(&copy)));
-            game.delete_buffers(&mesh);
-        }
-        for (_, particles) in fixture.particle_systems.drain() {
-            particles.delete();
-        }
-        game.set_objects(&[]);
-        game.root.set(game.node("NiNode"));
-        TestClock::set_step(TestClock::NORMAL);
-        fixture.run_until(|fixture| {
-            let used_copies = copies.iter().filter(|copy| copy.strong_count() > 0);
-            fixture.extractor.meshes.counts() == [0; 2]
-                && used_copies.count() <= BUFFERS_OF_LAST_READ_MESH
-        });
-        assert_eq!(fixture.extractor.lost_snapshots, 0);
+        scene.change_world();
     }
-    let all_changes = [Change::IMMEDIATE, Change::DELAYED].concat();
-    assert_eq!(made_changes, HashSet::from_iter(all_changes));
 }

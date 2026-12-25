@@ -10,7 +10,7 @@ use windows::{
     core::PCWSTR,
 };
 
-pub(crate) const GAME_WINDOW_CLASS: &str = "Wizard Graphical Client";
+const GAME_WINDOW_CLASS: &str = "Wizard Graphical Client";
 
 pub trait HwndExt {
     fn refresh_rate(self) -> Option<u32>;

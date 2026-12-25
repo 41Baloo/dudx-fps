@@ -173,7 +173,7 @@ pub(crate) struct EditQueue {
 }
 
 impl EditQueue {
-    pub const MAX_EDITS: usize = 1 << 16;
+    const MAX_EDITS: usize = 1 << 16;
 
     /// Allocates the queue. Called before the hooks are installed, so that no edit has to.
     pub fn new(hooks: &'static HookSet) -> Self {
