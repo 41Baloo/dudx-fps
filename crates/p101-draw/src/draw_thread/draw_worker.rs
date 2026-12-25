@@ -132,7 +132,7 @@ impl DrawWorker {
             let (is_drawn, reply, buffer) = self.play_frame(commands);
             let _ = replies.send((reply, buffer));
             if is_drawn {
-                self.present_game_frame()?;
+                self.present_game_frame(began)?;
                 last_draw_time = began.elapsed();
                 drop(expected_present_end);
                 self.show_extra_frames()?;
@@ -141,19 +141,23 @@ impl DrawWorker {
         Ok(())
     }
 
-    fn present_game_frame(&mut self) -> Result<(), DrawError> {
-        self.finish_picture()?;
-        self.pace.record_cost(Instant::now());
+    fn present_game_frame(&mut self, began: Instant) -> Result<(), DrawError> {
+        let ready = self.finish_picture(began.elapsed())?;
+        self.pace.record_cost(ready);
         self.present_on_time()?;
         present_counts::BY_DRAW_THREAD.fetch_add(1, SeqCst);
         Ok(())
     }
 
-    fn finish_picture(&mut self) -> Result<(), DrawError> {
+    fn finish_picture(&mut self, preparation: Duration) -> Result<Instant, DrawError> {
         if Sprites::are_in_use() {
             Sprites::draw(&self.device);
         }
-        self.fence.wait()
+        let is_limited = IS_LIMITED_TO_REFRESH_RATE.load(Relaxed);
+        let is_behind = !self.pace.has_spare_time();
+        self.fence.wait(is_limited || is_behind, |left| {
+            is_behind && !is_limited && left <= preparation + SPIN && self.frames.has_next()
+        })
     }
 
     fn present_on_time(&mut self) -> windows::core::Result<()> {

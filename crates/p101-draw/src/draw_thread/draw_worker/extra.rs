@@ -2,7 +2,11 @@ use super::{
     CommandBuffer, DrawError, DrawWorker, FEATURE, LastFrame, SplitPlan, prediction::Prediction,
 };
 use crate::present_counts;
-use std::{mem::take, sync::atomic::Ordering::SeqCst, time::Instant};
+use std::{
+    mem::take,
+    sync::atomic::Ordering::SeqCst,
+    time::{Duration, Instant},
+};
 
 impl DrawWorker {
     pub(super) fn show_extra_frames(&mut self) -> Result<(), DrawError> {
@@ -27,7 +31,7 @@ impl DrawWorker {
     }
 
     fn present_extra_frame(&mut self) -> Result<(), DrawError> {
-        self.finish_picture()?;
+        self.finish_picture(Duration::ZERO)?;
         self.present_on_time()?;
         present_counts::EXTRA.fetch_add(1, SeqCst);
         Ok(())

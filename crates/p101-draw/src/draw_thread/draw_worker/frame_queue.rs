@@ -34,6 +34,11 @@ impl FrameQueue {
         self.received.front()
     }
 
+    pub fn has_next(&mut self) -> bool {
+        self.receive();
+        !self.received.is_empty()
+    }
+
     /// Adds a frame after all that were submitted.
     pub fn push(&mut self, frame: CommandBuffer) {
         self.receive();
