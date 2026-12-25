@@ -1,9 +1,9 @@
-use super::CommandBuffer;
+use super::{CommandBuffer, SPIN};
 use std::{
     collections::VecDeque,
     sync::mpsc::{Receiver, RecvTimeoutError},
     thread,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 /// The frames that the game has submitted and the draw thread has not begun.
@@ -42,8 +42,6 @@ impl FrameQueue {
 
     /// Waits until this time and returns `true`, or `false` as soon as a frame comes or the loop ends.
     pub fn stays_empty_until(&mut self, until: Instant) -> bool {
-        /// Windows may wake a thread that much too late.
-        const SPIN: Duration = Duration::from_millis(2);
         while self.received.is_empty() {
             let left = until.saturating_duration_since(Instant::now());
             match self.submitted.recv_timeout(left.saturating_sub(SPIN)) {
