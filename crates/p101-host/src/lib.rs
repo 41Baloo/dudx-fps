@@ -10,6 +10,7 @@ mod frame_log;
 mod game_clock;
 mod overlay;
 mod refresh_rate_limit;
+mod settings;
 mod split_hooks;
 mod startup;
 #[cfg(test)]

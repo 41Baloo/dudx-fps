@@ -22,10 +22,8 @@ use message_hook::MessageHook;
 use movable_window::MovableWindow;
 use p101_draw::HwndExt;
 use p101_hooks::{Game, Session, StopSignal};
-use placement::Placement;
 use std::{
     io,
-    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 use watermark::Watermark;
@@ -36,24 +34,21 @@ pub struct Overlay {
     fps_window: MovableWindow,
     watermark_window: Option<MovableWindow>,
     fps_display: FpsDisplay,
-    folder: PathBuf,
 }
 
 impl Overlay {
     const UPDATE_PERIOD: Duration = Duration::from_millis(15);
     const PAUSE_AFTER_ERROR: Duration = Duration::from_secs(60);
 
-    /// The placement of each window is saved in `folder`.
-    pub fn start(folder: PathBuf, session: &mut Session) -> io::Result<()> {
-        let run = move |stop: &StopSignal| Self::run(stop, &folder);
-        session.spawn("overlay", run).map(drop)
+    pub fn start(session: &mut Session) -> io::Result<()> {
+        session.spawn("overlay", Self::run).map(drop)
     }
 
     pub fn on_frame_end(game: Game<'_>, now: Instant) {
         FrameTracker::on_frame_end(game, now);
     }
 
-    fn run(stop: &StopSignal, folder: &Path) {
+    fn run(stop: &StopSignal) {
         let mut hotkey = Hotkey::default();
         let mut is_fps_hidden = false;
         while stop.sleep(Self::UPDATE_PERIOD) {
@@ -61,7 +56,7 @@ impl Overlay {
             let Some(game_window) = GameWindow::in_foreground() else {
                 continue;
             };
-            let result = Self::new(&game_window, folder).and_then(|overlay| {
+            let result = Self::new(&game_window).and_then(|overlay| {
                 overlay.update_until_shutdown(stop, &mut hotkey, &mut is_fps_hidden)
             });
             if let Err(error) = result {
@@ -71,12 +66,10 @@ impl Overlay {
         }
     }
 
-    fn new(game_window: &GameWindow, folder: &Path) -> Result<Self> {
-        let open = |style, file, default| MovableWindow::new(style, folder.join(file), default);
-        let fps_window = open(&FpsDisplay::STYLE, "overlay.txt", Placement::TOP_CENTER)?;
-        let below_buttons = Placement::BELOW_GAME_BUTTONS;
+    fn new(game_window: &GameWindow) -> Result<Self> {
+        let fps_window = MovableWindow::new::<FpsDisplay>(&FpsDisplay::STYLE)?;
         let watermark_window = (!cfg!(feature = "no-watermark"))
-            .then(|| open(&Watermark::STYLE, "watermark.txt", below_buttons))
+            .then(|| MovableWindow::new::<Watermark>(&Watermark::STYLE))
             .transpose()?;
         let watermark_handle = watermark_window.as_ref().map(MovableWindow::handle);
         let handles = [fps_window.handle(), watermark_handle.unwrap_or_default()];
@@ -85,7 +78,6 @@ impl Overlay {
             fps_window,
             watermark_window,
             fps_display: FpsDisplay::default(),
-            folder: folder.into(),
         })
     }
 
@@ -127,7 +119,7 @@ impl Overlay {
                 .draw(canvas, refresh_rate, RefreshRateLimit::is_on());
         })?;
         if self.fps_window.take_right_click() {
-            RefreshRateLimit::toggle(&self.folder);
+            RefreshRateLimit::toggle();
         }
         Ok(())
     }

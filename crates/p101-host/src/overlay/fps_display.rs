@@ -2,7 +2,9 @@ use super::{
     canvas::{Canvas, CanvasStyle},
     frame_times::FrameTimes,
     graph::Graph,
+    placement::Placement,
 };
+use crate::settings::Setting;
 use glam::Vec2;
 use p101_draw::SpriteSlot;
 use windows::Win32::Graphics::Gdi::FW_DONTCARE;
@@ -14,6 +16,12 @@ pub struct FpsDisplay {
     recent: Vec2,
     recent_seconds: f32,
     graph: Graph,
+}
+
+impl Setting for FpsDisplay {
+    const KEY: &str = "fps_display";
+    type Value = Placement;
+    const DEFAULT: Placement = Placement::TOP_CENTER;
 }
 
 impl FpsDisplay {

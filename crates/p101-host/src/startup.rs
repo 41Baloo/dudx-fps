@@ -1,6 +1,6 @@
 use crate::{
     frame_hooks::FrameHooks, overlay::Overlay, refresh_rate_limit::RefreshRateLimit,
-    split_hooks::SplitHooks,
+    settings::SettingsFile, split_hooks::SplitHooks,
 };
 use p101_cuts::{CompiledShaderCache, Cuts};
 use p101_draw::DrawThread;
@@ -70,7 +70,8 @@ impl Startup {
         session: &mut Session,
     ) -> Result<(), HookError> {
         Game::set_engine(engine);
-        RefreshRateLimit::load(folder);
+        SettingsFile::init(folder);
+        RefreshRateLimit::init();
         let mut hooks = HookSet::default();
         FrameHooks::add_hooks(engine, &mut hooks)?;
         SplitHooks::add_hooks(engine, &mut hooks)?;
@@ -81,7 +82,7 @@ impl Startup {
         }
         let shaders = CompiledShaderCache::start(folder.join("shaders"), session);
         Self::log_failed_start("shader cache", shaders);
-        Self::log_failed_start("overlay", Overlay::start(folder.into(), session));
+        Self::log_failed_start("overlay", Overlay::start(session));
         Self::log_failed_start("mirror", Self::start_mirror(engine, session));
         session.on_shutdown(DrawThread::wait_for_loop_end);
         if !Shutdown::is_requested() {

@@ -26,10 +26,12 @@ pastey = "0.2.3"
 rayon-core = "1.13.0"
 rpds = "1.2.1"
 rtrb = "0.4.1"
+serde = { version = "1.0.230", default-features = false, features = ["derive"] }
 spin = { version = "0.12.3", default-features = false, features = ["spin_mutex"] }
 tempfile = "3.27.0"
 thiserror = "2.0.24"
 thunderdome = "0.6.1"
+toml = { version = "1.2.3", default-features = false, features = ["parse", "display", "serde"] }
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 windows = { version = "0.101.0", features = [
     "Win32_Foundation",

@@ -1,9 +1,9 @@
 use super::game_window::GameWindow;
 use glam::{IVec2, Vec2};
-use std::{fs, path::Path};
+use serde::{Deserialize, Serialize};
 
 /// Where a window lies in the game's window, and how much the player has enlarged it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 pub struct Placement {
     /// As a share of the free space: 0 is at the left or top edge, 1 at the right or bottom one.
     position: Vec2,
@@ -22,22 +22,11 @@ impl Placement {
         scale: 1.0,
     };
 
-    /// Returns the placement in the file, or `None` if there is no such file or it holds none.
-    pub fn load(file: &Path) -> Option<Self> {
-        let text = fs::read_to_string(file).ok()?;
-        let numbers: Result<Vec<f32>, _> = text.split_whitespace().map(str::parse).collect();
-        let [x, y, scale] = numbers.ok()?.try_into().ok()?;
-        Self::SCALES.contains(&scale).then_some(Self {
-            position: Vec2::new(x, y).clamp(Vec2::ZERO, Vec2::ONE),
-            scale,
-        })
-    }
-
-    pub fn save(self, file: &Path) {
-        let (Vec2 { x, y }, scale) = (self.position, self.scale);
-        if let Err(error) = fs::write(file, format!("{x} {y} {scale}")) {
-            let name = file.file_name().unwrap_or_default().display();
-            tracing::warn!("overlay: {name} not saved: {error}");
+    pub fn clamped(self) -> Self {
+        let [smallest, .., largest] = Self::SCALES;
+        Self {
+            position: self.position.clamp(Vec2::ZERO, Vec2::ONE),
+            scale: self.scale.clamp(smallest, largest),
         }
     }
 
