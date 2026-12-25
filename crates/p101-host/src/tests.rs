@@ -58,7 +58,7 @@ fn all_parts_start_and_list_their_changes() {
             "{log}"
         );
 
-        let mut saved = Image::supported();
+        let mut saved = Image::newest();
         saved.rebase(client.address(0));
         let methods = unsafe { slice::from_raw_parts(changes.methods, changes.method_count) };
         let listed = methods

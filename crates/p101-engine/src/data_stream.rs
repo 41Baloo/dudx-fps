@@ -1,5 +1,6 @@
 use crate::{
     abi::{SimpleMethod, UnlockStream, mesh::DataStream},
+    code::VtableRef,
     layout::*,
     symbols::*,
 };
@@ -14,16 +15,19 @@ layout! {
         let [fixed] = code.function(UNLOCK_STATIC).vtables(UNLOCK_SLOT)?;
         let [counted] = code.function(UNLOCK_COUNTED).vtables(UNLOCK_SLOT)?;
 
-        pub unlock_mutable: Method<DataStream, UnlockStream> = mutable.method(UNLOCK_SLOT)?,
-        pub unlock_static: Method<DataStream, UnlockStream> = fixed.method(UNLOCK_SLOT)?,
-        pub unlock_counted: Method<DataStream, UnlockStream> = counted.method(UNLOCK_SLOT)?,
+        pub unlock_mutable: Method<DataStream, UnlockStream> =
+            code.function(UNLOCK_MUTABLE).method(UNLOCK_SLOT)?,
+        pub unlock_static: Method<DataStream, UnlockStream> =
+            code.function(UNLOCK_STATIC).method(UNLOCK_SLOT)?,
+        pub unlock_counted: Method<DataStream, UnlockStream> =
+            code.function(UNLOCK_COUNTED).method(UNLOCK_SLOT)?,
         /// Deletes a stream. The three kinds share the function with many other classes, so it does
         /// not lead to their vtables.
-        pub delete: Method<DataStream, SimpleMethod<DataStream>, 3> = Method {
-            vtables: [&mutable, &fixed, &counted].map(|vtable| vtable.address()),
-            slot: MethodSlot::new(0x8),
-            target: mutable.function_at(0x8)?.address(),
-        },
+        pub delete: Method<DataStream, SimpleMethod<DataStream>, 3> = VtableRef::method_in(
+            [&mutable, &fixed, &counted],
+            0x8,
+            "48 85 C9 74 0B 48 8B 01",
+        )?,
     }
 }
 

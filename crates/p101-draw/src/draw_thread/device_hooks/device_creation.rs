@@ -47,7 +47,7 @@ enum DeviceHookError {
 /// # Safety
 /// The factory must be null, or live and of a library that stays loaded.
 pub unsafe fn hook_device_creation(factory: *mut c_void) {
-    if factory.is_null() || FEATURE.is_closed() {
+    if factory.is_null() || (FEATURE.is_closed() && !Sprites::are_in_use()) {
         return;
     }
     FEATURE.run_guarded(|| {
@@ -78,7 +78,7 @@ unsafe extern "system-unwind" fn create_device(
     }
     DrawLoop::stop("CreateDevice", StopReason::NewDevice);
     Sprites::release_objects();
-    if FEATURE.is_closed() {
+    if FEATURE.is_closed() && !Sprites::are_in_use() {
         return create();
     }
     let result = unsafe { without_vsync("created", parameters, create) };

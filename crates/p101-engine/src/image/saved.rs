@@ -7,11 +7,12 @@ use std::{
 /// Saved images of the client for tests, from the files and folders that the environment variable
 /// `WIZ_DUMP_IMAGES` names. `cargo xtask check-client` sets it.
 impl Image {
-    /// Loads the saved image of the supported build. Panics if there is none.
-    pub fn supported() -> Self {
-        let build = Self::SUPPORTED_BUILD;
-        let supported = Self::load().find(|image| image.timestamp == build);
-        supported.unwrap_or_else(|| panic!("no saved image is of the supported build {build:#x}"))
+    /// Prefers an image of the linker that `WIZ_LINKER` names, such as `14.20`.
+    pub fn newest() -> Self {
+        let wanted = env::var("WIZ_LINKER").unwrap_or_default();
+        let is_wanted = |(major, minor)| format!("{major}.{minor}") == wanted;
+        let newest = Self::load().max_by_key(|it| (is_wanted(it.linker_version), it.timestamp));
+        newest.expect("the folder holds an image of the client")
     }
 
     /// Loads all images, the oldest first. They have the base zero, so that addresses in them are
@@ -22,13 +23,6 @@ impl Image {
         images.sort_by_key(Self::timestamp);
         images.iter_mut().for_each(|image| image.rebase(0));
         images
-    }
-
-    #[cfg(test)]
-    pub(crate) fn linker_version(&self) -> [u8; 2] {
-        let file = object::read::pe::PeFile64::parse(self.bytes.as_slice()).unwrap();
-        let header = file.nt_headers().optional_header;
-        [header.major_linker_version, header.minor_linker_version]
     }
 
     fn load() -> impl Iterator<Item = Self> {

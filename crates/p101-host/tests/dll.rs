@@ -22,9 +22,7 @@ use windows::{
 /// How long the start of the DLL may take, and then its shutdown.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
-/// The last line of a shutdown because of a client that the DLL does not know, up to the build.
-const SHUTDOWN_ENDED: &str =
-    "shutdown ended, the game plays on: cannot find the engine: client build";
+const SHUTDOWN: &str = "shutting down: cannot find the engine: client build";
 
 /// The finished release in `P101_TEST_RELEASE`, or the DLL as a release has it, without the helpers of the tests.
 static DLL: LazyLock<PathBuf> =
@@ -89,12 +87,11 @@ fn stays_idle_in_other_programs() {
     assert!(WindowsLibrary::open_already_loaded(&*DLL).is_err());
 }
 
-/// Loads the DLL, which starts because of the program's name, and shuts down because it does not know this client.
 fn check_in_unknown_client(folder: &Path) {
     let dll = folder.join("d3d9.dll");
     let library = unsafe { Library::new(&dll) }.unwrap();
     let start = Instant::now();
-    while !read_log(folder).contains(SHUTDOWN_ENDED) {
+    while !read_log(folder).contains(SHUTDOWN) {
         assert!(start.elapsed() < TIMEOUT, "{}", read_log(folder));
         thread::sleep(Duration::from_millis(5));
     }

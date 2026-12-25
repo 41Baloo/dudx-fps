@@ -13,15 +13,34 @@ use crate::{
 use aho_corasick::{AhoCorasick, AhoCorasickKind};
 use iced_x86::{Code as Opcode, Decoder, DecoderOptions, Instruction, Register};
 use signature::Pattern;
-use std::{collections::HashMap, marker::PhantomData, panic::Location};
+use std::{
+    collections::{BTreeSet, HashMap},
+    marker::PhantomData,
+    panic::Location,
+    thread,
+};
 use thiserror::Error;
+
+#[derive(Clone, Copy)]
+pub(crate) enum Compiler {
+    Msvc14_20,
+    Msvc14_29,
+}
+
+impl Compiler {
+    fn of(image: &Image) -> Result<Self, ResolveError> {
+        match image.linker_version {
+            (14, 20) => Ok(Self::Msvc14_20),
+            (14, 29) => Ok(Self::Msvc14_29),
+            (major, minor) => Err(ResolveError::OtherLinker { major, minor }),
+        }
+    }
+}
 
 #[derive(Debug, Error)]
 pub enum ResolveError {
-    #[error(
-        "client build {0:#x} is unknown: this performance_101 was made for another version of the game"
-    )]
-    UnknownBuild(u32),
+    #[error("no patterns for a client made by linker {major}.{minor}, only for 14.20 and 14.29")]
+    OtherLinker { major: u8, minor: u8 },
     #[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))]
     Signatures(Vec<SignatureError>),
     #[error("{cause} (at {location})")]
@@ -44,12 +63,22 @@ impl From<CodeError> for ResolveError {
 pub enum CodeError {
     #[error("unexpected instruction at RVA {0:#x}")]
     UnexpectedInstruction(u32),
+    #[error("other code at RVA {0:#x}")]
+    OtherCode(u32),
     #[error("the instruction at RVA {0:#x} does not use the next element of an array or a pair")]
     NotAdjacent(u32),
     #[error("the vtable slot at RVA {0:#x} holds no function of the client")]
     EmptySlot(u32),
     #[error("the function at RVA {function:#x} is not in the vtable at RVA {vtable:#x}")]
     NotInVtable { function: u32, vtable: u32 },
+    #[error("the vtable entry at RVA {entry:#x} is not in slot {slot:#x}")]
+    WrongSlot { entry: u32, slot: u32 },
+    #[error("the vtable at RVA {vtable:#x} has {count} methods, expected {expected}")]
+    MethodCount {
+        vtable: u32,
+        count: usize,
+        expected: usize,
+    },
     #[error("the function at RVA {function:#x} is in {count} vtables, expected {expected}")]
     VtableCount {
         function: u32,
@@ -61,16 +90,38 @@ pub enum CodeError {
 /// A client image, searched for signatures and for the entries of its vtables.
 pub(crate) struct Code<'a> {
     image: &'a Image,
+    pub compiler: Compiler,
     /// Where each signature matches.
-    pub signatures: HashMap<Signature, u32>,
+    signatures: HashMap<Signature, u32>,
     /// Where the read-only sections hold the address of a function, by the function.
     vtable_entries: HashMap<u32, Vec<u32>>,
+    vtable_starts: BTreeSet<u32>,
 }
 
 impl<'a> Code<'a> {
-    /// Finds all signatures, or returns those that do not occur exactly once.
     pub fn scan(image: &'a Image, signatures: &[Signature]) -> Result<Self, ResolveError> {
-        let patterns: Vec<_> = signatures.iter().map(Pattern::parse).collect();
+        let compiler = Compiler::of(image)?;
+        thread::scope(|scope| {
+            let vtable_entries = scope.spawn(|| Self::find_vtable_entries(image));
+            let vtable_starts = scope.spawn(|| Self::find_vtable_starts(image));
+            Ok(Self {
+                image,
+                compiler,
+                signatures: Self::find_signatures(image, compiler, signatures)?,
+                vtable_entries: vtable_entries.join().unwrap(),
+                vtable_starts: vtable_starts.join().unwrap(),
+            })
+        })
+    }
+
+    fn find_signatures(
+        image: &Image,
+        compiler: Compiler,
+        signatures: &[Signature],
+    ) -> Result<HashMap<Signature, u32>, ResolveError> {
+        let patterns = signatures.iter();
+        let patterns = patterns.map(|it| Pattern::parse(it.pattern(compiler)));
+        let patterns: Vec<_> = patterns.collect();
         let anchors = AhoCorasick::builder()
             .kind(Some(AhoCorasickKind::DFA))
             .build(patterns.iter().map(|pattern| &pattern.anchor))
@@ -99,11 +150,7 @@ impl<'a> Code<'a> {
         if !errors.is_empty() {
             return Err(ResolveError::Signatures(errors));
         }
-        Ok(Self {
-            image,
-            signatures: starts,
-            vtable_entries: Self::find_vtable_entries(image),
-        })
+        Ok(starts)
     }
 
     fn find_vtable_entries(image: &Image) -> HashMap<u32, Vec<u32>> {
@@ -116,6 +163,31 @@ impl<'a> Code<'a> {
             }
         }
         entries
+    }
+
+    /// Constructors load the start of their vtable with a `lea`.
+    fn find_vtable_starts(image: &Image) -> BTreeSet<u32> {
+        let mut starts = BTreeSet::new();
+        for (section, code) in image.sections(SectionKind::Code) {
+            for (rva, bytes) in (section..).zip(code.array_windows::<7>()) {
+                if let [0x48 | 0x4c, 0x8d, operands, distance @ ..] = *bytes
+                    && operands & 0xc7 == 0x05
+                {
+                    let start = (rva + 7).wrapping_add_signed(i32::from_le_bytes(distance));
+                    if image.function_at(start).is_some() {
+                        starts.insert(start);
+                    }
+                }
+            }
+        }
+        starts
+    }
+
+    fn check_slot(&self, entry: u32, slot: u32) -> Result<(), CodeError> {
+        match self.vtable_starts.range(..=entry).next_back() {
+            Some(start) if entry - start == slot => Ok(()),
+            _ => Err(CodeError::WrongSlot { entry, slot }),
+        }
     }
 
     /// Returns the function that begins with this signature. Panics if [`Self::scan`] did not look
@@ -131,7 +203,7 @@ impl<'a> Code<'a> {
     pub fn at(&self, mark: Mark) -> InstructionRef<'_> {
         InstructionRef {
             code: self,
-            rva: self.signatures[&mark.signature] + mark.offset,
+            rva: self.signatures[&mark.signature] + mark.offset(self.compiler),
         }
     }
 
@@ -177,11 +249,13 @@ impl<'a> FunctionRef<'a> {
         })
     }
 
-    /// Returns the vtables that hold this function, in address order. Fails unless there are
-    /// exactly `N`. A wrong slot gives a wrong start, which only the tests notice.
+    /// In address order.
     pub fn vtables<T, const N: usize>(self, slot: u32) -> Result<[VtableRef<'a, T>; N], CodeError> {
         let entries = self.vtable_entries()?;
-        Ok(entries.map(|entry| VtableRef::new(self.code, entry.wrapping_sub(slot))))
+        for entry in entries {
+            self.code.check_slot(entry, slot)?;
+        }
+        Ok(entries.map(|entry| VtableRef::new(self.code, entry - slot)))
     }
 
     /// Returns where in the vtables this function is. Fails unless there are exactly `N` places.
@@ -195,13 +269,20 @@ impl<'a> FunctionRef<'a> {
         })
     }
 
-    /// Returns the instruction this many bytes behind the beginning of the function. Where a
-    /// signature reaches, a mark in it is better.
-    pub fn skip(self, distance: u32) -> InstructionRef<'a> {
-        InstructionRef {
-            code: self.code,
-            rva: self.rva + distance,
+    /// Where a signature reaches, a mark in it is better.
+    pub fn skip(self, distance: u32, expected: &str) -> Result<InstructionRef<'a>, CodeError> {
+        let (code, rva) = (self.code, self.rva + distance);
+        let pattern = Pattern::parse(expected);
+        let found = code.image.read(rva, pattern.bytes.len());
+        if !found.is_some_and(|found| pattern.matches(found)) {
+            return Err(CodeError::OtherCode(rva));
         }
+        Ok(InstructionRef { code, rva })
+    }
+
+    fn check_beginning(self, expected: &str) -> Result<(), CodeError> {
+        let jump = self.skip(0, "E9").and_then(InstructionRef::call_target);
+        jump.unwrap_or(self).skip(0, expected).map(|_| ())
     }
 }
 
@@ -299,45 +380,73 @@ impl<'a, T> VtableRef<'a, T> {
         }
     }
 
+    pub fn with_method_count(self, expected: usize) -> Result<Self, CodeError> {
+        let slots = (0..).step_by(8);
+        let methods = slots.take_while(|&slot| self.function_at(slot).is_ok());
+        let (vtable, count) = (self.rva, methods.count());
+        if count != expected {
+            return Err(CodeError::MethodCount {
+                vtable,
+                count,
+                expected,
+            });
+        }
+        Ok(self)
+    }
+
     pub fn address(&self) -> Global<Vtable<T>> {
         Global::new(self.code.image.address(self.rva))
     }
 
     pub fn function_at(&self, slot: u32) -> Result<FunctionRef<'a>, CodeError> {
         let (code, entry) = (self.code, self.rva + slot);
+        code.check_slot(entry, slot)?;
         let function = code.image.function_at(entry);
         function
             .map(|rva| FunctionRef { code, rva })
             .ok_or(CodeError::EmptySlot(entry))
     }
 
-    /// Returns the method in this slot, for this vtable alone. For a hook in every vtable that
-    /// holds the function take [`Self::shared_method`].
-    pub fn method<F>(&self, slot: u32) -> Result<Method<T, F>, CodeError> {
+    /// For this vtable alone, unlike [`Self::shared_method`].
+    pub fn method<F>(&self, slot: u32, beginning: &str) -> Result<Method<T, F>, CodeError> {
+        Self::method_in([self], slot, beginning)
+    }
+
+    pub fn method_in<F, const N: usize>(
+        vtables: [&Self; N],
+        slot: u32,
+        beginning: &str,
+    ) -> Result<Method<T, F, N>, CodeError> {
+        let function = vtables[0].function_at(slot)?;
+        function.check_beginning(beginning)?;
+        for vtable in &vtables[1..] {
+            if vtable.function_at(slot)?.rva != function.rva {
+                return Err(CodeError::NotInVtable {
+                    function: function.rva,
+                    vtable: vtable.rva,
+                });
+            }
+        }
         Ok(Method {
-            vtables: [self.address()],
-            target: self.function_at(slot)?.address(),
+            vtables: vtables.map(Self::address),
+            target: function.address(),
             slot: MethodSlot::new(slot),
         })
     }
 
-    /// Returns the method in this slot with all vtables that hold it there. Fails unless there are
-    /// exactly `N`.
+    /// Exactly `N` vtables must hold the function in this slot.
     pub fn shared_method<F, const N: usize>(
         &self,
         slot: u32,
+        beginning: &str,
     ) -> Result<Method<T, F, N>, CodeError> {
-        self.function_at(slot)?.method(slot)
+        let function = self.function_at(slot)?;
+        function.check_beginning(beginning)?;
+        function.method(slot)
     }
 
-    /// Returns the method with this function, which only one vtable may hold. If that is another one,
-    /// behind this, the slot in the listing is too large.
     pub fn method_of<F>(&self, function: FunctionRef<'_>) -> Result<Method<T, F>, CodeError> {
         let [entry] = function.vtable_entries()?;
-        let slot = entry.checked_sub(self.rva).ok_or(CodeError::NotInVtable {
-            function: function.rva,
-            vtable: self.rva,
-        })?;
-        self.method(slot)
+        function.method(entry.wrapping_sub(self.rva))
     }
 }

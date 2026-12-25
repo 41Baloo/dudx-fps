@@ -60,12 +60,10 @@ pub struct Image {
     base: u64,
     sections: Vec<Section>,
     timestamp: u32,
+    pub(crate) linker_version: (u8, u8),
 }
 
 impl Image {
-    /// The timestamp of the supported client build.
-    pub const SUPPORTED_BUILD: u32 = 0x6b22_aa27;
-
     /// Makes an image from the memory of the running client, which was loaded at `base`. We
     /// do not rely on the base in the header, because we write to addresses that count from it.
     pub fn from_memory(base: u64, bytes: Vec<u8>) -> Result<Self, ImageError> {
@@ -81,12 +79,14 @@ impl Image {
         let mut offset = ImageDosHeader::parse(data)?.nt_headers_offset().into();
         let (headers, _) = ImageNtHeaders64::parse(data, &mut offset)?;
         let sections = headers.sections(data, offset)?.iter();
+        let header = headers.optional_header;
         Ok(Self {
-            base: headers.optional_header.image_base.get(LE),
+            base: header.image_base.get(LE),
             sections: sections
                 .map(|header| Section::parse(header, data.len()))
                 .collect::<Result<_, _>>()?,
             timestamp: headers.file_header.time_date_stamp.get(LE),
+            linker_version: (header.major_linker_version, header.minor_linker_version),
             bytes,
         })
     }

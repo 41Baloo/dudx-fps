@@ -23,13 +23,15 @@ layout! {
         pub influences: FieldOffset<SimulatorStep, DenseArray<ParticleInput>> =
             FieldOffset::new(0x50),
         /// The update of a mesh particle system.
-        pub update_trees: Method<Node, UpdateNode> = vtable.method(UPDATE_SLOT)?,
+        pub update_trees: Method<Node, UpdateNode> =
+            code.function(UPDATE_TREES).method(UPDATE_SLOT)?,
         /// The update of a quad system, which stores the time. [`Self::update_trees`] begins with it.
         pub store_time: Function<UpdateNode> =
             code.at(update_trees::STORE_TIME).call_target()?.address(),
         /// Collects the system and those of its trees that the camera can see. One cull of the
         /// scene can call it more than once.
-        pub cull: Method<Node, CullNode> = vtable.method(0x108)?,
+        pub cull: Method<Node, CullNode> =
+            vtable.method(0x108, "48 89 5C 24 08 57 48 83 EC 20 48 8B FA")?,
         /// Waits for the simulation, removes dead particles and adds new ones.
         pub complete: Method<Simulator, CompleteSimulation> =
             code.function(COMPLETE_SIMULATION).method(0xc8)?,

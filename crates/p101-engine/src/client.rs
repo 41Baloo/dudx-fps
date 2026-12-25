@@ -8,7 +8,6 @@ layout! {
     ClientLayout(code) {
         let pre_render_slot = code.at(frame_steps::PRE_RENDER).displacement()?;
         let [vtable] = code.function(PRE_RENDER).vtables(pre_render_slot)?;
-        let limit_frame_rate = vtable.function_at(LIMIT_FRAME_RATE_SLOT)?;
 
         pub instance: Global<*mut Client> = code.at(local_player::INSTANCE).global()?,
         pub timer: FieldOffset<Client, Timer> = code.field(update_root::TIMER)?,
@@ -33,10 +32,13 @@ layout! {
         pub active_camera: FieldOffset<CameraController, *mut GameCamera> =
             code.field(render_camera::ACTIVE_CAMERA)?,
         /// The `HWND` of the game.
-        pub window: FieldOffset<Client, *mut c_void> = limit_frame_rate.skip(0x13).field_offset()?,
+        pub window: FieldOffset<Client, *mut c_void> = vtable
+            .function_at(LIMIT_FRAME_RATE_SLOT)?
+            .skip(0x13, "48 8B 89 ?? ?? ?? ?? 48 8D 54 24 20 C7 44 24 20 3C 00 00 00")?
+            .field_offset()?,
         /// Sleeps after a frame, for longer while the window is not active.
         pub limit_frame_rate: Method<Client, SimpleMethod<Client>> =
-            vtable.method(LIMIT_FRAME_RATE_SLOT)?,
+            vtable.method(LIMIT_FRAME_RATE_SLOT, "48 83 EC 78")?,
         /// Rebuilds the figure of an object whose gear has changed. The game passes the pointer by
         /// value, so this function releases it.
         pub update_avatar: Method<Client, UpdateAvatar> =
@@ -53,7 +55,8 @@ layout! {
         let get_id = vtable.function_at(0xd8)?;
 
         /// The number that the server gave the object.
-        pub id: FieldOffset<ClientObject, u64> = get_id.skip(0x30).field_offset()?,
+        pub id: FieldOffset<ClientObject, u64> =
+            get_id.skip(0x30, "48 8B 47 ?? 48 89 03 48 8B C3")?.field_offset()?,
         /// Updates the object, then its children through the same slot.
         pub update: Method<ClientObject, ObjectUpdate, 8> = update.method(update_slot)?,
         pub children: FieldOffset<ClientObject, Vector<SharedPtr<ClientObject>>> =
@@ -74,10 +77,10 @@ signatures! {
         CAMERA_CONTROLLER: "48 8B 81 ?? ?? ?? ??"
         ACTIVE_CAMERA: "48 8B 80 ?? ?? ?? ?? C3";
     UPDATE_ROOT =
-        ROOT_OBJECT: "48 8B 8B ?? ?? ?? ?? 48 89 4C 24 20 48 8B 83 ?? ?? ?? ?? 48 89 44 24 28
-        48 85 C0 74 09 F0 FF 40 08 48 8B 4C 24 20 48 8D 44 24 20 48 89 44 24 60 48 8B 93 ?? ?? ?? ??
+        ROOT_OBJECT: "48 8B 8B ?? ?? ?? ?? 48 89 4C 24 ?? 48 8B 83 ?? ?? ?? ?? 48 89 44 24 ??
+        48 85 C0 74 09 F0 FF 40 08 48 8B 4C 24 ?? 48 8D 44 24 ?? 48 89 44 24 ?? 48 8B 93 ?? ?? ?? ??
         48 85 D2 74 1C 48 8B 02"
-        FRAME_LENGTH: "F3 0F 10 8B ?? ?? ?? ?? 0F 5A C9 48 8B CA FF 90 ?? ?? ?? ?? 48 8B 4C 24 20
+        FRAME_LENGTH: "F3 0F 10 8B ?? ?? ?? ?? 0F 5A C9 48 8B CA FF 90 ?? ?? ?? ?? 48 8B 4C 24 ??
         48 8B 01"
         TIMER: "48 8D 93 ?? ?? ?? ?? FF 90 ?? ?? ?? ??";
     UPDATE_PRESENTER = "
@@ -90,10 +93,15 @@ signatures! {
         48 8B 03 48 8B CB"
         PRE_RENDER: "FF 90 ?? ?? ?? ?? 80 BB ?? ?? ?? ?? 00 75 ?? 48 8B 03 48 8B CB
         FF 90";
-    PRE_RENDER = "
-        48 8B C4 48 89 58 10 48 89 70 18 48 89 78 20 55 41 54 41 55 41 56 41 57
-        48 8D A8 D8 FD FF FF 48";
-    UPDATE_AVATAR = "48 89 5C 24 08 48 89 54 24 10 56 57 41 56 48 83 EC 60 48 8B F2 48 8B 02";
+    PRE_RENDER =
+        [14.29] "48 8B C4 48 89 58 10 48 89 70 18 48 89 78 20 55 41 54 41 55 41 56 41 57 48 8D A8 D8
+        FD FF FF 48"
+        [14.20] "48 8B C4 55 41 54 41 55 41 56 41 57 48 8D A8 C8 FD FF FF 48 81 EC 10 03 00 00 48 C7
+        45 00 FE FF FF FF 48 89 58 10 48 89 70 18 48 89 78 20 0F 29 70 C8 0F 29 78 B8";
+    UPDATE_AVATAR =
+        [14.29] "48 89 5C 24 08 48 89 54 24 10 56 57 41 56 48 83 EC 60 48 8B F2 48 8B 02"
+        [14.20] "4C 8B DC 49 89 53 10 56 57 41 56 48 83 EC 70 49 C7 43 98 FE FF FF FF 49 89 5B 08 48
+        8B F2 48 8B 02";
     UPDATE_OBJECT = "48 89 5C 24 18 55 48 83 EC 20 48 8B EA 48 89 74 24 30";
     UPDATE_CHILDREN =
         START: "48 8B 8B ?? ?? ?? ?? 33 F6"

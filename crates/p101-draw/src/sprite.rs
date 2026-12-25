@@ -1,10 +1,11 @@
-use crate::{SharedDevice, device::SharedObject};
+use crate::{SHOWS_NOTICE_IN_GAME, SharedDevice, device::SharedObject};
 use std::{
     ptr::{null, null_mut},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering::Relaxed},
     },
+    time::{Duration, Instant},
 };
 use windows::{
     Win32::{Foundation::E_FAIL, Graphics::Direct3D9::*},
@@ -13,7 +14,7 @@ use windows::{
 
 static ARE_IN_USE: AtomicBool = AtomicBool::new(false);
 static SPRITES: Mutex<Sprites> = Mutex::new(Sprites {
-    slots: [Sprite::EMPTY; 2],
+    slots: [Sprite::EMPTY; 3],
     saved_state: None,
 });
 
@@ -21,11 +22,12 @@ static SPRITES: Mutex<Sprites> = Mutex::new(Sprites {
 pub enum SpriteSlot {
     Fps,
     Watermark,
+    Notice,
 }
 
 /// Only the presenting thread and the game's device hooks may release Direct3D objects.
 pub(crate) struct Sprites {
-    slots: [Sprite; 2],
+    slots: [Sprite; 3],
     saved_state: Option<(usize, SharedObject<IDirect3DStateBlock9>)>,
 }
 
@@ -39,6 +41,7 @@ struct Picture {
     size: [u32; 2],
     area: [f32; 4],
     is_uploaded: bool,
+    drawn_at: Option<Instant>,
 }
 
 impl SpriteSlot {
@@ -61,6 +64,7 @@ impl SpriteSlot {
             size: [width, pixels.len() as u32 / width],
             area,
             is_uploaded: false,
+            drawn_at: None,
         };
         let _old = Sprites::lock().slots[index].picture.replace(picture);
         ARE_IN_USE.store(true, Relaxed);
@@ -68,6 +72,13 @@ impl SpriteSlot {
 
     pub fn hide(self) {
         let _old = Sprites::lock().slots[self as usize].picture.take();
+    }
+
+    pub fn is_drawn(self) -> bool {
+        const MAX_FRAME_TIME: Duration = Duration::from_millis(250);
+        let picture = &Sprites::lock().slots[self as usize].picture;
+        let drawn_at = picture.as_ref().and_then(|picture| picture.drawn_at);
+        drawn_at.is_some_and(|time| time.elapsed() < MAX_FRAME_TIME)
     }
 }
 
@@ -117,9 +128,8 @@ impl Sprites {
         SPRITES.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether a picture is shown or objects of hidden ones are left.
     pub(crate) fn are_in_use() -> bool {
-        ARE_IN_USE.load(Relaxed)
+        ARE_IN_USE.load(Relaxed) || SHOWS_NOTICE_IN_GAME.load(Relaxed)
     }
 
     pub(crate) fn release_objects() {
@@ -243,8 +253,10 @@ impl Sprite {
         let (vertices, stride) = (strip.as_ptr().cast(), size_of::<[f32; 6]>() as u32);
         unsafe {
             (methods.SetTexture)(this, 0, texture.as_raw()).ok()?;
-            (methods.DrawPrimitiveUP)(this, D3DPT_TRIANGLESTRIP, 2, vertices, stride).ok()
+            (methods.DrawPrimitiveUP)(this, D3DPT_TRIANGLESTRIP, 2, vertices, stride).ok()?;
         }
+        picture.drawn_at = Some(Instant::now());
+        Ok(())
     }
 }
 

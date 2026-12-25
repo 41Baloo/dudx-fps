@@ -63,6 +63,10 @@ impl Node {
     pub const FIGURE_ROOT_NAME: &CStr = c"BodyNode";
 }
 
+impl Mesh {
+    pub const METHOD_COUNT: usize = 40;
+}
+
 impl ParticleInput {
     /// Bytes of the largest emitter, force or collider.
     pub const MAX_SIZE: usize = 0x120;
