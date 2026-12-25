@@ -1,6 +1,7 @@
-//! Opens the log, finds the engine and starts all parts.
-
-use crate::{frame_hooks::FrameHooks, overlay::Overlay, split_hooks::SplitHooks};
+use crate::{
+    frame_hooks::FrameHooks, overlay::Overlay, refresh_rate_limit::RefreshRateLimit,
+    split_hooks::SplitHooks,
+};
 use p101_cuts::{CompiledShaderCache, Cuts};
 use p101_draw::DrawThread;
 use p101_engine::Engine;
@@ -29,7 +30,6 @@ enum StartupError {
 pub struct Startup;
 
 impl Startup {
-    /// Starts everything, or requests a shutdown if that fails. After `ShuttingDown` one is requested already.
     pub fn run(session: &mut Session) {
         match Self::start(session) {
             Ok(()) | Err(StartupError::Hook(HookError::ShuttingDown)) => {}
@@ -37,7 +37,6 @@ impl Startup {
         }
     }
 
-    /// Opens the log, finds the engine and starts all parts.
     fn start(session: &mut Session) -> Result<(), StartupError> {
         let folder = Self::open_log(session);
         let engine = unsafe { Live::find_in_client()? };
@@ -45,7 +44,6 @@ impl Startup {
         Ok(())
     }
 
-    /// Opens the log and returns its folder, in which everything else is saved too.
     fn open_log(session: &mut Session) -> PathBuf {
         let local = env::var_os("LOCALAPPDATA").map_or_else(env::temp_dir, PathBuf::from);
         let folder = local.join(PRODUCT);
@@ -56,18 +54,14 @@ impl Startup {
         folder
     }
 
-    /// Starts all parts, or returns an error if the hooks of the frame and of the split cannot be installed. Any
-    /// other part that fails is logged and left out, and requests a shutdown if some of its hooks are in place
-    /// already. If a shutdown is requested before the overlay starts, the overlay and the mirror stay off.
-    ///
-    /// The wait for the end of the draw loop is registered last, so that a shutdown runs it first: the draw thread
-    /// needs the mirror's plans until then.
+    /// The wait for the end of the draw loop must be registered last: a shutdown runs it first, before the mirror ends.
     pub fn start_parts(
         engine: Live<Engine>,
         folder: &Path,
         session: &mut Session,
     ) -> Result<(), HookError> {
         Game::set_engine(engine);
+        RefreshRateLimit::load(folder);
         let mut hooks = HookSet::default();
         FrameHooks::add_hooks(engine, &mut hooks)?;
         SplitHooks::add_hooks(engine, &mut hooks)?;
@@ -87,8 +81,6 @@ impl Startup {
         Ok(())
     }
 
-    /// Starts the mirror and the extraction, which feeds it, then the cut that needs the hooks of the
-    /// extraction.
     fn start_mirror(engine: Live<Engine>, session: &mut Session) -> Result<(), StartupError> {
         let (stream, receiver) = StreamSender::channel();
         let (mirror_thread, plans) = LiveMirror::start(receiver, session)?;
