@@ -7,7 +7,7 @@ use std::{
 use windows::{
     Win32::{
         Foundation::*,
-        Graphics::Gdi::{ClientToScreen, PtInRect},
+        Graphics::Gdi::{ClientToScreen, PtInRect, ValidateRect},
         System::SystemServices::MK_LBUTTON,
         UI::WindowsAndMessaging::*,
     },
@@ -44,6 +44,9 @@ impl MouseEvent {
                 LEFT_RELEASE => return Some(Self::LeftRelease(cursor)),
                 LEFT_RELEASE_ELSEWHERE => return Some(Self::LeftReleaseElsewhere),
                 RIGHT_CLICK => return Some(Self::RightClick),
+                WM_PAINT => {
+                    let _ = unsafe { ValidateRect(Some(window), None) };
+                }
                 _ => {}
             }
         }
