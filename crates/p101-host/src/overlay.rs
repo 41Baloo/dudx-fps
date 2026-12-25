@@ -1,10 +1,3 @@
-//! Two see-through windows over the game, on a thread of their own: the frame rates and the watermark.
-//!
-//! `fps_display` and `watermark` say what a window shows and draw it on a `canvas`. A `movable_window` is a
-//! `layered_window` with a `placement`, which the player drags. The mouse goes through our windows, so
-//! `message_hook` finds the presses on them among the game's messages and hands them on to our windows. That hook and
-//! `Overlay::on_frame_end` run on the game's thread.
-
 mod black_pixels;
 mod canvas;
 mod fps_display;
@@ -20,6 +13,7 @@ mod placement;
 mod tests;
 mod watermark;
 
+use crate::refresh_rate_limit::RefreshRateLimit;
 use fps_display::FpsDisplay;
 use frame_times::FrameTracker;
 use game_window::GameWindow;
@@ -37,29 +31,24 @@ use std::{
 use watermark::Watermark;
 use windows::core::Result;
 
-/// The two windows, which are shown while the game is in front. F9 hides the frame rates or shows them again, but
-/// never the watermark.
 pub struct Overlay {
     _message_hook: MessageHook,
     fps_window: MovableWindow,
-    /// `None` in a build with the feature `no-watermark`.
     watermark_window: Option<MovableWindow>,
     fps_display: FpsDisplay,
+    folder: PathBuf,
 }
 
 impl Overlay {
     const UPDATE_PERIOD: Duration = Duration::from_millis(15);
-    /// How long the windows stay hidden after an error. F9 does nothing in this time either.
     const PAUSE_AFTER_ERROR: Duration = Duration::from_secs(60);
 
-    /// Starts the thread of the overlay. It makes the overlay when the game is in front for the first time, and anew
-    /// after an error. The placement of each window is saved in this folder.
+    /// The placement of each window is saved in `folder`.
     pub fn start(folder: PathBuf, session: &mut Session) -> io::Result<()> {
         let run = move |stop: &StopSignal| Self::run(stop, &folder);
         session.spawn("overlay", run).map(drop)
     }
 
-    /// Counts and times the frames that were presented since the last call.
     pub fn on_frame_end(game: Game<'_>, now: Instant) {
         FrameTracker::on_frame_end(game, now);
     }
@@ -82,7 +71,6 @@ impl Overlay {
         }
     }
 
-    /// Makes the windows, still hidden, and hooks the messages of the game's thread.
     fn new(game_window: &GameWindow, folder: &Path) -> Result<Self> {
         let open = |style, file, default| MovableWindow::new(style, folder.join(file), default);
         let fps_window = open(&FpsDisplay::STYLE, "overlay.txt", Placement::TOP_CENTER)?;
@@ -97,11 +85,10 @@ impl Overlay {
             fps_window,
             watermark_window,
             fps_display: FpsDisplay::default(),
+            folder: folder.into(),
         })
     }
 
-    /// Shows the windows whenever the game is in front. After an error the next overlay goes on with the
-    /// same `hotkey` and `is_fps_hidden`.
     fn update_until_shutdown(
         mut self,
         stop: &StopSignal,
@@ -126,7 +113,6 @@ impl Overlay {
         Ok(())
     }
 
-    /// Shows the windows over the game, the frame rates only if F9 has not hidden them.
     fn update_windows(&mut self, game_window: &GameWindow, is_fps_hidden: bool) -> Result<()> {
         if let Some(window) = &mut self.watermark_window {
             window.update(game_window, Watermark::draw)?;
@@ -136,8 +122,13 @@ impl Overlay {
             return Ok(());
         }
         self.fps_window.update(game_window, |canvas| {
+            let refresh_rate = refresh_rate(game_window.handle);
             self.fps_display
-                .draw(canvas, refresh_rate(game_window.handle));
-        })
+                .draw(canvas, refresh_rate, RefreshRateLimit::is_on());
+        })?;
+        if self.fps_window.take_right_click() {
+            RefreshRateLimit::toggle(&self.folder);
+        }
+        Ok(())
     }
 }

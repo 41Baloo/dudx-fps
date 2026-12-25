@@ -21,6 +21,7 @@ pub struct RefreshRateLimit;
 impl RefreshRateLimit {
     const FILE: &str = "refresh_rate_limit.txt";
     const ON: &str = "on";
+    const OFF: &str = "off";
 
     pub fn load(folder: &Path) {
         IS_ON.store(Self::is_saved_as_on(folder), Relaxed);
@@ -31,8 +32,20 @@ impl RefreshRateLimit {
         saved.is_ok_and(|text| text.trim() == Self::ON)
     }
 
+    pub fn is_on() -> bool {
+        IS_ON.load(Relaxed)
+    }
+
+    pub fn toggle(folder: &Path) {
+        let is_on = !IS_ON.fetch_not(Relaxed);
+        let text = if is_on { Self::ON } else { Self::OFF };
+        if let Err(error) = fs::write(folder.join(Self::FILE), text) {
+            tracing::warn!("{} not saved: {error}", Self::FILE);
+        }
+    }
+
     pub fn wait_for_frame_end(_: Game<'_>, window: HWND) {
-        if !IS_ON.load(Relaxed) {
+        if !Self::is_on() {
             return;
         }
         let interval = Duration::from_secs(1) / refresh_rate(window);
@@ -44,7 +57,6 @@ impl RefreshRateLimit {
         }
     }
 
-    /// The frames after a late one come earlier, but make up for one interval at most.
     fn next_due(last: Option<Instant>, now: Instant, interval: Duration) -> Instant {
         let planned = last.map_or(now, |last| last + interval);
         planned.max(now - interval)
