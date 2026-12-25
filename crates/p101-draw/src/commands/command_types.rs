@@ -145,4 +145,13 @@ impl Command<'_> {
     pub fn is_draw(&self) -> bool {
         matches!(self, Self::DrawIndexedPrimitive(_) | Self::DrawPrimitive(_))
     }
+
+    /// Returns the buffer and the `D3DLOCK_…` flags of a write that is not empty.
+    pub fn buffer_write(&self) -> Option<(ObjectAddress, u32)> {
+        match self {
+            Self::VertexData(data, bytes) if !bytes.is_empty() => Some((data.buffer, data.flags)),
+            Self::IndexData(data, bytes) if !bytes.is_empty() => Some((data.buffer, data.flags)),
+            _ => None,
+        }
+    }
 }

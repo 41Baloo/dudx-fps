@@ -22,7 +22,7 @@ pub struct LiveMirror {
 }
 
 impl LiveMirror {
-    const MAX_PLANS: usize = 8;
+    pub const MAX_PLANS: usize = 16;
     const POLL_INTERVAL: Duration = Duration::from_millis(4);
 
     /// Starts the thread of the mirror, which reads the stream until the shutdown: whenever it is

@@ -4,6 +4,7 @@ use super::{
 };
 use crate::{IS_LIMITED_TO_REFRESH_RATE, SharedDevice, commands::DeviceState};
 use p101_hooks::Session;
+use p101_mirror::live::LiveMirror;
 use p101_scene::world_split::OwnershipChanges;
 use std::{
     mem::take,
@@ -42,9 +43,8 @@ pub(super) struct Reply {
 }
 
 impl WorkerHandle {
-    /// How many frames the game may be ahead of the draw thread before it waits. At 144 frames per second
-    /// they are a tenth of a second.
-    const MAX_QUEUED_FRAMES: usize = 15;
+    /// The mirror must have room for every queued frame and the one the game is recording.
+    const MAX_QUEUED_FRAMES: usize = LiveMirror::MAX_PLANS - 1;
 
     /// Starts the draw thread for a device that has these settings.
     pub fn spawn(device: &SharedDevice, state: Box<DeviceState>) -> Result<Self, StartError> {

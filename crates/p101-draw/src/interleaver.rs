@@ -4,10 +4,12 @@ pub use device_objects::DeviceObjects;
 
 use crate::{
     SharedDevice,
-    commands::{Command, CommandReader, DeviceState},
+    commands::{Command, CommandReader, DeviceState, ObjectAddress},
     player::CommandPlayer,
 };
+use hashbrown::HashSet;
 use std::mem::replace;
+use windows::Win32::Graphics::Direct3D9::D3DLOCK_DISCARD;
 
 /// Plays the game's calls and ours in turn, so that each call of the game finds the device as the
 /// game left it.
@@ -114,17 +116,37 @@ impl Interleaver {
         self.player.play(command);
     }
 
-    /// Plays only the writes into buffers of a frame that is not shown, and keeps the game's
-    /// settings for the next one.
-    pub fn skip(&mut self, commands: CommandReader<'_>) {
+    /// Plays only the writes into buffers, except those that `next` discards before use.
+    pub fn skip(&mut self, commands: CommandReader<'_>, next: Option<CommandReader<'_>>) {
         self.difference = Difference::All;
+        for command in commands.clone() {
+            self.game_state.apply(&command);
+        }
+        let discarded = self.discarded_before_use(next);
         for command in commands {
-            if let Command::VertexData(..) | Command::IndexData(..) = command {
+            if let Some((buffer, _)) = command.buffer_write()
+                && !discarded.contains(&buffer)
+            {
                 self.player.play(&command);
-            } else {
-                self.game_state.apply(&command);
             }
         }
+    }
+
+    fn discarded_before_use(&self, next: Option<CommandReader<'_>>) -> HashSet<ObjectAddress> {
+        let mut state = self.game_state.draw_state.clone();
+        let (mut used, mut discarded) = (HashSet::new(), HashSet::new());
+        for command in next.into_iter().flatten() {
+            if command.is_draw() {
+                used.extend(state.bound_objects());
+            } else if let Some((buffer, flags)) = command.buffer_write() {
+                if used.insert(buffer) && flags & D3DLOCK_DISCARD as u32 != 0 {
+                    discarded.insert(buffer);
+                }
+            } else {
+                state.apply(&command);
+            }
+        }
+        discarded
     }
 
     /// Plays calls of ours, and leaves out those that set what the device has already. They may

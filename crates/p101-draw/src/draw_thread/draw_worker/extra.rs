@@ -77,7 +77,7 @@ impl DrawWorker {
 
     fn undo_extra_frame(&mut self, commands: &CommandBuffer) {
         self.start_over();
-        self.interleaver.skip(commands.commands());
+        self.interleaver.skip(commands.commands(), None);
         self.interleaver.restore_game_state();
     }
 }
