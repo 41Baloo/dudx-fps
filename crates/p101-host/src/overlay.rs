@@ -13,7 +13,7 @@ mod placement;
 mod tests;
 mod watermark;
 
-use crate::refresh_rate_limit::RefreshRateLimit;
+use crate::{refresh_rate_limit::RefreshRateLimit, settings::Setting};
 use fps_display::FpsDisplay;
 use frame_times::FrameTracker;
 use game_window::GameWindow;
@@ -36,6 +36,12 @@ pub struct Overlay {
     fps_display: FpsDisplay,
 }
 
+impl Setting for Overlay {
+    const KEY: &str = "fps_hidden";
+    type Value = bool;
+    const DEFAULT: bool = false;
+}
+
 impl Overlay {
     const UPDATE_PERIOD: Duration = Duration::from_millis(15);
     const PAUSE_AFTER_ERROR: Duration = Duration::from_secs(60);
@@ -50,15 +56,13 @@ impl Overlay {
 
     fn run(stop: &StopSignal) {
         let mut hotkey = Hotkey::default();
-        let mut is_fps_hidden = false;
         while stop.sleep(Self::UPDATE_PERIOD) {
             hotkey.is_pressed();
             let Some(game_window) = GameWindow::in_foreground() else {
                 continue;
             };
-            let result = Self::new(&game_window).and_then(|overlay| {
-                overlay.update_until_shutdown(stop, &mut hotkey, &mut is_fps_hidden)
-            });
+            let result = Self::new(&game_window)
+                .and_then(|overlay| overlay.update_until_shutdown(stop, &mut hotkey));
             if let Err(error) = result {
                 tracing::warn!("overlay hidden for a minute: {error}");
                 stop.sleep(Self::PAUSE_AFTER_ERROR);
@@ -81,12 +85,8 @@ impl Overlay {
         })
     }
 
-    fn update_until_shutdown(
-        mut self,
-        stop: &StopSignal,
-        hotkey: &mut Hotkey,
-        is_fps_hidden: &mut bool,
-    ) -> Result<()> {
+    fn update_until_shutdown(mut self, stop: &StopSignal, hotkey: &mut Hotkey) -> Result<()> {
+        let mut is_fps_hidden = Self::load();
         FrameTracker::restart();
         while stop.sleep(Self::UPDATE_PERIOD) {
             let is_key_pressed = hotkey.is_pressed();
@@ -99,8 +99,11 @@ impl Overlay {
                 continue;
             };
             self.fps_display.update(FrameTracker::take_frame_times());
-            *is_fps_hidden ^= is_key_pressed;
-            self.update_windows(&game_window, *is_fps_hidden)?;
+            if is_key_pressed {
+                is_fps_hidden = !is_fps_hidden;
+                Self::save(is_fps_hidden);
+            }
+            self.update_windows(&game_window, is_fps_hidden)?;
         }
         Ok(())
     }
