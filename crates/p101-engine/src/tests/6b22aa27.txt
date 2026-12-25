@@ -167,6 +167,8 @@ chat.logs +0x7d0
 chat.logs +0x7f0
 chat.logs +0x810
 chat.channel_logs +0x850
+overhead_text.update +0x148 is code at 0x1a52fd0 in 0x2d8c250
+overhead_text.height +0x7c
 figure_building.collect_options +0x1a8 is code at 0x297da0 in 0x2a81a90
 figure_building.load_parts +0xc8 is code at 0x28ec70 in 0x2a81a90
 figure_building.attach_weapons code at 0x293d70
@@ -240,6 +242,8 @@ p101_engine::node::BUILD_NODE at 0x22b8216
 p101_engine::node::DETACH_FROM_SWITCH at 0x2338d40
 p101_engine::node::MOVE_NODE at 0x23a1cc0
 p101_engine::node::SHOW_NODE at 0x23a4bf0
+p101_engine::overhead_text::RAISE at 0x1a530c3
+p101_engine::overhead_text::UPDATE_TEXT at 0x1a52fd0
 p101_engine::particles::COMPLETE_SIMULATION at 0x23b6d90
 p101_engine::particles::MAKE_QUADS at 0x23b5d60
 p101_engine::particles::UPDATE_BOUND at 0x23b3b50

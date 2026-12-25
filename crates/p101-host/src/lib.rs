@@ -16,6 +16,7 @@ mod split_hooks;
 mod startup;
 #[cfg(test)]
 mod tests;
+mod text_speed;
 
 use p101_hooks::PrivateHeap;
 
