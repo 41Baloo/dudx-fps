@@ -1,9 +1,8 @@
+use crate::settings::Setting;
 use p101_draw::{HwndExt, IS_LIMITED_TO_REFRESH_RATE};
 use p101_hooks::Game;
 use std::{
     cell::Cell,
-    fs,
-    path::Path,
     sync::atomic::Ordering::Relaxed,
     thread,
     time::{Duration, Instant},
@@ -16,30 +15,24 @@ thread_local! {
 
 pub struct RefreshRateLimit;
 
+impl Setting for RefreshRateLimit {
+    const KEY: &str = "limit_to_refresh_rate";
+    type Value = bool;
+    const DEFAULT: bool = false;
+}
+
 impl RefreshRateLimit {
-    const FILE: &str = "refresh_rate_limit.txt";
-    const ON: &str = "on";
-    const OFF: &str = "off";
-
-    pub fn load(folder: &Path) {
-        IS_LIMITED_TO_REFRESH_RATE.store(Self::is_saved_as_on(folder), Relaxed);
-    }
-
-    fn is_saved_as_on(folder: &Path) -> bool {
-        let saved = fs::read_to_string(folder.join(Self::FILE));
-        saved.is_ok_and(|text| text.trim() == Self::ON)
+    pub fn init() {
+        IS_LIMITED_TO_REFRESH_RATE.store(Self::load(), Relaxed);
     }
 
     pub fn is_on() -> bool {
         IS_LIMITED_TO_REFRESH_RATE.load(Relaxed)
     }
 
-    pub fn toggle(folder: &Path) {
+    pub fn toggle() {
         let is_on = !IS_LIMITED_TO_REFRESH_RATE.fetch_not(Relaxed);
-        let text = if is_on { Self::ON } else { Self::OFF };
-        if let Err(error) = fs::write(folder.join(Self::FILE), text) {
-            tracing::warn!("{} not saved: {error}", Self::FILE);
-        }
+        Self::save(is_on);
     }
 
     pub fn wait_for_frame_end(_: Game<'_>, window: HWND) {

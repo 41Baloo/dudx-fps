@@ -1,9 +1,19 @@
-use super::canvas::{Canvas, CanvasStyle};
+use super::{
+    canvas::{Canvas, CanvasStyle},
+    placement::Placement,
+};
+use crate::settings::Setting;
 use glam::Vec2;
 use p101_draw::SpriteSlot;
 use windows::Win32::Graphics::Gdi::FW_BLACK;
 
 pub struct Watermark;
+
+impl Setting for Watermark {
+    const KEY: &str = "watermark";
+    type Value = Placement;
+    const DEFAULT: Placement = Placement::BELOW_GAME_BUTTONS;
+}
 
 impl Watermark {
     pub const STYLE: CanvasStyle = CanvasStyle {

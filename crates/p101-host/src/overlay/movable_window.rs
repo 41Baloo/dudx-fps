@@ -5,8 +5,9 @@ use super::{
     message_hook::MouseEvent,
     placement::Placement,
 };
+use crate::settings::Setting;
 use glam::IVec2;
-use std::{mem, path::PathBuf};
+use std::mem;
 use windows::{
     Win32::{
         Foundation::*,
@@ -17,7 +18,7 @@ use windows::{
 
 pub struct MovableWindow {
     window: LayeredWindow,
-    file: PathBuf,
+    save: fn(Placement),
     placement: Placement,
     left_press: Option<LeftPress>,
     is_right_clicked: bool,
@@ -31,11 +32,11 @@ struct LeftPress {
 }
 
 impl MovableWindow {
-    pub fn new(style: &'static CanvasStyle, file: PathBuf, default: Placement) -> Result<Self> {
+    pub fn new<S: Setting<Value = Placement>>(style: &'static CanvasStyle) -> Result<Self> {
         Ok(Self {
             window: LayeredWindow::new(style)?,
-            placement: Placement::load(&file).unwrap_or(default),
-            file,
+            placement: S::load().clamped(),
+            save: S::save,
             left_press: None,
             is_right_clicked: false,
         })
@@ -118,7 +119,7 @@ impl MovableWindow {
 
     fn end_left_press(&mut self) {
         if self.left_press.take().is_some() {
-            self.placement.save(&self.file);
+            (self.save)(self.placement);
         }
     }
 

@@ -16,14 +16,16 @@ minimal-log = ["p101-hooks/minimal-log"]
 no-watermark = []
 
 [dependencies]
-glam.workspace = true
+glam = { workspace = true, features = ["serde"] }
 p101-cuts = { path = "../p101-cuts" }
 p101-draw = { path = "../p101-draw" }
 p101-engine = { path = "../p101-engine" }
 p101-hooks = { path = "../p101-hooks" }
 p101-mirror = { path = "../p101-mirror" }
 p101-scene = { path = "../p101-scene" }
+serde.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 tracing.workspace = true
 windows.workspace = true
 
