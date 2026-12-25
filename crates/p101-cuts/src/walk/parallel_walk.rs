@@ -15,7 +15,7 @@ use p101_engine::{
     abi::{JobList, Node, UpdateNode, UpdateProcess},
 };
 use p101_hooks::{Address, Decision, Game, HookError, Live, MemoryError, Override, hook_site};
-use std::{arch::x86_64, ptr::null_mut};
+use std::ptr::null_mut;
 
 static CUT: Cut = Cut::new("parallel walk");
 
@@ -33,8 +33,6 @@ pub(super) struct ParallelWalk {
     process: UpdateProcess,
     /// A copy of the game's, for the settings of the walkers' lists.
     job_list: JobList,
-    /// The register that says how the game's thread computes with floats. The walkers copy it.
-    mxcsr: u32,
 }
 
 impl ParallelWalk {
@@ -76,7 +74,6 @@ impl ParallelWalk {
             || game.read_field(&node.world, root)? != game.read_field(&node.local, root)?)
     }
 
-    #[expect(deprecated, reason = "the only other way is assembly")]
     fn new(game: Game<'_>, process: *mut UpdateProcess) -> Result<Self, CutError> {
         let mut process = game.read(process)?;
         let job_list = game.read(process.jobs)?;
@@ -85,7 +82,6 @@ impl ParallelWalk {
             engine: *game.engine(),
             process,
             job_list,
-            mxcsr: unsafe { x86_64::_mm_getcsr() },
         })
     }
 
