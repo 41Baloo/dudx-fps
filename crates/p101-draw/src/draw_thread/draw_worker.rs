@@ -1,16 +1,3 @@
-//! The work of the draw thread: it plays the command buffers, puts our draws in between and presents
-//! the frames.
-//!
-//! | Frame of the game | What becomes of it |
-//! |---|---|
-//! | The next one has come already, and clears the whole target first | dropped: only its writes into buffers are played |
-//! | It is not split | played as the game recorded it |
-//! | It is split, and its plan comes in time | played with our draws in between, and moved on to its refresh if it can be |
-//! | It is split, but has no plan | not presented, like a dropped one |
-//!
-//! After a split frame extra ones show it again, moved on, until the game's next frame comes. When the
-//! loop ends, the thread that ended it plays what is left ([`DrawWorker::finish`]).
-
 mod camera_draws;
 mod extra;
 mod frame_queue;
@@ -32,6 +19,7 @@ use crate::{
     plan_renderer::{PlanRenderer, SplitPlan},
     present_counts,
     refreshes::Refreshes,
+    sprite::Sprites,
 };
 use camera_draws::CameraDrawEncoder;
 use frame_queue::FrameQueue;
@@ -54,7 +42,6 @@ use std::{
 };
 use windows::{Win32::Foundation::HWND, core::Interface};
 
-/// Why the draw thread stopped by itself.
 #[derive(Debug, thiserror::Error)]
 enum DrawError {
     #[error("the GPU did not finish a frame within a second")]
@@ -63,7 +50,6 @@ enum DrawError {
     Direct3D(#[from] windows::core::Error),
 }
 
-/// The draw thread's side of a loop.
 pub(super) struct DrawWorker {
     device: SharedDevice,
     interleaver: Interleaver,
@@ -73,19 +59,16 @@ pub(super) struct DrawWorker {
     frames: FrameQueue,
     /// When all waiting for plans is over. `None` while the loop runs.
     final_deadline: Option<Instant>,
-    /// Errors that the log names already.
     logged_errors: HashSet<PlanError>,
     /// The units of the last split frame that was played. Its extra frames draw them too.
     our_units: HashSet<NodeId>,
     last_frame: LastFrame,
-    /// What the newest frame is moved on from: the newest plan before its own. `None` if a frame since had
-    /// another camera or was not split.
+    /// `None` if a frame since had another camera or was not split.
     previous_plan: Option<FramePlan>,
     pace: FramePacing,
     camera_encoder: CameraDrawEncoder,
 }
 
-/// The last frame, for extra frames that show it again.
 #[derive(Default)]
 struct LastFrame {
     commands: CommandBuffer,
@@ -93,12 +76,10 @@ struct LastFrame {
     plan: Option<FramePlan>,
 }
 
-/// What came of a frame. By default its calls were skipped.
 #[derive(Default)]
 struct DrawnFrame {
     is_drawn: bool,
     reply: Reply,
-    /// The plan for [`LastFrame`].
     plan: Option<FramePlan>,
 }
 
@@ -106,7 +87,6 @@ impl DrawWorker {
     /// Time per frame to prepare resources for units the game still draws.
     const CREATION_BUDGET: Duration = Duration::from_millis(2);
 
-    /// Takes the settings that the device has now.
     pub fn new(
         device: SharedDevice,
         state: Box<DeviceState>,
@@ -129,8 +109,6 @@ impl DrawWorker {
         })
     }
 
-    /// Draws the submitted frames until the loop ends or the device fails. Before it waits for the GPU
-    /// or a refresh, it sends the reply to the frame and gives a free buffer back.
     pub fn run(&mut self, replies: &Sender<(Reply, CommandBuffer)>) {
         if let Some(Err(error)) = FEATURE.run_guarded(|| self.draw_frames(replies)) {
             tracing::warn!("draw thread failed: {error}");
@@ -153,16 +131,21 @@ impl DrawWorker {
         Ok(())
     }
 
-    /// Presents the finished frame of the game at its refresh.
     fn present_game_frame(&mut self) -> Result<(), DrawError> {
-        self.fence.wait()?;
+        self.finish_picture()?;
         self.pace.record_cost(Instant::now());
         self.present_on_time()?;
         present_counts::BY_DRAW_THREAD.fetch_add(1, SeqCst);
         Ok(())
     }
 
-    /// Waits while the compositor would show the frame a refresh too early, then presents it.
+    fn finish_picture(&self) -> Result<(), DrawError> {
+        if Sprites::are_in_use() {
+            Sprites::draw(&self.device);
+        }
+        self.fence.wait()
+    }
+
     fn present_on_time(&mut self) -> windows::core::Result<()> {
         let mut now = Instant::now();
         let earliest = self.pace.earliest_present(now);
@@ -174,9 +157,6 @@ impl DrawWorker {
         unsafe { present(device, null(), null(), HWND::default(), null()) }.ok()
     }
 
-    /// Draws a frame or skips it. Returns whether it is drawn, the reply to it and the buffer of the frame
-    /// before.
-    ///
     /// After a panic the frame is tried once more without plans, so that no write into a buffer is lost.
     fn play_frame(&mut self, mut commands: CommandBuffer) -> (bool, Reply, CommandBuffer) {
         for object in &self.last_frame.commands.unused_objects {
@@ -208,7 +188,6 @@ impl DrawWorker {
         (is_drawn, reply, last_frame.commands)
     }
 
-    /// Returns to the start of a frame that was not finished.
     fn start_over(&mut self) {
         let _ = unsafe { (self.device.methods().EndScene)(self.device.as_raw()) };
         self.interleaver.rewind();
@@ -239,8 +218,7 @@ impl DrawWorker {
         }
     }
 
-    /// Skips a split frame. Once the loop has ended, it draws the frame without our units instead, because
-    /// the game goes on drawing into this picture.
+    /// After the end of the loop the frame is drawn, because the game goes on drawing into this picture.
     fn draw_or_skip_without_plan(
         &mut self,
         commands: &CommandBuffer,
@@ -269,11 +247,7 @@ impl DrawWorker {
         }
     }
 
-    /// Draws the frame, and moves it on to its refresh if it can.
-    ///
-    /// Only a frame that begins with a clear can be played again for an extra one, because the back
-    /// buffer still holds the last picture. One without units of ours stays as the engine drew it. After
-    /// either there are no extra frames, and the next frame is not moved on from it.
+    /// An extra frame needs a clear at the start, because the back buffer still holds the last picture.
     fn draw_split(
         &mut self,
         commands: &CommandBuffer,
@@ -295,9 +269,7 @@ impl DrawWorker {
         }
     }
 
-    /// Plays a frame with our units in it, and returns what has changed about who draws which unit.
-    /// Returns nothing at the end of the loop, whose last frame may lack a part of the engine's
-    /// draws.
+    /// Returns nothing at the end of the loop, whose last frame may lack a part of the engine's draws.
     fn play_split(
         &mut self,
         commands: &CommandBuffer,
@@ -333,9 +305,7 @@ impl DrawWorker {
         (!changes.is_empty()).then_some(OwnershipChanges { frame, changes })
     }
 
-    /// Ends the loop, on the thread that stopped it: plays the frames that are left and `encoder`'s
-    /// unfinished one without presenting them, and gives the device the game's settings. Returns how many
-    /// calls have failed.
+    /// Returns how many calls have failed.
     pub fn finish(mut self, mut encoder: CommandEncoder) -> u32 {
         self.frames
             .push(encoder.finish_frame(CommandBuffer::default()));

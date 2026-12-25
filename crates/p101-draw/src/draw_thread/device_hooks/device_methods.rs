@@ -1,5 +1,4 @@
-//! The methods that do more than hand their call on to Direct3D. The running loop records or answers
-//! most of them. Each asks of its caller what Direct3D's method of that name does.
+//! Each method asks of its caller what Direct3D's method of that name does.
 #![expect(non_snake_case, reason = "the methods have the names of Direct3D")]
 
 use super::{
@@ -9,6 +8,7 @@ use super::{
     state_block::{SavedStateBlock, WrappedStateBlock},
 };
 use crate::{
+    SharedDevice,
     commands::*,
     draw_thread::{
         call_target::CallTarget,
@@ -17,6 +17,7 @@ use crate::{
         loop_control::LoopControl,
     },
     present_counts,
+    sprite::Sprites,
 };
 use std::{ffi::c_void, slice, sync::atomic::Ordering::SeqCst};
 use windows::{
@@ -41,8 +42,6 @@ unsafe fn slice_or_empty<'a, T, U>(values: *const U, count: u32) -> &'a [T] {
     unsafe { slice::from_raw_parts(values.cast(), count as usize) }
 }
 
-/// Generates methods that write the command of their name into the command buffer. One whose arguments
-/// are not the fields of the command has a closure that encodes it.
 macro_rules! encoded_methods {
     ($($name:ident($($argument:ident: $type:ty),* $(,)?) $(=> $encode:expr)?;)+) => {$(
         pub(super) unsafe extern "system" fn $name(
@@ -120,7 +119,6 @@ encoded_methods! {
     );
 }
 
-/// Returns the viewport that the loop knows.
 pub(super) unsafe extern "system" fn GetViewport(
     this: *mut c_void,
     viewport: *mut D3DVIEWPORT9,
@@ -138,8 +136,7 @@ pub(super) unsafe extern "system" fn GetViewport(
     DrawLoop::with_loop(Subject::Device(this), "GetViewport", answer, call_original)
 }
 
-/// Returns `S_OK` while the draw thread runs. It stops by itself when the device is lost, and then
-/// Direct3D answers.
+/// The draw thread stops by itself when the device is lost, and then Direct3D answers.
 pub(super) unsafe extern "system" fn TestCooperativeLevel(this: *mut c_void) -> HRESULT {
     let test = |draw_loop: &mut DrawLoop| draw_loop.worker.ensure_running().map(|()| S_OK);
     let call_original = || unsafe { (DeviceVtable::original().TestCooperativeLevel)(this) };
@@ -151,8 +148,7 @@ pub(super) unsafe extern "system" fn TestCooperativeLevel(this: *mut c_void) -> 
     )
 }
 
-/// Ends the loop and resets the device, in a window without vsync. A reset from a window message that
-/// comes while the thread waits for the draw thread is refused as "device lost".
+/// A reset from a window message that comes while the thread waits for the draw thread is refused.
 pub(super) unsafe extern "system" fn Reset(
     this: *mut c_void,
     parameters: *mut D3DPRESENT_PARAMETERS,
@@ -163,15 +159,16 @@ pub(super) unsafe extern "system" fn Reset(
     DrawLoop::stop_and_call_original(this, "Reset", || unsafe {
         let reset = || (DeviceVtable::original().Reset)(this, parameters);
         match DeviceVtable::game_device(&this) {
-            Some(_) => without_vsync("reset", parameters, reset),
+            Some(_) => {
+                Sprites::release_objects();
+                without_vsync("reset", parameters, reset)
+            }
             None => reset(),
         }
     })
 }
 
-/// In a loop, hands the frame's command buffer to the draw thread. Without one, presents as the game
-/// asked, and then a loop may start. The device needs our methods for that, which another program may
-/// have taken out inside Direct3D's `Present`.
+/// A loop needs our methods in the device, which another program may have taken out inside Direct3D's `Present`.
 pub(super) unsafe extern "system" fn Present(
     this: *mut c_void,
     source: *const RECT,
@@ -188,6 +185,12 @@ pub(super) unsafe extern "system" fn Present(
         draw_loop.submit_frame().map(|()| S_OK)
     };
     let call_original = || {
+        if Sprites::are_in_use()
+            && let Some(device) = unsafe { DeviceVtable::game_device(&this) }
+            && let Ok(device) = SharedDevice::new(device.clone())
+        {
+            Sprites::draw(&device.with_methods(DeviceVtable::original()));
+        }
         let result =
             unsafe { (DeviceVtable::original().Present)(this, source, destination, window, dirty) };
         if result.is_ok() && unsafe { DeviceVtable::game_device(&this) }.is_some() {
@@ -205,8 +208,6 @@ pub(super) unsafe extern "system" fn Present(
     result
 }
 
-/// Returns the bytes of the elements without the last one, which only marks the end.
-///
 /// # Safety
 /// The elements must be readable up to one like `D3DDECL_END`.
 unsafe fn elements_before_end<'a>(elements: *const D3DVERTEXELEMENT9) -> &'a [[u8; 8]] {
@@ -217,7 +218,6 @@ unsafe fn elements_before_end<'a>(elements: *const D3DVERTEXELEMENT9) -> &'a [[u
     unsafe { slice::from_raw_parts(elements, count.count()) }
 }
 
-/// Asks Direct3D only for a declaration that the loop does not know yet, with the loop's lock held.
 pub(super) unsafe extern "system" fn CreateVertexDeclaration(
     this: *mut c_void,
     elements: *const D3DVERTEXELEMENT9,
@@ -283,7 +283,6 @@ pub(super) unsafe extern "system" fn CreateStateBlock(
     )
 }
 
-/// Ends the loop and the recording of a state block.
 pub(super) unsafe extern "system" fn EndStateBlock(
     this: *mut c_void,
     block: *mut *mut c_void,

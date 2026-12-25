@@ -1,4 +1,5 @@
 use glam::IVec2;
+use p101_hooks::LoadedModule;
 use std::{
     ffi::c_void,
     ptr::{null_mut, with_exposed_provenance_mut},
@@ -142,7 +143,7 @@ impl MessageHook {
         windows.into_iter().find(|&window| {
             let mut area = RECT::default();
             unsafe {
-                IsWindowVisible(window).as_bool()
+                (LoadedModule::is_wine() || IsWindowVisible(window).as_bool())
                     && GetWindowRect(window, &mut area).is_ok()
                     && PtInRect(&area, cursor).as_bool()
             }

@@ -4,6 +4,8 @@ use super::{
     graph::Graph,
 };
 use glam::Vec2;
+use p101_draw::SpriteSlot;
+use windows::Win32::Graphics::Gdi::FW_DONTCARE;
 
 #[derive(Default)]
 pub struct FpsDisplay {
@@ -19,6 +21,8 @@ impl FpsDisplay {
         is_animated: true,
         size: Vec2::new(104.0, 34.0),
         font: "Segoe UI Semilight",
+        font_weight: FW_DONTCARE,
+        slot: SpriteSlot::Fps,
         text_size: 13.0,
         letter_spacing: 0.0,
     };
@@ -29,7 +33,6 @@ impl FpsDisplay {
     const LIMIT_TOP: f32 = 1.0;
     const GRAPH_CORNER: Vec2 = Vec2::new(2.0, 18.0);
 
-    /// Seconds between two changes of the rates.
     const RATE_PERIOD: f32 = 0.25;
     const KEPT_SECONDS: f32 = 0.375;
 
