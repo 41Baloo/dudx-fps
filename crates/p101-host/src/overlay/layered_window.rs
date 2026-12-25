@@ -50,6 +50,13 @@ impl LayeredWindow {
         self.canvas.size()
     }
 
+    pub fn is_visible(&self) -> bool {
+        if self.is_sprite {
+            return self.style.slot.is_drawn();
+        }
+        unsafe { IsWindowVisible(self.handle) }.as_bool()
+    }
+
     /// What the screen shows stays until the next [`Self::show`].
     pub fn set_scale(&mut self, scale: f32) -> Result<()> {
         if self.canvas.scale() != scale {
@@ -97,8 +104,7 @@ impl LayeredWindow {
         if self.is_sprite {
             return self.show_sprite(game_window, corner, draw);
         }
-        let is_hidden = !unsafe { IsWindowVisible(self.handle) }.as_bool();
-        let is_new = is_hidden || self.last_background_check.is_none();
+        let is_new = !self.is_visible() || self.last_background_check.is_none();
         let has_adapted = self.adapt_to_background(game_window, corner);
         let mut area = RECT::default();
         unsafe { GetWindowRect(self.handle, &mut area)? };

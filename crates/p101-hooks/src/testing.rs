@@ -18,10 +18,9 @@ pub fn on_game_thread<R>(work: impl FnOnce(Game<'_>) -> R) -> R {
     unsafe { Game::run_as_game_thread(work) }
 }
 
-/// Loads the saved client of the supported build, so that its code can run. `replace` can put functions of the
-/// test in place of the client's.
+/// `replace` can put functions of the test in place of the client's.
 pub fn load_client(replace: impl FnOnce(&mut Engine)) -> (&'static Image, Live<Engine>) {
-    let image = Image::supported().rebase_and_leak();
+    let image = Image::newest().rebase_and_leak();
     let start = with_exposed_provenance(image.address(0) as usize);
     let (size, mut old) = (image.size() as usize, Default::default());
     unsafe { VirtualProtect(start, size, PAGE_EXECUTE_READWRITE, &mut old) }.unwrap();

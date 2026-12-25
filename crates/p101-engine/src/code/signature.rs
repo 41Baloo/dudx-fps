@@ -1,10 +1,21 @@
+use super::Compiler;
 use thiserror::Error;
 
 /// A piece of code that occurs exactly once in the client, in hex with `??` for any byte.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Signature {
     pub name: &'static str,
-    pub bytes: &'static str,
+    pub msvc_14_29: &'static str,
+    pub msvc_14_20: &'static str,
+}
+
+impl Signature {
+    pub fn pattern(&self, compiler: Compiler) -> &'static str {
+        match compiler {
+            Compiler::Msvc14_29 => self.msvc_14_29,
+            Compiler::Msvc14_20 => self.msvc_14_20,
+        }
+    }
 }
 
 #[derive(Debug, Error)]
@@ -18,28 +29,21 @@ pub struct SignatureError {
 #[derive(Clone, Copy)]
 pub(crate) struct Mark {
     pub signature: Signature,
-    pub offset: u32,
+    pub label: &'static str,
 }
 
 impl Mark {
-    pub const fn after(signature: Signature, prefix: &str) -> Self {
-        let mut offset = 0;
-        let mut bytes = prefix.as_bytes();
-        let mut in_word = false;
-        while let Some((&byte, rest)) = bytes.split_first() {
-            if !in_word && !byte.is_ascii_whitespace() {
-                offset += 1;
-            }
-            in_word = !byte.is_ascii_whitespace();
-            bytes = rest;
-        }
-        Self { signature, offset }
+    pub fn offset(&self, compiler: Compiler) -> u32 {
+        let pattern = self.signature.pattern(compiler);
+        let before = pattern.split_once(self.label).map(|(before, _)| before);
+        let before = before.unwrap_or_else(|| panic!("no{} in {pattern}", self.label));
+        Pattern::parse(before).bytes.len() as u32
     }
 }
 
 pub(super) struct Pattern {
     /// `None` stands for any byte.
-    bytes: Vec<Option<u8>>,
+    pub bytes: Vec<Option<u8>>,
     /// The longest run of fixed bytes.
     pub anchor: Vec<u8>,
     /// Where the anchor begins.
@@ -47,12 +51,13 @@ pub(super) struct Pattern {
 }
 
 impl Pattern {
-    pub fn parse(signature: &Signature) -> Self {
+    pub fn parse(bytes: &str) -> Self {
         let parse = |byte| {
             let fixed = u8::from_str_radix(byte, 16);
-            fixed.unwrap_or_else(|_| panic!("{} has the byte {byte}", signature.name))
+            fixed.unwrap_or_else(|_| panic!("the byte {byte} in {bytes}"))
         };
-        let words = signature.bytes.split_ascii_whitespace();
+        let words = bytes.split_ascii_whitespace();
+        let words = words.filter(|word| !word.ends_with(':'));
         let bytes: Vec<_> = words
             .map(|byte| (byte != "??").then(|| parse(byte)))
             .collect();
@@ -72,9 +77,11 @@ impl Pattern {
     pub fn match_around(&self, code: &[u8], anchor: usize) -> Option<usize> {
         let start = anchor.checked_sub(self.anchor_offset)?;
         let code = code.get(start..)?.get(..self.bytes.len())?;
+        self.matches(code).then_some(start)
+    }
+
+    pub fn matches(&self, code: &[u8]) -> bool {
         let mut pairs = self.bytes.iter().zip(code);
-        pairs
-            .all(|(byte, actual)| byte.is_none_or(|byte| byte == *actual))
-            .then_some(start)
+        pairs.all(|(byte, actual)| byte.is_none_or(|byte| byte == *actual))
     }
 }

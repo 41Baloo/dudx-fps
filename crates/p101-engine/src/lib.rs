@@ -1,12 +1,8 @@
-//! How the objects of the game and of its engine lie in memory, and where a client image has their
-//! functions.
+//! Where a client image has the functions, vtables and fields of the game and of its engine.
 //!
-//! A module declares the layout of a few classes. Signatures find the functions, the vtables, the
-//! global variables and the fields of the game's own classes in the code of the client. The fields of
-//! the engine's classes and most slots of the vtables are written out as numbers, because no update
-//! has moved them. The tests compare in all saved images the code that reads these fields and the
-//! functions in these slots. Run them with `cargo xtask check-client FOLDER` after each change here, and
-//! after an update of the game, once [`Image::SUPPORTED_BUILD`] names the new build.
+//! Offsets that no update has moved are written out as numbers. If one moves, a signature in
+//! `struct_layouts` no longer matches.
+//! Run `cargo xtask check-client FOLDER` after each change here, and after an update of the game.
 
 #![forbid(unsafe_code)]
 
@@ -30,6 +26,7 @@ mod presenter;
 mod preview;
 mod renderer;
 mod shading;
+mod struct_layouts;
 mod symbols;
 #[cfg(test)]
 mod tests;
@@ -58,7 +55,7 @@ macro_rules! engine {
             }
 
             fn signatures() -> Vec<Signature> {
-                [$($module::SIGNATURES),+].concat()
+                [$($module::SIGNATURES,)+ struct_layouts::SIGNATURES].concat()
             }
         }
     };
@@ -92,13 +89,7 @@ engine! {
 }
 
 impl Engine {
-    /// Finds all addresses and offsets in a client image. Fails for any build but
-    /// [`Image::SUPPORTED_BUILD`], or if one of them is not found.
     pub fn resolve(image: &Image) -> Result<Self, ResolveError> {
-        let build = image.timestamp();
-        if build != Image::SUPPORTED_BUILD {
-            return Err(ResolveError::UnknownBuild(build));
-        }
         Self::find(&Code::scan(image, &Self::signatures())?)
     }
 }

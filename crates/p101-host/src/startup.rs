@@ -1,6 +1,10 @@
 use crate::{
-    frame_hooks::FrameHooks, overlay::Overlay, preview_speed::PreviewSpeed,
-    refresh_rate_limit::RefreshRateLimit, settings::SettingsFile, split_hooks::SplitHooks,
+    frame_hooks::FrameHooks,
+    overlay::{Overlay, UpdateNotice},
+    preview_speed::PreviewSpeed,
+    refresh_rate_limit::RefreshRateLimit,
+    settings::SettingsFile,
+    split_hooks::SplitHooks,
     text_speed::TextSpeed,
 };
 use p101_cuts::{CompiledShaderCache, Cuts};
@@ -34,7 +38,12 @@ impl Startup {
     pub fn run(session: &mut Session) {
         match Self::start(session) {
             Ok(()) | Err(StartupError::Hook(HookError::ShuttingDown)) => {}
-            Err(error) => Shutdown::request(error),
+            Err(error) => {
+                if let StartupError::Engine(EngineError::Resolve { .. }) = error {
+                    UpdateNotice::show_during_shutdown(session);
+                }
+                Shutdown::request(error);
+            }
         }
     }
 

@@ -1,8 +1,7 @@
 //! - `cargo xtask release` makes a release, with `--no-watermark` one without the watermark.
 //! - `cargo xtask check-client FOLDER` shows after an update of the game what of ours no longer fits it. The
 //!   folder holds images of the game's program, saved with Process Dump while the game ran without us: the
-//!   new one and that of 17 December 2026, `Image::SUPPORTED_BUILD`. Older ones may lie there too. Code of
-//!   these images runs, so use only ones that you trust.
+//!   new one and older ones to compare it with. Code of these images runs, so use only ones that you trust.
 
 #![forbid(unsafe_code)]
 
@@ -204,13 +203,17 @@ fn test_dll() -> Result<(), ReleaseError> {
 /// Runs the tests that need saved images of the client, with those in this folder and below it.
 fn check_client(folder: &str) -> Result<(), ReleaseError> {
     let folder = path::absolute(folder).map_err(at(Path::new(folder)))?;
-    let mut tests = Command::new("cargo");
-    tests
-        .args(["test", "--workspace", "--no-fail-fast", "--", "--ignored"])
-        .env("WIZ_DUMP_IMAGES", folder)
-        .current_dir(ROOT)
-        .stdout(Stdio::inherit());
-    run("cargo test", &mut tests).map(drop)
+    for linker in ["14.20", "14.29"] {
+        let mut tests = Command::new("cargo");
+        tests
+            .args(["test", "--workspace", "--no-fail-fast", "--", "--ignored"])
+            .env("WIZ_DUMP_IMAGES", &folder)
+            .env("WIZ_LINKER", linker)
+            .current_dir(ROOT)
+            .stdout(Stdio::inherit());
+        run("cargo test", &mut tests)?;
+    }
+    Ok(())
 }
 
 /// Returns the licences in a folder and all folders below it, as a package can hold a copy of

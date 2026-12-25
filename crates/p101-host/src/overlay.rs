@@ -11,6 +11,7 @@ mod movable_window;
 mod placement;
 #[cfg(test)]
 mod tests;
+mod update_notice;
 mod watermark;
 
 use crate::{refresh_rate_limit::RefreshRateLimit, settings::Setting};
@@ -26,6 +27,7 @@ use std::{
     io,
     time::{Duration, Instant},
 };
+pub use update_notice::UpdateNotice;
 use watermark::Watermark;
 use windows::core::Result;
 

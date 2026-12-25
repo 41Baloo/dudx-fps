@@ -1,48 +1,29 @@
-mod struct_layouts;
-
-use crate::{
-    Engine, ResolveError,
-    abi::Node,
-    code::Code,
-    image::{Image, SectionKind},
-};
+use crate::{Engine, image::Image};
 use iced_x86::{Code as Opcode, Decoder, DecoderOptions};
-use std::{
-    collections::{BTreeSet, HashSet},
-    fs,
-    path::PathBuf,
-};
 
 /// The oldest build that our layouts have to fit, that of 20 Sep. After an update that moves a number
 /// of ours they fit only the new one.
 const OLDEST_BUILD: u32 = 0x6a97_21e9;
 
-/// Returns the saved images that our layouts have to fit, the oldest first. Leaves out older ones of another
-/// compiler than that of the supported build, and panics if a newer one is among them.
+/// Builds of 14.20 and of 14.29 between which only the compiler changed.
+const SAME_GAME: [[u32; 2]; 3] = [
+    [0x6ad6_4300, 0x6ada_5667],
+    [0x6ae1_52b7, 0x6adf_9072],
+    [0x6af1_c8a0, 0x6afb_b954],
+];
+
 fn images_to_fit() -> Vec<Image> {
-    let linker = Image::supported().linker_version();
     let mut images = Image::all_saved();
-    images.retain(|image| {
-        let (build, is_comparable) = (image.timestamp(), image.linker_version() == linker);
-        assert!(
-            is_comparable || build <= Image::SUPPORTED_BUILD,
-            "another compiler has made build {build:#x}, so check it as `Image::SUPPORTED_BUILD`"
-        );
-        build >= OLDEST_BUILD && is_comparable
-    });
+    images.retain(|image| image.timestamp() >= OLDEST_BUILD);
+    images.sort_by_key(|image| (image.linker_version, image.timestamp()));
     images
 }
 
-/// Returns what was found in an image, or panics with the build that lacks it.
-fn found_in<T>(image: &Image, result: Result<T, ResolveError>) -> T {
-    result.unwrap_or_else(|error| panic!("client build {:#x}: {error}", image.timestamp()))
-}
-
-/// Lists where the fields, the functions and the signatures are, one in each line. A method has its
-/// slot, its function and its vtables: `body.update +0x90 is code at 0x19fcb30 in 0x2d7f480`.
+/// One line for each field and function, such as `body.update +0x90 is code at 0x19fcb30 in 0x2d7f480`.
 fn listing(image: &Image) -> Vec<String> {
-    let code = found_in(image, Code::scan(image, &Engine::signatures()));
-    let engine = format!("{:#?}", found_in(image, Engine::find(&code)));
+    let engine = Engine::resolve(image);
+    let engine = engine.unwrap_or_else(|error| panic!("build {:#x}: {error}", image.timestamp()));
+    let engine = format!("{engine:#?}");
     let mut groups = Vec::new();
     let mut lines = Vec::new();
     for line in engine.lines() {
@@ -57,15 +38,7 @@ fn listing(image: &Image) -> Vec<String> {
             lines.push(format!("{} {value}", names.trim_matches('.')));
         }
     }
-    let places = code.signatures.iter();
-    let places = places.map(|(signature, rva)| format!("{} at {rva:#x}", signature.name));
-    lines.extend(BTreeSet::from_iter(places));
     lines
-}
-
-fn listing_path(image: &Image) -> PathBuf {
-    let name = format!("src/tests/{:08x}.txt", image.timestamp());
-    [env!("CARGO_MANIFEST_DIR"), &name].iter().collect()
 }
 
 /// Returns the RVAs and offsets behind a text in a line of a listing, up to the next word.
@@ -77,51 +50,13 @@ fn numbers_after(text: &str, line: &str) -> Vec<u32> {
         .collect()
 }
 
-/// Returns the vtables that a line names.
-fn vtables_in(line: &str) -> Vec<u32> {
-    [" in ", "vtable at "]
-        .map(|text| numbers_after(text, line))
-        .concat()
-}
-
 /// Returns the function that a line names, and the first one of its first vtable.
 fn functions_in(line: &str, image: &Image) -> Vec<u32> {
     let mut functions = numbers_after("code at ", line);
-    let vtable = vtables_in(line).first().copied();
-    functions.extend(vtable.and_then(|vtable| image.function_at(vtable)));
+    let vtables = [" in ", "vtable at "].map(|text| numbers_after(text, line));
+    let vtable = vtables.iter().flatten().next();
+    functions.extend(vtable.and_then(|vtable| image.function_at(*vtable)));
     functions
-}
-
-/// Returns whether each vtable in a line is where the code loads one, and holds the function in its
-/// slot and other functions before it.
-fn has_vtables(line: &str, image: &Image, loaded_rvas: &HashSet<u32>) -> bool {
-    let slot = numbers_after(" +", line)
-        .first()
-        .copied()
-        .unwrap_or_default();
-    let function = functions_in(line, image).first().copied();
-    vtables_in(line).into_iter().all(|vtable| {
-        let mut slots = (vtable..=vtable + slot).step_by(8);
-        loaded_rvas.contains(&vtable)
-            && slots.all(|slot| image.function_at(slot).is_some())
-            && image.function_at(vtable + slot) == function
-    })
-}
-
-/// Returns the RVAs that a `lea` of the code loads. Each vtable is among them, because the
-/// constructors of its class load it.
-fn loaded_rvas(image: &Image) -> HashSet<u32> {
-    let mut rvas = HashSet::new();
-    for (section, code) in image.sections(SectionKind::Code) {
-        for (rva, bytes) in (section..).zip(code.array_windows::<7>()) {
-            if let [0x48 | 0x4c, 0x8d, operands, distance @ ..] = *bytes
-                && operands & 0xc7 == 0x05
-            {
-                rvas.insert((rva + 7).wrapping_add_signed(i32::from_le_bytes(distance)));
-            }
-        }
-    }
-    rvas
 }
 
 /// Returns the opcodes of a function, which ends where `int3` fills it up to a multiple of 16.
@@ -138,27 +73,6 @@ fn opcodes(image: &Image, rva: u32) -> Vec<Opcode> {
     function.map(|it| it.code()).collect()
 }
 
-/// Writes a missing listing and fails, so that somebody compares it.
-#[test]
-#[ignore = "run by `cargo xtask check-client FOLDER`"]
-fn supported_build_matches_listing() {
-    let mut image = Image::supported();
-    image.rebase(0);
-    let (lines, path) = (listing(&image), listing_path(&image));
-    if !path.exists() {
-        fs::write(&path, lines.join("\n") + "\n").unwrap();
-        panic!("compare the new {} with the old one", path.display());
-    }
-    let expected = fs::read_to_string(&path).unwrap();
-    assert!(
-        lines.iter().eq(expected.lines()),
-        "{} is out of date; delete it, run the test again and compare",
-        path.display()
-    );
-}
-
-/// An older build must also give what its own listing says, if it has one, but for the places of its
-/// signatures.
 #[test]
 #[ignore = "run by `cargo xtask check-client FOLDER`"]
 fn all_builds_have_the_same_engine() {
@@ -177,55 +91,46 @@ fn all_builds_have_the_same_engine() {
         code
     };
     let images = images_to_fit();
-    let newest = images.last().unwrap();
-    let expected = listing(newest);
     let mut changes = String::new();
-    for image in &images {
-        let (build, lines) = (image.timestamp(), listing(image));
-        let loaded_rvas = loaded_rvas(image);
-        for (line, expected) in lines.iter().zip(&expected) {
-            let mut report = |what: &str| {
-                changes +=
-                    &format!("{what} in {build:#x}:\n  {line}\n  {expected} in the newest\n");
-            };
-            if functions_in(line, image).iter().any(|rva| rva % 16 != 0) {
-                report("no function begins there");
-            }
-            if code_in(line, image) != code_in(expected, newest) {
-                report("other instructions");
-            }
-            if !has_vtables(line, image, &loaded_rvas) {
-                report("a vtable that begins elsewhere or has another method in the slot");
-            }
-        }
-        let path = listing_path(image);
-        let old_listing = path.exists().then(|| fs::read_to_string(path).unwrap());
-        for old in old_listing.iter().flat_map(|listing| listing.lines()) {
-            if !old.starts_with("p101_engine::") && !lines.iter().any(|line| line == old) {
-                changes += &format!("no longer found in {build:#x}: {old}\n");
+    for images in images.chunk_by(|a, b| a.linker_version == b.linker_version) {
+        let newest = images.last().unwrap();
+        assert!(images.len() > 1, "no other build of this linker");
+        let expected = listing(newest);
+        for image in images {
+            let (build, lines) = (image.timestamp(), listing(image));
+            for (line, expected) in lines.iter().zip(&expected) {
+                let mut report = |what: &str| {
+                    changes +=
+                        &format!("{what} in {build:#x}:\n  {line}\n  {expected} in the newest\n");
+                };
+                if functions_in(line, image).iter().any(|rva| rva % 16 != 0) {
+                    report("no function begins there");
+                }
+                if code_in(line, image) != code_in(expected, newest) {
+                    report("other instructions");
+                }
             }
         }
     }
     assert!(changes.is_empty(), "{changes}");
 }
 
-/// The copies of a node's vtable have to hold all of its methods. And our own walks leave out what the
-/// game calls before a walk, because it does nothing.
 #[test]
 #[ignore = "run by `cargo xtask check-client FOLDER`"]
-fn vtables_are_as_expected() {
-    const BEFORE_WALK_SLOT: u32 = 0x18;
-    for image in &images_to_fit() {
-        let code = found_in(image, Code::scan(image, &Engine::signatures()));
-        let engine = found_in(image, Engine::find(&code));
-        let node = engine.node.vtable.address().addr() as u32;
-        let slots = (node..).step_by(8);
-        let methods = slots.take_while(|&slot| image.function_at(slot).is_some());
-        assert_eq!(methods.count(), Node::METHOD_COUNT, "methods of a node");
-
-        let update_process = engine.update_process.start_jobs.vtable().addr() as u32;
-        let method = image.function_at(update_process + BEFORE_WALK_SLOT);
-        let code = image.read(method.unwrap(), 3).unwrap();
-        assert_eq!(code, [0xc2, 0, 0], "what the game calls before a walk");
+fn both_compilers_have_the_same_layout() {
+    let without_addresses = |line: &str| {
+        let words = line.split(' ');
+        let words = words.map(|word| if word.starts_with("0x") { "0x" } else { word });
+        words.collect::<Vec<_>>().join(" ")
+    };
+    let images = images_to_fit();
+    let find = |build| images.iter().find(|image| image.timestamp() == build);
+    for builds in SAME_GAME {
+        let [Some(old), Some(new)] = builds.map(find) else {
+            continue;
+        };
+        for (old, new) in listing(old).iter().zip(&listing(new)) {
+            assert_eq!(without_addresses(old), without_addresses(new));
+        }
     }
 }

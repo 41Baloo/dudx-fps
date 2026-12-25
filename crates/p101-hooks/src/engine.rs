@@ -16,13 +16,12 @@ pub enum EngineError {
     Memory(#[from] MemoryError),
     #[error(transparent)]
     Image(#[from] ImageError),
-    #[error(transparent)]
-    Resolve(#[from] ResolveError),
+    #[error("client build {build:#x} does not fit: {cause}")]
+    Resolve { build: u32, cause: ResolveError },
 }
 
 impl Live<Engine> {
-    /// Finds the engine's functions and fields in the running client, and keeps them for the life of
-    /// the process. Fails for a build that is not supported, or if anything is missing.
+    /// Keeps the engine for the life of the process.
     ///
     /// # Safety
     /// Nothing may have hooked the client yet, and nobody may change its code or the protection of
@@ -31,9 +30,10 @@ impl Live<Engine> {
         let client = LoadedModule::program();
         tracing::info!("start: client at {}", client.base());
         let image = unsafe { client.read_image() }?;
-        let (timestamp, size) = (image.timestamp(), image.size());
-        tracing::info!("start: client build {timestamp:#x}, {size} bytes");
-        let engine = Engine::resolve(&image)?;
+        let (build, size) = (image.timestamp(), image.size());
+        tracing::info!("start: client build {build:#x}, {size} bytes");
+        let engine = Engine::resolve(&image);
+        let engine = engine.map_err(|cause| EngineError::Resolve { build, cause })?;
         Ok(unsafe { Self::assume(Box::leak(Box::new(engine))) })
     }
 }
