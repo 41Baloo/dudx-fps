@@ -65,7 +65,7 @@ impl Culler<'_> {
             let master_entry = master.and_then(|master| members.find(tree, master));
             let master_entry = master_entry.ok_or(FallbackReasons::INVALID_PARTICLES)?;
             placed.clear();
-            for entry in members.subtree(master_entry) {
+            for entry in members.subtrees.range(master_entry) {
                 let transforms = self.place_in_copy(entry, master_entry, system, particle, &placed);
                 placed.push(transforms);
                 if let Some(transforms) = transforms {

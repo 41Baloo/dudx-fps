@@ -3,7 +3,7 @@ use crate::{
     Marker,
     commands::{Command, DrawIndexedPrimitive, DrawState, F32, SetRenderState},
     interleaver::{DeviceObjects, Interleaver},
-    plan_renderer::draw_resources::{GpuPipelineState, primitive_type, quad_buffers::QuadBuffers},
+    plan_renderer::draw_resources::{GpuPipelineState, quad_buffers::QuadBuffers},
 };
 use p101_mirror::plan::{PipelineState, PlannedDraw, Quantity, SkinMatrix};
 use p101_scene::{stream::TextureStage, world_split::DrawId};
@@ -63,7 +63,7 @@ impl<'d> EngineDraw<'d> {
         let calls = submeshes.chain(quads).filter(|(_, count, _)| *count > 0);
         calls.map(|(primitive, count, bones)| {
             let primitives = Primitives {
-                primitive_type: primitive_type(primitive),
+                primitive_type: primitive as u32,
                 count,
             };
             (primitives, bones)
@@ -223,20 +223,10 @@ fn find_difference<'e>(
     let mut registers = engine.zip(ours).enumerate();
     registers.find_map(|(register, (engine, ours))| {
         let is_same = (0..4).all(|component| {
-            let quantity = quantity(register, component);
-            is_near(engine[component], ours[component], quantity)
+            quantity(register, component).is_near(engine[component], ours[component])
         });
         (!is_same).then_some((register, engine, ours))
     })
-}
-
-fn is_near(engine: f32, ours: f32, quantity: Quantity) -> bool {
-    let tolerance = match quantity {
-        Quantity::Rotation => 0.001,
-        Quantity::Position | Quantity::Time => 0.1,
-        Quantity::Amount => 0.02 * ours.abs() + f32::EPSILON,
-    };
-    engine == ours || ours.is_finite() && (engine - ours).abs() <= tolerance
 }
 
 fn is_same_render_state(engine: SetRenderState, ours: SetRenderState) -> bool {
@@ -244,5 +234,5 @@ fn is_same_render_state(engine: SetRenderState, ours: SetRenderState) -> bool {
     let [engine_float, our_float] = [engine, ours].map(|set| f32::from_bits(set.value));
     engine.value == ours.value
         || float_states.contains(&{ ours.state })
-            && is_near(engine_float, our_float, Quantity::Amount)
+            && Quantity::Amount.is_near(engine_float, our_float)
 }

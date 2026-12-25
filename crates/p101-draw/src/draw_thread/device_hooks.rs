@@ -17,9 +17,6 @@ mod test_present;
 
 pub(super) use back_buffer::BackBuffer;
 pub(super) use buffer_hooks::hook_buffer_class;
-#[cfg(feature = "testing")]
-pub(crate) use device_creation::GAME_WINDOW_CLASS;
-pub use device_creation::has_game_window_class;
 pub(super) use device_creation::hook_device_creation;
 #[cfg(test)]
 pub(super) use device_methods::D3DERR_DEVICELOST;

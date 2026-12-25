@@ -66,7 +66,7 @@ impl Visibility {
             if tree[member.id].figure_visibility != FigureVisibility::DrawnByGame {
                 continue;
             }
-            let figure = members.subtree(figure_root);
+            let figure = members.subtrees.range(figure_root);
             let has_bone_in_figure = |&entry: &usize| {
                 let bones = tree[members[entry].id].bones_and_root();
                 let mut entries = bones.filter_map(|bone| members.find(tree, bone));

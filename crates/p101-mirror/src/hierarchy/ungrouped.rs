@@ -1,6 +1,6 @@
 use super::{
     group::NodeGroup,
-    members::subtree_ends,
+    members::Subtrees,
     nodes::{NodeLocation, NodeTree},
 };
 use p101_scene::stream::NodeId;
@@ -16,7 +16,7 @@ pub(super) struct UngroupedNode {
 #[derive(Default)]
 pub(super) struct UngroupedNodes {
     pub nodes: Vec<UngroupedNode>,
-    subtree_ends: Vec<usize>,
+    subtrees: Subtrees,
     /// The ranges of `nodes` between the groups, one more than there are groups. Gap `i` lies before
     /// group `i`.
     pub gaps: Vec<Range<usize>>,
@@ -58,7 +58,7 @@ impl UngroupedNodes {
             next = tree.next(id);
         }
         ungrouped.gaps.push(start..ungrouped.nodes.len());
-        ungrouped.subtree_ends = subtree_ends(parents.into_iter());
+        ungrouped.subtrees = Subtrees::new(parents.into_iter());
         ungrouped
     }
 
@@ -109,19 +109,15 @@ impl UngroupedNodes {
         gap: &Range<usize>,
         tree: &NodeTree,
     ) -> Range<usize> {
-        let (node, subtree) = (&tree[self.nodes[index].id], self.subtree(index));
+        let (node, subtree) = (&tree[self.nodes[index].id], self.subtrees.range(index));
         let is_whole = subtree.len() <= Self::MAX_WHOLE_SUBTREE || node.is_subtree_unit();
         let mut shared = if is_whole { subtree } else { index..index + 1 };
         let bones = node.bones_and_root();
         for bone in bones.filter_map(|bone| tree.get(bone)?.location.ungrouped_index()) {
-            if gap.contains(&bone) && !self.subtree(bone).contains(&index) {
+            if gap.contains(&bone) && !self.subtrees.range(bone).contains(&index) {
                 shared = shared.start.min(bone)..shared.end.max(bone + 1);
             }
         }
         shared
-    }
-
-    fn subtree(&self, index: usize) -> Range<usize> {
-        index..self.subtree_ends[index]
     }
 }

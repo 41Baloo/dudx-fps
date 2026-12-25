@@ -22,6 +22,17 @@ pub enum Quantity {
     Amount,
 }
 
+impl Quantity {
+    pub fn is_near(self, engine: f32, ours: f32) -> bool {
+        let tolerance = match self {
+            Self::Rotation => 0.001,
+            Self::Position | Self::Time => 0.1,
+            Self::Amount => 0.02 * ours.abs() + f32::EPSILON,
+        };
+        engine == ours || ours.is_finite() && (engine - ours).abs() <= tolerance
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum ConstantSource {
     Camera(CameraConstant),

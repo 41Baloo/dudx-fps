@@ -169,10 +169,10 @@ impl DrawState {
                 Some(is_changed)
             }
             Command::SetVertexShaderConstantF(set, values) => {
-                set_constants(&mut self.vertex_shader_constants, set.start, values)
+                self.set_constants(ShaderStage::Vertex, set.start, values)
             }
             Command::SetPixelShaderConstantF(set, values) => {
-                set_constants(&mut self.pixel_shader_constants, set.start, values)
+                self.set_constants(ShaderStage::Pixel, set.start, values)
             }
             _ => self.apply_to_slot(command),
         }
@@ -188,18 +188,46 @@ impl DrawState {
                 _ => visit(Command::SetFVF(&wanted.fvf)),
             }
         }
-        let registers = &mut self.vertex_shader_constants;
-        let wanted_registers = &wanted.vertex_shader_constants;
-        change_constants(registers, wanted_registers, |start, values| {
+        self.change_constants_to(wanted, ShaderStage::Vertex, |start, values| {
             let set = SetVertexShaderConstantF { start };
             visit(Command::SetVertexShaderConstantF(&set, values));
         });
-        let registers = &mut self.pixel_shader_constants;
-        let wanted_registers = &wanted.pixel_shader_constants;
-        change_constants(registers, wanted_registers, |start, values| {
+        self.change_constants_to(wanted, ShaderStage::Pixel, |start, values| {
             let set = SetPixelShaderConstantF { start };
             visit(Command::SetPixelShaderConstantF(&set, values));
         });
+    }
+
+    #[inline(always)]
+    fn set_constants(
+        &mut self,
+        shader_stage: ShaderStage,
+        start: u32,
+        values: &[[F32; 4]],
+    ) -> Option<bool> {
+        let registers = self.constants_mut(shader_stage).get_mut(start as usize..)?;
+        Some(set_if_neq(registers.get_mut(..values.len())?, values))
+    }
+
+    /// Copies the registers that differ and visits each run of them with its first register.
+    fn change_constants_to(
+        &mut self,
+        wanted: &Self,
+        shader_stage: ShaderStage,
+        mut visit: impl FnMut(u32, &[[F32; 4]]),
+    ) {
+        let registers = self.constants_mut(shader_stage);
+        let wanted = wanted.constants(shader_stage);
+        let mut end = 0;
+        while let Some(start) = (end..wanted.len())
+            .find(|&index| registers[index].as_bytes() != wanted[index].as_bytes())
+        {
+            end = (start..wanted.len())
+                .find(|&index| registers[index].as_bytes() == wanted[index].as_bytes())
+                .unwrap_or(wanted.len());
+            registers[start..end].copy_from_slice(&wanted[start..end]);
+            visit(start as u32, &wanted[start..end]);
+        }
     }
 
     /// Returns the address of each bound object, and of none for what is not bound.
@@ -241,12 +269,6 @@ fn set_if_neq<T: FromBytes + IntoBytes + Immutable + ?Sized>(slot: &mut T, value
     is_changed
 }
 
-#[inline(always)]
-fn set_constants(registers: &mut [[F32; 4]], start: u32, values: &[[F32; 4]]) -> Option<bool> {
-    let registers = registers.get_mut(start as usize..)?;
-    Some(set_if_neq(registers.get_mut(..values.len())?, values))
-}
-
 /// Copies the commands that differ and visits them. `S` is one command `T` or an array of them,
 /// nested or not.
 fn change_slots<
@@ -267,24 +289,6 @@ fn change_slots<
         if set_if_neq(slot, command) {
             visit(command);
         }
-    }
-}
-
-/// Copies the registers that differ and visits each run of them with its first register.
-fn change_constants(
-    registers: &mut [[F32; 4]],
-    wanted: &[[F32; 4]],
-    mut visit: impl FnMut(u32, &[[F32; 4]]),
-) {
-    let mut end = 0;
-    while let Some(start) =
-        (end..wanted.len()).find(|&index| registers[index].as_bytes() != wanted[index].as_bytes())
-    {
-        end = (start..wanted.len())
-            .find(|&index| registers[index].as_bytes() == wanted[index].as_bytes())
-            .unwrap_or(wanted.len());
-        registers[start..end].copy_from_slice(&wanted[start..end]);
-        visit(start as u32, &wanted[start..end]);
     }
 }
 

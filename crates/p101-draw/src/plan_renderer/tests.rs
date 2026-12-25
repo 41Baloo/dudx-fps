@@ -2,7 +2,7 @@ pub mod scene;
 
 use super::{
     DrawEncoder, DrawFallback, PlanRenderer, SplitPlan,
-    draw_resources::{primitive_type, quad_buffers::QuadBuffers},
+    draw_resources::quad_buffers::QuadBuffers,
     verifier::{Mismatch, Outcome, Verifier},
 };
 use crate::{
@@ -467,7 +467,7 @@ fn verifies_meshes_before_their_unit_and_only_together() {
     assert_eq!(changes, expected);
 
     let unindexed = DrawPrimitive {
-        primitive_type: primitive_type(Primitive::TriangleList),
+        primitive_type: Primitive::TriangleList as u32,
         start_vertex: 0,
         primitive_count: 1,
     };
