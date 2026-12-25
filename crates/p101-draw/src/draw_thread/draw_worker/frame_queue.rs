@@ -23,13 +23,15 @@ impl FrameQueue {
     /// Waits for the next frame and takes it. Returns `None` once the loop has ended and no frame is
     /// left.
     pub fn next(&mut self) -> Option<CommandBuffer> {
-        self.receive();
+        if self.received.is_empty() {
+            self.receive();
+        }
         self.received
             .pop_front()
             .or_else(|| self.submitted.recv().ok())
     }
 
-    /// Returns the frame that follows, if the game had submitted it when the current one was taken.
+    /// Returns the frame that follows if it was received already.
     pub fn front(&self) -> Option<&CommandBuffer> {
         self.received.front()
     }
@@ -60,7 +62,19 @@ impl FrameQueue {
     }
 
     /// Takes what the game has submitted by now.
-    fn receive(&mut self) {
+    pub fn receive(&mut self) {
         self.received.extend(self.submitted.try_iter());
     }
+}
+
+#[test]
+fn arrivals_during_skips_wait_for_the_next_batch() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let mut frames = FrameQueue::new(receiver);
+    sender.send(CommandBuffer::default()).unwrap();
+    sender.send(CommandBuffer::default()).unwrap();
+    frames.next().unwrap();
+    sender.send(CommandBuffer::default()).unwrap();
+    frames.next().unwrap();
+    assert!(frames.front().is_none());
 }

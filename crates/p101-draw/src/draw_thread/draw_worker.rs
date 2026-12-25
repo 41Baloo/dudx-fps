@@ -136,6 +136,7 @@ impl DrawWorker {
                 last_draw_time = began.elapsed();
                 drop(expected_present_end);
                 self.show_extra_frames()?;
+                self.frames.receive();
             }
         }
         Ok(())
@@ -212,9 +213,11 @@ impl DrawWorker {
     }
 
     fn draw_or_skip(&mut self, commands: &CommandBuffer) -> DrawnFrame {
-        let next = self.frames.front();
-        if next.is_some_and(|next| next.starts_with_clear == Some(true)) {
-            self.interleaver.skip(commands.commands());
+        if let Some(next) = self.frames.front()
+            && next.starts_with_clear == Some(true)
+        {
+            self.interleaver
+                .skip(commands.commands(), Some(next.commands()));
             return DrawnFrame {
                 reply: self.reply_without_split(commands),
                 ..Default::default()
@@ -250,7 +253,7 @@ impl DrawWorker {
             if self.logged_errors.insert(error) {
                 tracing::info!("draw thread: frame not presented: {error}");
             }
-            self.interleaver.skip(commands.commands());
+            self.interleaver.skip(commands.commands(), None);
         }
         DrawnFrame {
             is_drawn: has_ended,

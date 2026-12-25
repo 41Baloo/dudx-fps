@@ -198,8 +198,10 @@ impl TestGame {
             if frame.is_multiple_of(4) {
                 self.bind_new_texture([0x40, 0x20 + frame, 0x10]);
             }
-            self.write_strip(0, left, D3DLOCK_DISCARD);
-            self.write_strip(1, 48. - left, D3DLOCK_NOOVERWRITE);
+            if frame < 5 {
+                self.write_strip(0, left, D3DLOCK_DISCARD);
+                self.write_strip(1, 48. - left, D3DLOCK_NOOVERWRITE);
+            }
             let block = unsafe { self.device.device.CreateStateBlock(D3DSBT_ALL) }.unwrap();
             self.set_render_state(D3DRS_COLORWRITEENABLE, RED_ONLY);
             self.draw_strip(0);
@@ -234,6 +236,7 @@ fn shows_same_pixels_with_draw_thread() {
     game.start_loop();
     assert!(last_picture(None) == expected);
     game.start_loop();
+    game.write_strip(0, 30., D3DLOCK_DISCARD);
     let blocked = game.block_draw_thread();
     assert!(last_picture(Some(blocked)) == expected);
 }
