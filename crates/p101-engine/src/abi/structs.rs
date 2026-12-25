@@ -18,6 +18,7 @@ impl<T: Sealed> Plain for T {}
 impl Sealed for u8 {}
 impl Sealed for u16 {}
 impl Sealed for u32 {}
+impl Sealed for i32 {}
 impl Sealed for u64 {}
 impl Sealed for usize {}
 impl Sealed for f32 {}

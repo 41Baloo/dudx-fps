@@ -8,6 +8,7 @@ mod exports;
 mod frame_hooks;
 mod frame_log;
 mod game_clock;
+mod mouse_look;
 mod overlay;
 mod preview_speed;
 mod refresh_rate_limit;

@@ -1,5 +1,6 @@
 use crate::{
     frame_hooks::FrameHooks,
+    mouse_look::MouseLook,
     overlay::{Overlay, UpdateNotice},
     preview_speed::PreviewSpeed,
     refresh_rate_limit::RefreshRateLimit,
@@ -90,6 +91,7 @@ impl Startup {
         if Shutdown::is_requested() {
             return Ok(());
         }
+        Self::log_failed_start("mouse look", MouseLook::start(engine));
         Self::log_failed_start("preview speed", PreviewSpeed::start(engine));
         Self::log_failed_start("text speed", TextSpeed::start(engine));
         let shaders = CompiledShaderCache::start(folder.join("shaders"), session);
