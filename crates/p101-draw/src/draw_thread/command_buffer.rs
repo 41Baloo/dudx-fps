@@ -17,23 +17,17 @@ use windows::core::IUnknown;
 /// A place between the game's calls at which our draws come in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Marker {
-    /// The start of the world's view. What the engine draws from here to its first marked draw is the
-    /// sky, which it centers on the camera.
+    /// From here to its first marked draw the engine draws the sky, which it centers on the camera.
     ViewBegin,
-    /// Before a draw of the engine.
     GameDraw {
-        /// The mesh, if the scene knows it.
         id: Option<DrawId>,
         /// `None` for an opaque draw, infinite for a blended one whose depth is unknown.
         depth: Option<f32>,
     },
-    /// The end of the world's view, after the engine's last blended draw. Our remaining draws come
-    /// before it.
     BlendedEnd,
 }
 
 impl Marker {
-    /// Returns whether the game's draw at this marker comes after a draw of ours with this depth.
     pub(crate) fn comes_after(self, depth: Option<f32>) -> bool {
         match self {
             Self::ViewBegin => false,
@@ -45,42 +39,33 @@ impl Marker {
     }
 }
 
-/// The device calls of one frame.
 #[derive(Default)]
 pub(super) struct CommandBuffer {
     bytes: Vec<u8>,
-    /// The markers and where they stand in `bytes`.
     markers: Vec<(usize, Marker)>,
-    /// Where the world's view begins in `bytes`.
     view_start: usize,
-    /// The objects that no earlier frame has named.
     pub new_objects: Vec<SharedObject<IUnknown>>,
-    /// The objects that no later frame names. Extra frames of this one still do, so the draw thread
-    /// releases them when the next one begins, before its new objects come.
+    /// Released when the next frame begins, before its new objects: extra frames still use them.
     pub unused_objects: Vec<ObjectAddress>,
     /// References that the draw thread gives back, because `Release` waits for the device's lock.
     pub released_objects: Vec<SharedObject<IUnknown>>,
-    /// Whether the frame clears the whole target before it draws anything. `None` until it does one of
-    /// the two.
+    /// `None` until the frame clears the whole target or draws.
     pub starts_with_clear: Option<bool>,
-    /// The time on the [`MonotonicClock`] at which the game began the frame, to compare with the
-    /// timestamp of a plan.
+    /// On the [`MonotonicClock`].
     pub frame_start: Duration,
     pub split_draws: Option<SplitDraws>,
     /// The draw thread drops the sender as soon as Present returns.
     pub expected_present_end: Option<Sender<Instant>>,
 }
 
-/// Our part of a split frame.
 pub(super) struct SplitDraws {
     pub frame: FrameId,
-    /// The address of the game's camera, only to see whether two frames have the same one.
+    /// The address of the game's camera, only compared.
     pub camera_id: usize,
     pub units: Vec<NodeId>,
 }
 
 impl CommandBuffer {
-    /// Empties the buffer for a frame that begins now.
     pub fn begin_frame(&mut self) {
         self.bytes.clear();
         self.markers.clear();
@@ -102,7 +87,6 @@ impl CommandBuffer {
         self.view_start = self.bytes.len();
     }
 
-    /// Splits the world's view, of which the engine has drawn only the sky.
     pub fn split(&mut self, draws: SplitDraws) {
         self.split_draws = Some(draws);
         self.markers.push((self.view_start, Marker::ViewBegin));
@@ -118,8 +102,7 @@ impl CommandBuffer {
         CommandReader(&self.bytes)
     }
 
-    /// Returns the calls between two markers each, with the marker before them. The first part has
-    /// none.
+    /// `None` comes with the calls before the first marker.
     pub fn commands_by_marker(
         &self,
     ) -> impl Iterator<Item = (Option<Marker>, CommandReader<'_>)> + Clone {

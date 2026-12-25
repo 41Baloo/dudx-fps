@@ -27,16 +27,12 @@ use windows::Win32::{
     System::SystemInformation::GetLocalTime,
 };
 
-/// The log of the session, and the thread that writes the detailed one. The log of a release holds only the
-/// start, warnings, errors and the end. Each of its lines is written at once by the thread that has it.
 pub struct Log {
     queue: &'static Queue,
     writer: JoinHandle<File>,
 }
 
-/// When the log was opened, and a second handle to its file, for lines that cannot wait for the thread
-/// of the log, which owns the first. This one is never closed, so unlike the first it lets another
-/// client rename the file.
+/// When the log was opened, and a handle to its file that lets another client rename it.
 static DIRECT_FILE: OnceLock<(Instant, File)> = OnceLock::new();
 
 impl Log {
@@ -45,8 +41,7 @@ impl Log {
     const KEPT_FILES: usize = 5;
     const MAX_RELEASE_LINES: usize = 100;
 
-    /// Opens the log in this folder. The last one becomes number 1, the older ones move up by one, and
-    /// the oldest goes. If another client still writes to the last one, both share it and none moves.
+    /// If another client still writes to the last log, both share it.
     pub(crate) fn open_file(folder: &Path) -> io::Result<File> {
         const NO_RENAME: u32 = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0;
         create_dir_all(folder)?;
@@ -64,22 +59,18 @@ impl Log {
         Ok(file)
     }
 
-    /// Returns the file name of an older log: 1 is the last one, 2 that before it, and 0 the last one
-    /// until the others have moved up. If another client still writes to it, it cannot get that name.
+    /// 1 is the last log, 2 that before it, and 0 the last one until the others have moved up.
     fn rotated_name(age: usize) -> String {
         format!("performance_101.{age}.log")
     }
 
-    /// Returns the beginning of a line: the time since the log was opened, and the ID of our process,
-    /// because two clients may share the file.
     fn stamp(opened: Instant) -> impl Display {
         let time = opened.elapsed();
         let (seconds, micros, process) = (time.as_secs(), time.subsec_micros(), process::id());
         fmt::from_fn(move |text| write!(text, "+{seconds}.{micros:06}s [{process}]"))
     }
 
-    /// Writes that the process exits. That may have ended a thread that held the lock of the heap, so the
-    /// line is made on the stack.
+    /// A thread that the exit ended may hold the heap's lock, so the line is made on the stack.
     pub(crate) fn write_process_exit() {
         if let Some((opened, _)) = DIRECT_FILE.get() {
             let mut line = Cursor::new([0; 128]);
@@ -96,7 +87,6 @@ impl Log {
         }
     }
 
-    /// Writes a line at once.
     pub(crate) fn write_now(text: impl Display) {
         if let Some((opened, _)) = DIRECT_FILE.get() {
             let line = format!("{} {text}\n", Self::stamp(*opened));
@@ -104,8 +94,6 @@ impl Log {
         }
     }
 
-    /// Writes a line of a release at once, unless the same one is there already or the log has
-    /// [`Self::MAX_RELEASE_LINES`]. So a fault that comes back every second does not fill the disk.
     fn write_once(text: impl Display) {
         static WRITTEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
         let text = text.to_string();
@@ -137,14 +125,11 @@ impl Log {
         Ok(Self { queue, writer })
     }
 
-    /// Sends the events of `tracing` and the panics of all threads to this log. A panic is written at
-    /// once, because it may end the process.
     pub(crate) fn install_global(&self) {
         let queue = self.queue;
         Self::install(|text| queue.push(text), Self::write_now);
     }
 
-    /// Sends the events of `tracing` and the panics of all threads to the log of a release.
     pub(crate) fn install_release() {
         Self::install(|text| Self::write_once(text), Self::write_once);
     }
@@ -163,7 +148,6 @@ impl Log {
         }));
     }
 
-    /// Waits until the queued lines are written, and adds the last one even to a full log.
     pub(crate) fn close(self, last: String) {
         self.queue.close();
         self.writer.thread().unpark();
@@ -173,7 +157,6 @@ impl Log {
     }
 }
 
-/// The lines that wait for the thread of the log.
 struct Queue {
     opened: Instant,
     lines: ArrayQueue<String>,
@@ -184,7 +167,6 @@ struct Queue {
 impl Queue {
     const MAX_FILE_BYTES: usize = 64 << 20;
 
-    /// Adds a line, or drops it if the queue is full or closed.
     fn push(&self, text: impl Display) {
         if self.is_closed.load(Acquire) {
             return;
@@ -202,7 +184,6 @@ impl Queue {
         self.is_closed.store(true, Release);
     }
 
-    /// Writes the lines until the log is full, or until the queue is closed and empty.
     fn write_lines(&self, file: &mut impl Write) -> io::Result<()> {
         let mut bytes = 0;
         loop {
@@ -228,8 +209,6 @@ impl Queue {
     }
 }
 
-/// Gives a function the level and the message of each event, the only field that ours have. Ignores spans,
-/// which we do not use.
 struct EventReader<W>(W);
 
 impl<W: Fn(Arguments<'_>) + 'static> Subscriber for EventReader<W> {

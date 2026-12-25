@@ -20,14 +20,12 @@ use windows::{
 
 const METHOD_COUNT: usize = size_of::<IDirect3DDevice9_Vtbl>() / size_of::<usize>();
 
-/// Direct3D's own methods, which are the same for all devices that have our vtable.
+/// The same for all devices that have our vtable.
 static ORIGINAL: OnceLock<IDirect3DDevice9_Vtbl> = OnceLock::new();
 
-/// The ID of the thread that has made the newest device with our vtable.
 static OWNER_THREAD: AtomicU32 = AtomicU32::new(0);
 
-/// The vtable of ours that the game's device gets and keeps for as long as it lives. Other programs may
-/// hook it.
+/// The game's device keeps it for as long as it lives. Other programs may hook it.
 #[repr(C)]
 pub struct DeviceVtable {
     methods: IDirect3DDevice9_Vtbl,
@@ -39,8 +37,6 @@ impl DeviceVtable {
     /// More slots than Direct3D has after its public methods.
     const INTERNAL_COUNT: usize = 256 - METHOD_COUNT;
 
-    /// Gives the vtable to a new device of this thread. Fails if a method of the device is not
-    /// Direct3D's own, or not the one that earlier devices had.
     pub fn install(device: &SharedDevice) -> Result<(), HookError> {
         let vtable: *const IDirect3DDevice9_Vtbl = Interface::vtable(&**device);
         let own = unsafe { vtable.read() };
@@ -72,8 +68,7 @@ impl DeviceVtable {
         Ok(())
     }
 
-    /// Returns the device if it is the game's: this thread has made it, and it has a method of ours. An
-    /// add-on may call our methods for a device of its own.
+    /// Requires the latest installer's thread and at least one of our methods on the device.
     ///
     /// # Safety
     /// The device must be null or live.
@@ -85,7 +80,6 @@ impl DeviceVtable {
         device.filter(|device| Self::has_method_of_ours(device))
     }
 
-    /// Returns whether a device has at least one method of ours. Other programs may have replaced some.
     pub fn has_method_of_ours(device: &IDirect3DDevice9) -> bool {
         let methods = Self::addresses(Interface::vtable(device));
         let mut pairs = methods.iter().zip(Self::addresses(&OUR_VTABLE));
@@ -96,8 +90,6 @@ impl DeviceVtable {
         unsafe { &*ptr::from_ref(vtable).cast() }
     }
 
-    /// Returns Direct3D's own methods.
-    ///
     /// # Panics
     /// If no device has our vtable yet.
     pub fn original() -> &'static IDirect3DDevice9_Vtbl {
@@ -109,10 +101,8 @@ impl DeviceVtable {
         original.expect("Direct3D's methods are kept before ours can be called")
     }
 
-    /// Returns Direct3D's own method in a slot.
-    ///
     /// # Safety
-    /// `F` must be the type of that method.
+    /// `F` must be the type of the method in that slot.
     pub unsafe fn original_at<const SLOT: usize, F: Copy>() -> F {
         const { assert!(SLOT < METHOD_COUNT && size_of::<F>() == size_of::<usize>()) }
         let methods: *const F = ptr::from_ref(Self::original()).cast();
@@ -120,13 +110,8 @@ impl DeviceVtable {
     }
 }
 
-/// Lists every method with what becomes of a call of the game while a loop runs:
-///
-/// - `answer`: the function of that name in `device_methods` records it, answers it or ends the loop.
-/// - `forward`: Direct3D answers it at once, whatever the draw thread still has to play.
-/// - `stop_and_forward`: it depends on that, so the loop ends first.
-///
-/// Without a loop Direct3D answers them all.
+/// What becomes of a call of the game while a loop runs: `answer` goes to its function in
+/// `device_methods`, `forward` to Direct3D at once, `stop_and_forward` there after the loop's end.
 macro_rules! device_vtable {
     (@slot $($name:ident).+) => {
         offset_of!(IDirect3DDevice9_Vtbl, $($name).+) / size_of::<usize>()
@@ -148,7 +133,6 @@ macro_rules! device_vtable {
             $($($name: device_vtable!(@method $mode $name),)+)+
         };
 
-        /// By slot, for the log.
         pub const METHOD_NAMES: [&str; METHOD_COUNT] = {
             let mut method_names = ["IUnknown"; METHOD_COUNT];
             $($(method_names[device_vtable!(@slot $name)] = stringify!($name);)+)+

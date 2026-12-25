@@ -6,15 +6,14 @@ use windows::Win32::{
     UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
 };
 
-/// The game's window, and the area in it where the overlay may lie. Lengths are in pixels.
 pub struct GameWindow {
     pub handle: HWND,
-    /// The upper left corner of the game's picture, on the screen.
+    /// Of the game's picture, in pixels of the screen.
     pub corner: IVec2,
     pub client_size: IVec2,
     pub area_corner: IVec2,
     pub area_size: IVec2,
-    /// How much larger the overlay is drawn than at 96 DPI and a height of 1080. At least 1.
+    /// Relative to 96 DPI and a height of 1080. At least 1.
     pub scale: f32,
 }
 

@@ -1,5 +1,3 @@
-//! What the engine's cull reaches, as hidden nodes and bounds decide.
-
 use super::SceneTree;
 use crate::{
     FrustumPlanes,
@@ -10,7 +8,6 @@ use p101_engine::abi::Node;
 use p101_hooks::{GameMemory, MemoryError};
 use thunderdome::Index;
 
-/// The game's memory and the view that the engine is about to cull the scene for.
 #[derive(Clone, Copy)]
 pub(crate) struct SceneView<'a> {
     pub game: GameMemory<'a>,
@@ -18,8 +15,6 @@ pub(crate) struct SceneView<'a> {
 }
 
 impl SceneView<'_> {
-    /// Returns the world bound of the node, or `None` if it is hidden or out of view. The nodes above it are
-    /// not looked at.
     pub fn visible_bound(self, node: *mut Node) -> Result<Option<[f32; 4]>, MemoryError> {
         let layout = &self.game.engine().node;
         if self.game.read_field(&layout.flags, node)? & Node::HIDDEN != 0 {
@@ -31,7 +26,6 @@ impl SceneView<'_> {
 }
 
 impl SceneTree {
-    /// Returns whether the cull gets to this node through its ancestors.
     pub fn is_reached_by_cull(
         &mut self,
         view: SceneView<'_>,
@@ -43,8 +37,6 @@ impl SceneTree {
         }
     }
 
-    /// Returns whether the cull gets to this node and goes on to its children. It does not enter an
-    /// empty bound.
     pub fn is_entered_by_cull(
         &mut self,
         view: SceneView<'_>,
@@ -65,8 +57,6 @@ impl SceneTree {
         Ok(is_entered)
     }
 
-    /// Returns whether neither the node nor one above it is hidden. The flag of a particle system's
-    /// masters does not count.
     pub fn is_shown(&self, index: Index) -> bool {
         !self.with_ancestors(index).any(|ancestor| {
             let node = &self.nodes[ancestor];
@@ -78,8 +68,6 @@ impl SceneTree {
         })
     }
 
-    /// Returns whether the mesh or its parent is hidden, a cheap test that finds most hidden meshes.
-    /// Always `false` inside a particle system.
     pub fn is_self_or_parent_hidden(&self, mesh: Index) -> bool {
         let node = &self.nodes[mesh];
         let is_parent_hidden = || {

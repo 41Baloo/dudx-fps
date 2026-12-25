@@ -18,12 +18,11 @@ layout! {
             code.function(UPDATE_ACTOR).method(UPDATE_SLOT)?,
         pub update_character: Method<Body, BodyUpdate> =
             code.function(UPDATE_CHARACTER).method(UPDATE_SLOT)?,
-        /// The update of a static object. While the object stands still, it looks up the lights
-        /// that shine on it and runs the controllers of its nodes, then runs [`Self::update`].
+        /// Finds a still object's lights and runs its nodes' controllers, then [`Self::update`].
         pub update_static: Method<Body, BodyUpdate> =
             code.function(UPDATE_STATIC).method(UPDATE_SLOT)?,
 
-        /// A weak pointer to the object that the body shows.
+        /// A weak pointer.
         pub owner: FieldOffset<Body, SharedPtr<ClientObject>> =
             msvc!(code,
                 [14.29] get_owner.skip(0x52, "48 8B 42 ?? 48 89 07 48 89 5F 08"),
@@ -34,13 +33,10 @@ layout! {
         pub is_dirty: FieldOffset<Body, u8> = code.field(place_node::IS_DIRTY)?,
         /// Stands in the scene until the model takes its place, null from then on.
         pub placeholder: FieldOffset<Body, *mut Node> = code.field(place_node::PLACEHOLDER)?,
-        /// The root of the body's model, null until the game has loaded it.
         pub model: FieldOffset<Body, *mut Node> = code.field(place_node::MODEL)?,
-        /// The node that the body hangs below, null outside of the scene.
         pub parent_node: FieldOffset<Body, *mut Node> = code.field(place_node::PARENT_NODE)?,
-        /// The combined opacity of the body, from 0 to 1, which a fade gives to its meshes.
+        /// From 0 to 1.
         pub fade_alpha: FieldOffset<Body, f32> = code.field(fade::FADE_ALPHA)?,
-        /// Whether the model keeps its rotation when it is placed.
         pub preserves_rotation: FieldOffset<Body, u8> =
             code.field(place_body::PRESERVES_ROTATION)?,
         pub scale_timer: FieldOffset<Body, *mut ScaleTimer> =

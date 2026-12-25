@@ -1,5 +1,5 @@
-//! The lights that reach a figure or another body, looked up once when the presenter adds it to the
-//! scene. The engine counts lights among its *effects*, which are not those of `effect_ticks`.
+//! Combines light lookups for an attached figure until the presenter finishes adding it.
+//! The engine counts lights among its *effects*, which are not those of `effect_ticks`.
 
 use crate::cut::Cut;
 use p101_engine::abi::{self, Body, Node, Presenter, SharedPtr, SimpleMethod, mesh::EffectState};
@@ -32,15 +32,12 @@ hook_site!(
 #[derive(Clone, Copy)]
 struct EnteringFigure {
     root: *mut Node,
-    /// The engine's walk that looks up the lights, once it has been put off. No vtable holds it, so
-    /// our hook is on `update_effects_down`, which it calls.
     walk: Option<SimpleMethod<Node>>,
 }
 
 pub(crate) struct FigureLights;
 
 impl FigureLights {
-    /// Ends the entry of a figure that a processor exception has cut short.
     pub fn on_frame_end() {
         ENTERING_FIGURE.set(None);
     }
@@ -58,10 +55,6 @@ impl FigureLights {
         }))
     }
 
-    /// Makes the game's call, then does the walk that looks up the lights if it has been put off.
-    ///
-    /// # Safety
-    /// Only [`AddToScene`] may call this, with the game's own arguments.
     unsafe fn add_to_scene(
         figure: Option<EnteringFigure>,
         original: abi::AddToScene,
@@ -82,8 +75,7 @@ impl FigureLights {
         result
     }
 
-    /// Puts off the walk that looks up the lights of the entering figure. Does so only once the
-    /// figure has a parent, which then keeps it alive until we do the walk.
+    /// The parent keeps the figure alive until the deferred walk runs.
     fn before_update_effects_down(
         game: Game<'_>,
         node: *mut Node,

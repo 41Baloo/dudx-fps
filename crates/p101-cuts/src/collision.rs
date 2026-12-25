@@ -1,5 +1,4 @@
-//! The search for the shapes that a collision query touches, in one array of bounds instead of the
-//! game's linked list.
+//! Collision queries test cached bounds before calling the game's pair test.
 
 #[cfg(test)]
 mod tests;
@@ -25,7 +24,6 @@ hook_site!(
     game before CollisionShapes::before, through CollisionShapes::collide
 );
 
-/// A copy of the game's list of the shapes in a space.
 #[derive(Default)]
 pub(crate) struct CollisionShapes {
     space: *mut Space,
@@ -33,7 +31,6 @@ pub(crate) struct CollisionShapes {
 }
 
 impl CollisionShapes {
-    /// Forgets the shapes now and then, so that no mistake lasts.
     pub fn on_frame_end() {
         const PERIOD: u64 = 1024;
         if FrameCounter::current().is_multiple_of(PERIOD) {
@@ -51,11 +48,6 @@ impl CollisionShapes {
         Decision::Forward(*game.engine())
     }
 
-    /// Does what the game's function does, but skips the shapes that its test would reject for
-    /// their bounds. If the game throws, the shapes are lost and the next query reads them again.
-    ///
-    /// # Safety
-    /// Only [`Collide`] may call this, with the game's own arguments.
     unsafe fn collide(
         engine: Live<Engine>,
         _: CollideSpace,
@@ -84,13 +76,8 @@ impl CollisionShapes {
         SHAPES.set(copy);
     }
 
-    /// Reads the changed shapes again, which are the first `changed_count` of the game's list. The
-    /// game puts each added or changed shape in front and leaves the others in their order. Reads
-    /// all shapes if this is another space, or if its count or first shape still differs from ours.
-    ///
-    /// # Safety
-    /// The bounds of the shapes must be up to date, and the space's list must stay valid until this
-    /// returns.
+    /// The game puts each added or changed shape in front of its list: the first `changed_count`.
+    /// The shapes' bounds must be up to date.
     unsafe fn update(&mut self, space: *mut Space, changed_count: usize) {
         let read = |geom: *mut Geom| Shape::new(geom, unsafe { (*geom).bounds });
         let read_shapes = || unsafe { Self::geoms(space) }.map(read);
@@ -112,17 +99,13 @@ impl CollisionShapes {
         }
     }
 
-    /// Returns the game's shapes in the order in which it searches them.
-    ///
-    /// # Safety
-    /// The space's list must stay valid until the iterator is dropped.
+    /// Keep the shape list alive and linked while iterating.
     unsafe fn geoms(space: *mut Space) -> impl Iterator<Item = *mut Geom> {
         let first = unsafe { (*space).first };
         successors(first, |geom| unsafe { geom.as_ref().next }).map(NonNull::as_ptr)
     }
 }
 
-/// A shape of the game with a copy of its bounds.
 #[derive(PartialEq)]
 struct Shape {
     geom: *mut Geom,
@@ -137,8 +120,7 @@ impl Shape {
         Self { geom, min, max }
     }
 
-    /// Returns whether the bounds meet. As in the game's test, a bound that is not a number never
-    /// separates two shapes.
+    /// As in the game's test, a bound that is not a number never separates two shapes.
     fn intersects(&self, other: &Self) -> bool {
         !(self.min.cmpgt(other.max) | other.min.cmpgt(self.max)).any()
     }

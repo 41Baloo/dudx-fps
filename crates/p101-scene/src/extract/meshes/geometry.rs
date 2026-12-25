@@ -16,7 +16,6 @@ use p101_engine::abi::{
 use skin::Skin;
 use std::sync::Arc;
 
-/// The geometry of the mesh that was read last: vertex layout, buffers, submeshes and skin.
 #[derive(Default)]
 pub(super) struct Geometry {
     primitive: Primitive,
@@ -26,7 +25,6 @@ pub(super) struct Geometry {
     strides: ArrayVec<U16, { Self::MAX_VERTEX_STREAMS }>,
     elements: ArrayVec<VertexElement, { Self::MAX_ELEMENTS }>,
     submesh_ranges: ArrayVec<SubmeshRange, { Self::MAX_BUFFERS * Self::MAX_SUBMESHES }>,
-    /// The vertex buffers, then the index buffer.
     pub buffers: ArrayVec<Arc<Blob>, { Self::MAX_BUFFERS }>,
     skin: Skin,
 }
@@ -37,7 +35,6 @@ impl Geometry {
     pub const MAX_SUBMESHES: usize = 128;
     const MAX_ELEMENTS: usize = 64;
     const MAX_STREAMS: u32 = 32;
-    /// Positions, indices, normals, texture coordinates and optional colors.
     const MAX_QUAD_STREAMS: u32 = 5;
 
     pub fn as_record<'a>(&'a self, mesh: NodeId, buffers: &'a [BlobId]) -> Mesh<'a> {
@@ -58,13 +55,10 @@ impl Geometry {
         }
     }
 
-    /// Reads the geometry of a quad particle system. It has no vertices here, because they depend on
-    /// the particles and the camera of each frame.
     pub fn read_quads(&mut self, draw_state: &MeshDrawState) -> Result<(), MeshFallback> {
         self.begin_mesh(draw_state, Self::MAX_QUAD_STREAMS)
     }
 
-    /// Reads the geometry of any other mesh. Notes in `scene` which skin its bones belong to.
     pub fn read(
         &mut self,
         reader: &mut WatchedReader<'_>,
@@ -113,7 +107,6 @@ impl Geometry {
         Ok(())
     }
 
-    /// Declares the bone indices of each vertex as a color, for a shader that takes them as one.
     pub fn declare_bones_as_colors(&mut self) {
         for element in &mut self.elements {
             if element.semantic == Semantic::BlendIndices && element.format == VertexFormat::UByte4
@@ -123,7 +116,6 @@ impl Geometry {
         }
     }
 
-    /// Drops the last mesh and takes the primitive of this one.
     fn begin_mesh(
         &mut self,
         draw_state: &MeshDrawState,
@@ -190,7 +182,6 @@ impl Geometry {
         self.read_elements(reader, buffer, stream_index)
     }
 
-    /// Reads the elements of a vertex stream. One whose name is no semantic of a vertex shader is skipped.
     fn read_elements(
         &mut self,
         reader: &mut WatchedReader<'_>,
@@ -231,7 +222,6 @@ impl Geometry {
 }
 
 impl VertexFormat {
-    /// Returns the format of an element, or `None` if we do not support it.
     fn from_element(element: &DataElement) -> Option<Self> {
         Some(match element.format as u8 {
             DataElement::UBYTE4 => Self::UByte4,
@@ -245,8 +235,6 @@ impl VertexFormat {
 }
 
 impl Semantic {
-    /// Returns the semantic with this name and whether the name is that of the bind pose, or `None`
-    /// for a name that no vertex shader takes.
     fn from_name(name: &[u8]) -> Option<(Self, bool)> {
         let bind_pose = name.strip_suffix(b"_BP");
         let semantic = match bind_pose.unwrap_or(name) {

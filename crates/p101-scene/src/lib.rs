@@ -1,5 +1,5 @@
-//! The game's scene: reads it out of the engine, sends what changed to the mirror, and decides which units
-//! we draw and which the game draws.
+//! The game's scene: reads it out of the engine, sends what changed to the mirror, and decides
+//! which units we draw and which the game draws.
 
 pub mod extract;
 mod frustum;

@@ -1,4 +1,4 @@
-//! Our copies of the game's static buffers. The engine frees its own once a buffer is in video memory.
+//! Our copies of the game's static buffers, which the engine frees once they are in video memory.
 
 use crate::stream::Blob;
 use hashbrown::HashMap;
@@ -17,14 +17,11 @@ use std::{
 static BUFFER_COPIES_FEATURE: Feature = Feature::new("buffer copies");
 static COPIES: LazyLock<Mutex<HashMap<Address, CopyResult>>> =
     LazyLock::new(|| Mutex::new(HashMap::with_capacity(2 * BufferCopies::MAX_COPIES)));
-/// Counts the writes and deletions of static buffers.
 static STATIC_CHANGES: ChangeCounters = ChangeCounters::new();
-/// Counts the writes of dynamic buffers that are not volatile.
 static DYNAMIC_CHANGES: ChangeCounters = ChangeCounters::new();
 
 type CopyResult = Result<Arc<Blob>, MissingCopy>;
 
-/// Why we have no copy of a buffer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum MissingCopy {
     #[error("not written since the start or since a hook was replaced, or no room for its copy")]
@@ -46,17 +43,14 @@ hook_site!(UnlockStatic(stream: *mut DataStream, lock_flags: u8), any before Buf
 hook_site!(UnlockCounted(stream: *mut DataStream, lock_flags: u8), any before BufferCopies::on_unlock);
 hook_site!(Deletion(stream: *mut DataStream), any before BufferCopies::on_delete);
 
-/// The newest copy of each static buffer that the game wrote since the start, on whatever thread.
 pub(crate) struct BufferCopies;
 
 impl BufferCopies {
     const MAX_COPIES: usize = 1 << 16;
-    /// No new copy is made while all blobs together have more bytes than this, those of the mirror and the
-    /// plans included.
+    /// Counts all blobs, those of the mirror and the plans included.
     const MAX_USED_BYTES: usize = 512 << 20;
 
-    /// Adds the hooks on the deletion and the writes of buffers. Deletion comes first, so that no copy of a
-    /// deleted buffer stays.
+    /// Hook deletion first so a later write hook cannot leave stale copies in the map.
     pub fn add_hooks(engine: Live<Engine>, hooks: &mut HookSet) -> Result<(), HookError> {
         LazyLock::force(&COPIES);
         let mut hooks = hooks.for_feature(engine, &BUFFER_COPIES_FEATURE);
@@ -71,15 +65,13 @@ impl BufferCopies {
         copy.unwrap_or(Err(MissingCopy::NotFound))
     }
 
-    /// Drops all copies made so far, since a write may have been missed. No other thread waits while they
-    /// are freed.
     pub fn forget_all() {
         let copies = take(&mut *Self::lock());
         drop(copies);
     }
 
-    /// Returns the counter that advances when the game writes the buffer, or deletes a static one. It does
-    /// not count the writes of a volatile buffer. Read it before the bytes.
+    /// Advances when the game writes the buffer or deletes a static one, not for a volatile buffer.
+    /// Read it before the bytes.
     pub fn change_counter(stream: *mut DataStream, is_static: bool) -> &'static AtomicU64 {
         let counters = if is_static {
             &STATIC_CHANGES
@@ -93,8 +85,6 @@ impl BufferCopies {
         COPIES.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Copies a static buffer after a write, while the engine surely still has the bytes. The write of a
-    /// dynamic one is only counted.
     fn on_unlock(stream: *mut DataStream, lock_flags: u8) -> Decision<(), ()> {
         let game = unsafe { GameMemory::assume_unchanged() };
         if lock_flags & DataStream::WRITE_LOCKS != 0
@@ -131,8 +121,6 @@ impl BufferCopies {
         Ok(Blob::new(bytes))
     }
 
-    /// Keeps the new copy, unless the map is full and has none of this buffer yet. Counts after the map has
-    /// changed, so that whoever reads the counter before the copy never misses a change.
     fn insert(stream: *mut DataStream, copy: CopyResult) {
         let address = Address::from_ptr(stream);
         let mut copies = Self::lock();
@@ -148,7 +136,7 @@ impl BufferCopies {
     }
 }
 
-/// Counters by the address of a buffer. Many buffers share one, so it may also advance for another buffer.
+/// Many buffers share a counter, so it may also advance for another buffer.
 struct ChangeCounters([AtomicU64; Self::COUNT]);
 
 impl ChangeCounters {

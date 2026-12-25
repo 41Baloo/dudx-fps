@@ -1,5 +1,3 @@
-//! Checks of a few nodes in every update, in turn, for changes that nothing announced.
-
 use super::{ChildScan, SceneTracker};
 use crate::extract::{ExtractError, context::ExtractContext, error::Interrupt};
 use thunderdome::Index;
@@ -7,10 +5,9 @@ use thunderdome::Index;
 impl SceneTracker {
     const CHECKED_UNITS_PER_UPDATE: usize = 256;
     const CHECKED_NODES_PER_UPDATE: u32 = 256;
-    /// Updates between two checks of a node in one of our units.
+    /// In updates.
     const CHECK_INTERVAL: u32 = 8;
 
-    /// Checks the next nodes in turn.
     pub fn check_nodes(&mut self, context: &mut ExtractContext<'_>) -> Result<(), Interrupt> {
         for _ in 0..Self::CHECKED_NODES_PER_UPDATE.min(self.tree.nodes.slot_count()) {
             context.budget.step()?;
@@ -21,7 +18,6 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Checks the next of our units in turn, each with all nodes above and below it.
     pub fn check_our_units(&mut self, context: &mut ExtractContext<'_>) -> Result<(), Interrupt> {
         for _ in 0..Self::CHECKED_UNITS_PER_UPDATE.min(self.units.ours().len()) {
             context.budget.step()?;
@@ -55,8 +51,6 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Fails if the place, the class or the number of children of the node changed without an edit. Also
-    /// updates its values, except for a moving node, and adds it to the moving ones if it moved.
     pub(super) fn check_node(
         &mut self,
         context: &mut ExtractContext<'_>,

@@ -1,5 +1,4 @@
-//! Particle systems whose particles are small trees of nodes. The trees are updated only when a
-//! view comes to the system, so its bound is computed from the positions of the particles.
+//! Defers particle tree updates until culling when only the simulation can move the trees.
 
 use crate::cut::{Cut, CutError};
 use glam::{Mat3, Vec3};
@@ -29,7 +28,6 @@ hook_site!(
     walker before Particles::before_update_bound
 );
 
-/// An update of the trees that was put off, with our copy of the game's [`UpdateProcess`].
 #[derive(Clone, Copy)]
 struct DelayedUpdate {
     simulation: Simulation,
@@ -40,8 +38,6 @@ struct DelayedUpdate {
 struct Particles;
 
 impl Particles {
-    /// Puts the update off if we know that only the simulation affects the trees. The system then
-    /// only stores the time.
     fn before_update_trees(
         walker: Walker<'_>,
         system: *mut Node,
@@ -55,8 +51,6 @@ impl Particles {
         }))
     }
 
-    /// # Safety
-    /// Only [`UpdateTrees`] may call this, with the game's own arguments.
     unsafe fn update_or_store_time(
         store_time: Option<UpdateNode>,
         original: UpdateNode,
@@ -74,9 +68,7 @@ impl Particles {
         Decision::Forward(CUT.run(|| Self::prepare(game, system)))
     }
 
-    /// Returns the update of the trees for the time that the system has stored, or `None` if
-    /// anything but the simulation may affect them. The update gets the flags of the scene's walk,
-    /// because the game's process has those of whatever it updated last.
+    /// The update gets the flags of the scene's walk: the game's process has those of its last one.
     fn prepare(game: Game<'_>, system: *mut Node) -> Result<Option<DelayedUpdate>, CutError> {
         let engine = game.engine();
         let Some(simulation) = Simulation::find(**game, system)? else {
@@ -98,8 +90,6 @@ impl Particles {
         }))
     }
 
-    /// # Safety
-    /// Only [`CullSystem`] may call this, with the game's own arguments.
     unsafe fn update_and_cull(
         delayed: Option<DelayedUpdate>,
         original: CullNode,
@@ -124,9 +114,7 @@ impl Particles {
         Decision::skip_if(CUT.run(|| Self::set_bound(walker, system)))
     }
 
-    /// Sets the bound of a system, which is that of the node that holds its trees, from the
-    /// positions of the particles. Returns whether it could. Systems of quads share the updater but
-    /// have no trees, so the game sets theirs.
+    /// Quad systems share this updater but have no tree parent. Leave their bounds to the game.
     fn set_bound(walker: Walker<'_>, system: *mut Node) -> Result<bool, CutError> {
         let engine = walker.engine();
         if walker.read_vtable(system)? != engine.particles.update_trees.vtable() {
@@ -153,8 +141,6 @@ impl Particles {
         Ok(true)
     }
 
-    /// Returns the corners of the box around all particles, in the space of the node that holds
-    /// their trees. A coordinate that is not a number is ignored.
     fn enclosing_box(
         walker: Walker<'_>,
         particles: &ParticleArrays,

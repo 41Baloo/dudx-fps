@@ -9,7 +9,6 @@ use p101_engine::abi::Node;
 use thunderdome::Index;
 
 impl MeshTracker {
-    /// Reads and sends a mesh that the mirror does not have yet.
     pub(super) fn add_mesh(
         &mut self,
         node: Index,
@@ -26,8 +25,6 @@ impl MeshTracker {
         Ok(())
     }
 
-    /// Reads a sent mesh again and sends what changed. If that fails, the mirror drops the mesh and
-    /// its unit goes back to the game.
     pub(super) fn reread_mesh(
         &mut self,
         mesh: MeshIndex,
@@ -45,8 +42,6 @@ impl MeshTracker {
         Ok(())
     }
 
-    /// Puts a mesh that was not sent where it is tried again: to the meshes that wait for a shader, or to
-    /// the fallbacks.
     fn retry_later(&mut self, node: Index, reason: MeshFallback, scene: &mut SceneTracker) {
         match reason {
             MeshFallback::NoActiveShader => scene.tree.wait_for_shader(node),
@@ -63,7 +58,6 @@ impl MeshTracker {
         }
     }
 
-    /// Reads a mesh and sends what the mirror does not have of it yet.
     fn send_mesh(
         &mut self,
         node: Index,
@@ -100,8 +94,6 @@ impl MeshTracker {
         Ok(())
     }
 
-    /// Sends the inputs if any changed. Adds the mesh to the animated ones if the game may change them in
-    /// every update. The unit of a mesh that loses its texture transform goes back to the game.
     pub(super) fn send_inputs(
         &mut self,
         mesh: MeshIndex,
@@ -146,7 +138,7 @@ impl MeshTracker {
         }
     }
 
-    /// Forgets a sent mesh and gives up its lights. Does not tell the mirror that it is gone.
+    /// Does not tell the mirror that the mesh is gone.
     pub(super) fn remove(&mut self, mesh: MeshIndex, stream: &mut StreamSender) {
         let mut sent = self.sent.remove(mesh.0).expect("the mesh was sent");
         sent.inputs.release_lights(&mut self.lights, stream);

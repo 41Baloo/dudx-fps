@@ -3,60 +3,47 @@ use crate::{abi::*, client::object_position, layout::*, symbols::*};
 const TICK_SLOT: u32 = 0x70;
 
 layout! {
-    /// A behavior is a part of a game object with one job in every update, such as its movement or
-    /// its animations.
+    /// A part of a game object with one job in every update, such as its movement or animations.
     BehaviorLayout(code) {
         let tick_movement = code.function(TICK_MOVEMENT);
         let get_owner = tick_movement
             .skip(msvc!(code, [14.29] 0x95, [14.20] 0x9d), "E8 ?? ?? ?? ?? 48 8B 30")?
             .call_target()?;
 
-        /// Moves the object as the server says.
         pub tick_movement: Method<Behavior, TickBehavior, 2> = tick_movement.method(TICK_SLOT)?,
-        /// Tilts the body with the ground.
         pub tick_slope: Method<Behavior, TickBehavior> =
             code.function(TICK_SLOPE).method(TICK_SLOT)?,
-        /// Counts the time of the game effects on an object, such as a boost, lets those with an
-        /// interval act and ends those that are over.
+        /// Advances the game effects on an object, such as a boost, and ends those that are over.
         pub tick_effects: Method<Behavior, TickBehavior, 2> =
             code.function(TICK_EFFECTS).method(TICK_SLOT)?,
-        /// Counts the time of an object's states and ends those that are over.
         pub tick_states: Method<Behavior, TickBehavior> =
             code.function(TICK_STATES).method(TICK_SLOT)?,
 
-        /// The object that the behavior is a part of.
         pub owner: FieldOffset<Behavior, *mut ClientObject> =
             msvc!(code,
                 [14.29] get_owner.skip(0x52, "48 8B 42 ?? 48 89 07 48 89 5F 08"),
                 [14.20] get_owner.skip(0x5b, "49 8B 50 ?? 48 89 17 48 89 5F 08"),
             )?.field_offset()?,
-        /// What the tick of the movement remembers. Only a behavior of [`Self::tick_movement`] has
-        /// the field.
+        /// Only a behavior of [`Self::tick_movement`] has the field.
         pub movement_state: FieldOffset<Behavior, MovementState> =
             code.field(stop_movement::MOVEMENT_STATE)?,
-        /// How fast the body tilts, about each axis. Only a behavior of [`Self::tick_slope`] has the
-        /// field.
+        /// How fast the body tilts about each axis. Only a behavior of [`Self::tick_slope`] has it.
         pub slope_speeds: FieldOffset<Behavior, [f32; 3]> =
             code.field(smooth_slope::SLOPE_SPEEDS)?,
     }
 }
 
 layout! {
-    /// The behavior that shows its object in the scene.
     RenderBehaviorLayout(code) {
-        /// The tick of a body with animations. Calls [`Self::tick_unanimated`], then sends the events
-        /// that are due and starts animations. The walk through the scene plays them.
+        /// Calls [`Self::tick_unanimated`], then sends the due events and starts animations.
         pub tick_animated: Method<RenderBehavior, TickBehavior, 2> =
             code.function(TICK_ANIMATED).method(TICK_SLOT)?,
-        /// The tick of a body without animations.
         pub tick_unanimated: Method<RenderBehavior, TickBehavior> =
             code.at(tick_animated::TICK_UNANIMATED).call_target()?.method(TICK_SLOT)?,
         pub body: FieldOffset<RenderBehavior, *mut Body> = code.field(object_position::BODY)?,
-        /// Starts the animations, null until they are initialized. Only a behavior of
-        /// [`Self::tick_animated`] has the field.
+        /// Null until the animations are initialized. Only with [`Self::tick_animated`].
         pub actor_manager: FieldOffset<RenderBehavior, *mut ActorManager> =
             code.field(tick_animated::ACTOR_MANAGER)?,
-        /// The controller that plays the animations and so moves the bones.
         pub controller_manager: FieldOffset<ActorManager, *mut Controller> = FieldOffset::new(0x28),
     }
 }

@@ -34,7 +34,6 @@ impl SmoothCamera {
         hooks.install()
     }
 
-    /// The swing back behind the player waits for the last glide.
     fn smooth_angles(
         game: Game<'_>,
         controller: *mut CameraController,

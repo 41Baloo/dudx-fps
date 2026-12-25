@@ -29,7 +29,6 @@ use windows::{
 };
 use windows_numerics::Matrix4x4;
 
-/// Missing from the `windows` bindings.
 const D3DERR_DEVICELOST: HRESULT = HRESULT(0x8876_0868_u32 as i32);
 
 /// # Safety
@@ -168,7 +167,7 @@ pub(super) unsafe extern "system" fn Reset(
     })
 }
 
-/// A loop needs our methods in the device, which another program may have taken out inside Direct3D's `Present`.
+/// A loop needs our methods in the device, which another program may take out inside `Present`.
 pub(super) unsafe extern "system" fn Present(
     this: *mut c_void,
     source: *const RECT,
@@ -253,7 +252,7 @@ pub(super) unsafe extern "system" fn CreateVertexDeclaration(
     )
 }
 
-/// Makes a state block of ours, because Direct3D could only save what the draw thread has set by now.
+/// Makes a block of ours, because Direct3D could only save what the draw thread has set by now.
 pub(super) unsafe extern "system" fn CreateStateBlock(
     this: *mut c_void,
     kind: D3DSTATEBLOCKTYPE,

@@ -19,7 +19,6 @@ const STRIP_COLOR: Color = [0x40, 0x20, 0x10];
 const QUAD_COLOR: Color = [255, 0, 0];
 const ADD_ON_COLOR: Color = [0x20, 0xA0, 0x60];
 
-/// A game with a strip, and a loop that draws a full-screen quad of ours behind it.
 struct SplitGame {
     scene: TestScene,
     quad: NodeId,
@@ -54,7 +53,6 @@ impl SplitGame {
         on_game_thread(|game| DrawThread::assign_units(game, frame, vec![self.quad], 1)).unwrap();
     }
 
-    /// Draws the strip after the quad, so that it shows whether the settings are the game's again.
     fn present(&mut self) {
         self.game.device.clear();
         unsafe { self.game.device.device.BeginScene() }.unwrap();
@@ -90,8 +88,6 @@ unsafe extern "system" fn paint_and_present(
     }
 }
 
-/// The overlay does not end the loop, and what it paints is in the extra frames too, if the PC is fast enough
-/// for some.
 #[test]
 fn overlay_paints_into_each_frame() {
     let mut split = SplitGame::new();
@@ -119,8 +115,6 @@ fn overlay_paints_into_each_frame() {
     }
 }
 
-/// Runs in isolation because a panic triggers shutdown. A shader constant that no device has makes the
-/// draw thread panic.
 #[test]
 fn panic_loses_no_calls_of_game() {
     TestProcess::run(|| {

@@ -1,7 +1,4 @@
-//! The queue of the stream. A snapshot may be discarded when a part of it is in the queue already. The next begins once
-//! the receiver is done with all that was sent, and its first record replaces the old one.
-//!
-//! The blobs have a queue of their own. Each is there before the record that names it, and once for each such record.
+//! All blobs share one queue. Each record's blobs enter it in order before the record is sent.
 
 use super::{Blob, Encode, Epoch, SnapshotBegin};
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -21,7 +18,6 @@ pub(crate) struct QueueFull;
 #[error("the mirror failed")]
 pub struct MirrorFailed;
 
-/// The sending half of the stream, on the game's thread. Collects the records of an update in a batch.
 pub struct StreamSender {
     queue: Producer<u8>,
     blob_queue: Producer<Arc<Blob>>,
@@ -33,18 +29,14 @@ pub struct StreamSender {
 }
 
 impl StreamSender {
-    /// Size of the batch above which new nodes and meshes wait for the next update.
     const LARGE_BATCH_BYTES: usize = 1 << 19;
     const CAPACITY: usize = 8 << 20;
-    /// The blob queue has room for one blob per this many bytes of the record queue.
     const BYTES_PER_BLOB: usize = 64;
 
-    /// Creates a stream. It reserves all its memory, so that no frame allocates.
     pub fn channel() -> (Self, StreamReceiver) {
         Self::with_capacity(Self::CAPACITY)
     }
 
-    /// Creates a stream with room for `capacity` unread bytes, and for as many in the batch.
     pub(crate) fn with_capacity(capacity: usize) -> (Self, StreamReceiver) {
         let (producer, consumer) = RingBuffer::new(capacity);
         let blob_capacity = capacity / Self::BYTES_PER_BLOB;
@@ -67,18 +59,15 @@ impl StreamSender {
         (sender, receiver)
     }
 
-    /// Returns whether the receiver has failed since the snapshot was started or since the last call.
     pub(crate) fn take_receiver_failure(&self) -> bool {
         self.has_receiver_failed.swap(false, Relaxed)
     }
 
-    /// Returns whether a snapshot was started and not discarded since.
     pub(crate) fn is_open(&self) -> bool {
         self.is_open
     }
 
-    /// Starts a new snapshot and returns `true`, or `false` while the receiver is not done with all that was sent. A
-    /// failure with the last snapshot would end the new one otherwise.
+    /// Returns `false` while the receiver is not done with all that was sent.
     pub(crate) fn try_start_snapshot(&mut self) -> bool {
         if self.queue.slots() < self.queue.buffer().capacity() {
             return false;
@@ -91,7 +80,6 @@ impl StreamSender {
         true
     }
 
-    /// Drops the batch. The stream then needs a new snapshot.
     pub(crate) fn discard_snapshot(&mut self) {
         self.is_open = false;
         self.batch.clear();
@@ -106,7 +94,6 @@ impl StreamSender {
         self.batch.len() > Self::LARGE_BATCH_BYTES
     }
 
-    /// Returns whether meshes may be pushed. They wait while half of the queue is full, so that poses have room.
     pub(crate) fn can_send_meshes(&self) -> bool {
         !self.is_batch_large() && self.queue.slots() > self.queue.buffer().capacity() / 2
     }
@@ -115,18 +102,17 @@ impl StreamSender {
         self.queue.slots() > self.queue.buffer().capacity() / 4
     }
 
-    /// Adds a record that names no blob.
     pub(crate) fn push(&mut self, record: &impl Encode) {
         record.write(&mut self.batch);
     }
 
-    /// Adds a record and the blobs that it names, in the same order.
+    /// The blobs come in the order in which the record names them.
     pub(crate) fn push_with_blobs(&mut self, record: &impl Encode, blobs: &[Arc<Blob>]) {
         self.batch_blobs.extend_from_slice(blobs);
         self.push(record);
     }
 
-    /// Sends the batch. If the queue has no room for it, the snapshot has to be discarded.
+    /// After an error the snapshot has to be discarded.
     pub(crate) fn flush(&mut self) -> Result<(), QueueFull> {
         let blobs = self.blob_queue.write_chunk_uninit(self.batch_blobs.len());
         let blobs = blobs.map_err(|_| QueueFull)?;
@@ -138,7 +124,6 @@ impl StreamSender {
     }
 }
 
-/// The receiving half of the stream, on the mirror's thread.
 pub struct StreamReceiver {
     queue: Consumer<u8>,
     blob_queue: Consumer<Arc<Blob>>,
@@ -146,9 +131,8 @@ pub struct StreamReceiver {
 }
 
 impl StreamReceiver {
-    /// Passes on the records that have come, in two parts, one after the other, also if there are none. With them come
-    /// all their blobs, and maybe the first ones of later records. The records leave the queue once `handle` returns.
-    /// After an error the sender starts a new snapshot.
+    /// Blobs can arrive before their records. Keep them in order across calls.
+    /// An error from `handle` tells the sender to start a new snapshot.
     pub fn drain_into(
         &mut self,
         handle: impl FnOnce([&[u8]; 2], &mut dyn Iterator<Item = Arc<Blob>>) -> Result<(), MirrorFailed>,

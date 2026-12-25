@@ -16,8 +16,7 @@ use windows::{
 
 static DEVICE_LOCK: Mutex<()> = Mutex::new(());
 
-/// A device like the game's in a hidden window. Only one exists at a time, because the draw thread hooks
-/// buffers across devices.
+/// Only one exists at a time, because the draw thread hooks buffers across devices.
 pub struct TestDevice {
     pub device: SharedDevice,
     window: HWND,

@@ -1,5 +1,3 @@
-//! Tests of the built DLL, loaded into this program and into a copy of it that has the name of the game.
-
 use libloading::{Library, os::windows::Library as WindowsLibrary};
 use p101_hooks::{
     Address, ClientChanges, DllEntry, LoadedModule, Log, PRODUCT, testing::TestProcess,
@@ -19,12 +17,10 @@ use windows::{
     core::{HRESULT, Interface},
 };
 
-/// How long the start of the DLL may take, and then its shutdown.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
 const SHUTDOWN: &str = "shutting down: cannot find the engine: client build";
 
-/// The finished release in `P101_TEST_RELEASE`, or the DLL as a release has it, without the helpers of the tests.
 static DLL: LazyLock<PathBuf> =
     LazyLock::new(|| env::var_os("P101_TEST_RELEASE").map_or_else(build_dll, PathBuf::from));
 
@@ -42,7 +38,6 @@ fn build_dll() -> PathBuf {
     profile.join("d3d9.dll")
 }
 
-/// Checks that the DLL makes working objects of Direct3D, leaves their methods alone and has not changed the client.
 fn assert_only_forwards_direct3d(library: &Library) {
     type Create = unsafe extern "system" fn(u32) -> Option<IDirect3D9>;
     type CreateEx = unsafe extern "system" fn(u32, *mut Option<IDirect3D9Ex>) -> HRESULT;
@@ -62,8 +57,6 @@ fn assert_only_forwards_direct3d(library: &Library) {
     assert_ne!(module_of(create_device), module_of(changes));
 }
 
-/// Asks what the DLL has changed, as another add-on does. The answer comes as soon as the start is over, even if it
-/// failed.
 fn changes_of(library: &Library) -> &ClientChanges {
     type GetChanges = extern "system" fn() -> &'static ClientChanges;
     let symbol = unsafe { library.get::<GetChanges>("performance_101_changes") };
@@ -104,7 +97,6 @@ fn read_log(folder: &Path) -> String {
     fs::read_to_string(folder.join(PRODUCT).join(Log::FILE_NAME)).unwrap_or_default()
 }
 
-/// Runs itself again in a copy of this program that is called like the game.
 #[test]
 fn shuts_down_in_unknown_client() {
     let this_program = env::current_exe().unwrap();

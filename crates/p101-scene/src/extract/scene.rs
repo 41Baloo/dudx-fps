@@ -27,12 +27,8 @@ use std::collections::VecDeque;
 use thunderdome::Index;
 use units::Role;
 
-/// The scene as it was last read: the tree of nodes and what is kept about parts of it.
-///
-/// Methods that need several parts stand in the file of the part they are about.
 pub(crate) struct SceneTracker {
     pub tree: SceneTree,
-    /// Meshes to read and send, in this order. Some may have left the tree.
     pub waiting_meshes: VecDeque<Index>,
     moving_nodes: MovingNodes,
     pub poses: PoseTracker,
@@ -61,7 +57,6 @@ impl SceneTracker {
         self.particles.clear();
     }
 
-    /// Applies the edits, and adds the root of the world if it is new.
     pub fn begin_update(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -80,7 +75,6 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Reads the node and sends what has changed. Returns whether a transform or a visibility was sent.
     fn update_node(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -91,7 +85,6 @@ impl SceneTracker {
         self.set_node_values(context, index, values)
     }
 
-    /// Takes over values that were just read. Does the same as [`Self::update_node`] with them.
     fn set_node_values(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -118,9 +111,7 @@ impl SceneTracker {
         Ok(values.local != old.local || values.is_hidden != old.is_hidden)
     }
 
-    /// Has the transforms of the bone and of its skin root sent, and notes the root at the bone unless the
-    /// bone has another one. Returns whether this root is the noted one: its
-    /// [`SceneTree::bone_change_counter`] then counts the changes of the bone too.
+    /// Returns `false` if the bone already has another skin root, which it keeps.
     pub fn assign_skin_root(&mut self, bone: Index, skin_root: Index) -> bool {
         self.require_transform(bone);
         self.require_transform(skin_root);
@@ -133,8 +124,6 @@ impl SceneTracker {
         true
     }
 
-    /// Has the transforms of the node and of all above it sent from now on. Those that may have changed
-    /// since they were read join the moving nodes.
     fn require_transform(&mut self, start: Index) {
         if self.tree.nodes[start].needs_transform {
             return;

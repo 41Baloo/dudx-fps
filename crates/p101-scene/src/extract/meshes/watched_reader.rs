@@ -10,14 +10,12 @@ use std::{
     sync::atomic::{AtomicU64, Ordering::Acquire},
 };
 
-/// A value with the address that it was read at.
 pub(super) struct ReadAt<T> {
     pub address: *mut T,
     pub value: T,
 }
 
 impl<T> ReadAt<T> {
-    /// Returns where a field lies in the game, and what it holds.
     pub fn field<V: Copy>(&self, select: impl FnOnce(&T) -> &V) -> (*mut V, V) {
         let field = select(&self.value);
         let offset = (&raw const *field).addr() - (&raw const self.value).addr();
@@ -33,7 +31,6 @@ impl<T> Deref for ReadAt<T> {
     }
 }
 
-/// Reads the game's memory and has a [`ChangeDetector`] watch what was read.
 pub(super) struct WatchedReader<'a> {
     /// Reads without watching, for what never changes or is watched in another way.
     pub game: GameMemory<'a>,
@@ -57,7 +54,6 @@ impl WatchedReader<'_> {
         }
     }
 
-    /// Calls `read` with a reader whose reads nobody watches.
     pub fn unwatched<T>(&mut self, read: impl FnOnce(&mut WatchedReader<'_>) -> T) -> T {
         read(&mut self.with_detector(&mut ChangeDetector::default()))
     }
@@ -94,7 +90,6 @@ impl WatchedReader<'_> {
         self.read(field.address_in(object).unwrap_or_default())
     }
 
-    /// Returns one field of an `object` that was read without watching, and watches the field.
     pub fn watch_field<T, V: Plain + Copy>(
         &mut self,
         object: &ReadAt<T>,
@@ -111,14 +106,12 @@ impl WatchedReader<'_> {
         Ok(value)
     }
 
-    /// Returns whether a controller changes this property over time.
     #[track_caller]
     pub fn has_controller<T>(&mut self, property: *mut T) -> Result<bool, MeshFallback> {
         let controller = &self.engine().node.property_controller;
         Ok(!self.read_field(controller, property.cast())?.is_null())
     }
 
-    /// Returns where the draw state of a mesh lies, or null for a null mesh.
     pub fn draw_state_address(&self, game_mesh: *mut Node) -> *mut MeshDrawState {
         let draw_state = &self.engine().mesh.draw_state;
         draw_state.address_in(game_mesh.cast()).unwrap_or_default()

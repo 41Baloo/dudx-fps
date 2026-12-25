@@ -10,16 +10,13 @@ use arrayvec::ArrayVec;
 use p101_engine::abi::mesh::{DataRegion, DataStream, StreamReference};
 use std::sync::{Arc, atomic::Ordering::Acquire};
 
-/// A buffer of vertices, indices or bone indices, and how a mesh uses it.
 pub(super) struct MeshBuffer {
     pub reference: StreamReference,
     pub stream: DataStream,
 }
 
 impl MeshBuffer {
-    /// The largest static buffer that we copy from the engine.
     pub const MAX_STATIC_BYTES: u32 = 1 << 20;
-    /// The largest dynamic buffer that we copy, which happens again after each change.
     const MAX_DYNAMIC_BYTES: u32 = 16 << 10;
 
     pub fn read(
@@ -36,9 +33,6 @@ impl MeshBuffer {
         Ok(Self { reference, stream })
     }
 
-    /// Returns what the buffer holds: our copy if it is static and we have one, else a new copy of the
-    /// engine's bytes. Fails with `NotCopied` if there is neither, and with `ChangedMeanwhile` if the game
-    /// is writing the buffer.
     pub fn read_blob(&self, reader: &mut WatchedReader<'_>) -> Result<Arc<Blob>, MeshFallback> {
         let (address, stream) = (self.reference.stream, &self.stream);
         if stream.is_volatile() {
@@ -73,8 +67,6 @@ impl MeshBuffer {
         Ok(Blob::new(reader.bytes.clone()))
     }
 
-    /// Returns the part of the buffer that each submesh uses. Fails with `ScatteredSubmeshes` if the
-    /// regions lie too far apart to be read as one slice.
     pub fn read_ranges(
         &self,
         reader: &mut WatchedReader<'_>,

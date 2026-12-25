@@ -9,20 +9,15 @@ use hashbrown::{HashMap, hash_map::Entry};
 use std::{collections::VecDeque, ffi::c_void, sync::Arc};
 use windows::core::{IUnknown, Interface};
 
-/// The objects that the device has bound at the start of the loop or that a call of the game names.
-///
-/// The table and the draw thread hold a reference each, so an object lives and keeps its address until
-/// the game has let go of it and no frame names it any more.
+/// Keeps each object alive, and so its address its own, until the game and all frames let go of it.
 pub struct ObjectTable {
     device: SharedDevice,
     objects: HashMap<ObjectAddress, TrackedObject>,
-    /// The order in which [`release_unused`](Self::release_unused) looks at the objects.
     sweep: VecDeque<ObjectAddress>,
 }
 
 struct TrackedObject {
-    /// State blocks share this reference. To give back one of their own, the game's thread would wait for
-    /// the device's lock.
+    /// State blocks share it: a `Release` of their own would wait for the device's lock.
     object: Arc<SharedObject<IUnknown>>,
     buffer: Option<BufferInfo>,
 }
@@ -43,18 +38,15 @@ impl ObjectTable {
         self.objects.contains_key(&object.addr())
     }
 
-    /// Returns an object of the table, for a state block.
     pub fn share(&self, object: ObjectAddress) -> Option<Arc<SharedObject<IUnknown>>> {
         Some(self.objects.get(&object)?.object.clone())
     }
 
-    /// Returns a buffer and its address in commands, or `None` if no call has named it.
     pub fn buffer_mut(&mut self, buffer: *mut c_void) -> Option<(ObjectAddress, &mut BufferInfo)> {
         let (address, tracked) = self.objects.get_key_value_mut(&buffer.addr())?;
         Some((*address, tracked.buffer.as_mut()?))
     }
 
-    /// Keeps an object that a call names. A new one is added to `new_objects`.
     #[inline]
     pub fn track(
         &mut self,
@@ -67,7 +59,6 @@ impl ObjectTable {
         self.insert(object, new_objects)
     }
 
-    /// Adds an object. The class of a new buffer is hooked, so that the loop learns of its locks.
     #[cold]
     #[inline(never)]
     fn insert(
@@ -89,8 +80,6 @@ impl ObjectTable {
         Ok(())
     }
 
-    /// Looks at a part of the table in each frame and gives up the objects that nothing binds and
-    /// nobody else owns.
     pub fn release_unused(&mut self, state: &DrawState, commands: &mut CommandBuffer) {
         for _ in 0..self.sweep.len().div_ceil(Self::FRAMES_PER_SWEEP) {
             let Some(address) = self.sweep.pop_front() else {
@@ -113,11 +102,8 @@ impl ObjectTable {
 }
 
 impl TrackedObject {
-    /// Returns whether nobody else holds a reference to the object. That takes a new one, which goes to
-    /// `released_objects`.
     fn is_only_ours(&self, released_objects: &mut Vec<SharedObject<IUnknown>>) -> bool {
-        /// That of the table, that of the draw thread or of a command buffer on its way there, and the
-        /// new one.
+        /// The table's, the draw thread's or a command buffer's, and the new one.
         const OUR_REFERENCES: u32 = 3;
         let (object, count) = self.object.clone_and_count();
         released_objects.push(object);

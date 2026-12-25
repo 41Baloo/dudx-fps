@@ -27,7 +27,6 @@ structs! {
         0x0c pub scale: [f32; 2],
         0x14 pub center: [f32; 2],
         0x1c pub is_dirty: u8,
-        /// The rows of the matrix for U and V.
         0x20 pub rows: [[f32; 3]; 2],
         /// In which of three orders the translation, the rotation and the scale are joined.
         0x44 pub method: u32,
@@ -43,8 +42,7 @@ structs! {
         0x7a pub flags: u8,
     }
 
-    /// A texture whose pixels the engine keeps in memory. It begins with the fields of [`Texture`],
-    /// and its data with those of [`TextureData`].
+    /// Begins with the fields of [`Texture`], and its pixel data with those of [`TextureData`].
     SourceTexture {
         0x70 pub pixels: *mut PixelData,
         /// Set if the engine does not look for new pixels after the first upload.
@@ -64,7 +62,6 @@ structs! {
 impl TexturingProperty {
     pub(super) const FIXED_MAPS: usize = 8;
 
-    /// Returns where the pointer to a map is, or `None` if the property has fewer.
     pub fn map(&self, index: usize) -> Option<*mut *mut TextureMap> {
         let count = Self::FIXED_MAPS.max(self.map_count.into());
         (index < count).then(|| self.maps.wrapping_add(index))
@@ -72,15 +69,12 @@ impl TexturingProperty {
 }
 
 impl ShaderMaps {
-    /// Returns where the pointer to a map is, or `None` if there are fewer.
     pub fn map(&self, index: usize) -> Option<*mut *mut TextureMap> {
         (index < self.count.into()).then(|| self.maps.wrapping_add(index))
     }
 }
 
-/// A texture with the sampling settings of its map or effect. `filter` and `address_mode` are
-/// indices into [`ShadingLayout::filters`](crate::ShadingLayout::filters) and
-/// [`ShadingLayout::address_modes`](crate::ShadingLayout::address_modes), and can lie outside of them.
+/// `filter` and `address_mode` index `ShadingLayout`'s tables of those, and can lie outside them.
 pub struct StageTexture {
     pub texture: *mut Texture,
     pub filter: usize,
@@ -100,8 +94,7 @@ impl TextureMap {
 }
 
 impl TextureTransform {
-    /// Returns the rows for U and V as the engine draws with them. For a method that we do not know,
-    /// these are the rows that the engine has stored.
+    /// For a `method` that we do not know, these are the rows that the engine has stored.
     pub fn current_rows(&self) -> [[f32; 3]; 2] {
         if self.is_dirty == 0 {
             return self.rows;
@@ -138,7 +131,6 @@ impl TextureTransform {
 }
 
 impl TextureData {
-    /// Returns whether this is the data of a [`SourceTexture`].
     pub fn is_source_texture(&self) -> bool {
         self.flags & 1 != 0
     }

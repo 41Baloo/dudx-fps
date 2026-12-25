@@ -19,11 +19,9 @@ use windows::{
     core::{HRESULT, Interface},
 };
 
-/// The running loop. A call of the game holds this lock while the loop answers it, and while it ends
-/// the loop. The draw thread never waits for it.
+/// The draw thread never waits for this lock.
 static DRAW_LOOP: Mutex<Option<DrawLoop>> = Mutex::new(None);
 
-/// Why the loop ended. The log puts the name of the call before it.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum StopReason {
     #[error("performance_101 is shutting down")]
@@ -48,19 +46,16 @@ pub(super) enum StopReason {
     NewDevice,
 }
 
-/// What a call is for.
 #[derive(Clone, Copy)]
 pub(super) enum Subject {
-    /// The loop itself. Another thread always ends it.
+    /// Another thread always ends the loop.
     Loop,
-    /// This device. If it is not the loop's, the game's thread ends the loop, and another thread leaves
-    /// it alone.
+    /// If not the loop's device, the game's thread ends the loop and other threads do nothing.
     Device(*mut c_void),
-    /// This buffer. If the loop does not know it, Direct3D answers and the loop goes on.
+    /// If the loop does not know the buffer, Direct3D answers and the loop goes on.
     Buffer(*mut c_void),
 }
 
-/// The game's side of a loop, which fills command buffers for the draw thread.
 pub(super) struct DrawLoop {
     pub encoder: CommandEncoder,
     pub device: SharedDevice,
@@ -70,16 +65,13 @@ pub(super) struct DrawLoop {
 }
 
 impl DrawLoop {
-    /// Returns whether there is a loop. While another thread has the lock, the answer is `true` in any
-    /// case.
     pub fn is_running() -> bool {
         DRAW_LOOP
             .try_lock()
             .is_none_or(|draw_loop| draw_loop.is_some())
     }
 
-    /// Starts the loop and the draw thread for this device. What another thread sets on the device
-    /// meanwhile may be lost.
+    /// What another thread sets on the device meanwhile may be lost.
     pub fn start(device: SharedDevice, back_buffer: BackBuffer) -> Result<(), StartError> {
         let _target = CallTarget::Direct3D.enter();
         let mut draw_loop = Self::lock();
@@ -95,8 +87,7 @@ impl DrawLoop {
         Ok(())
     }
 
-    /// Takes the lock of the loop. The device calls of this thread must go to Direct3D by now, because
-    /// one that asks the loop would wait for this lock forever.
+    /// This thread's device calls must already go to Direct3D, or one waits for this lock forever.
     fn lock() -> MutexGuard<'static, Option<Self>> {
         loop {
             if let Some(running) = DRAW_LOOP.try_lock() {
@@ -106,14 +97,8 @@ impl DrawLoop {
         }
     }
 
-    /// Runs `work` with the loop in place of a call of the game.
-    ///
-    /// Without a loop, or inside a call of ours, the call goes to Direct3D. The loop ends first if `work`
-    /// fails, if the game's thread makes the call for another device, or if another thread makes it for
-    /// something that the loop uses.
-    ///
-    /// The lock is released before `call_original` runs, because Direct3D may wait there for a thread
-    /// that waits for the lock.
+    /// Nested calls bypass the loop. Drop the lock before falling back to `call_original`,
+    /// since Direct3D may wait for a thread that needs the lock.
     #[inline(always)]
     pub fn with_loop<R>(
         subject: Subject,
@@ -135,7 +120,6 @@ impl DrawLoop {
         answer.unwrap_or_else(call_original)
     }
 
-    /// What [`with_loop`](Self::with_loop) does on the game's thread. Returns `None` if Direct3D answers.
     #[inline(always)]
     fn answer<R>(
         subject: Subject,
@@ -158,8 +142,6 @@ impl DrawLoop {
         }
     }
 
-    /// Ends the loop if it uses what a thread other than the game's makes a call for, but first gives the
-    /// game up to a second to unlock its buffers.
     #[cold]
     fn end_from_other_thread(subject: Subject, call: &'static str) {
         const UNLOCK_TIMEOUT: Duration = Duration::from_secs(1);
@@ -192,14 +174,11 @@ impl DrawLoop {
         }
     }
 
-    /// Runs `work` with the loop, or returns `None` if there is none. For work of the host, and for calls
-    /// of the game that never end the loop.
     pub fn try_with<R>(_: Game<'_>, work: impl FnOnce(&mut Self) -> R) -> Option<R> {
         let work = |draw_loop: &mut Self| Ok(Some(work(draw_loop)));
         Self::with_loop(Subject::Loop, "the host", work, || None)
     }
 
-    /// Lets the encoder write a method of the device into the command buffer.
     #[inline(always)]
     pub fn encode(
         device: *mut c_void,
@@ -227,8 +206,6 @@ impl DrawLoop {
         Self::with_loop(Subject::Loop, call, |_| Err(reason), || ());
     }
 
-    /// Hands the finished command buffer to the draw thread and goes on with an empty one. Waits
-    /// while the draw thread is too far behind.
     pub fn submit_frame(&mut self) -> Result<(), StopReason> {
         if FEATURE.is_closed() {
             return Err(StopReason::ShuttingDown);
@@ -254,7 +231,6 @@ impl DrawLoop {
         }
     }
 
-    /// Joins the draw thread, plays what it has left and gives the device the game's settings.
     #[cold]
     fn finish(self, call: &'static str, reason: StopReason) {
         let wait_start = Instant::now();

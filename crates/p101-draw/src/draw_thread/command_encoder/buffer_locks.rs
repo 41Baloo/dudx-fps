@@ -13,7 +13,6 @@ use windows::{
 };
 use zerocopy::IntoBytes;
 
-/// The part of a buffer that a lock asks for, in bytes, and its `D3DLOCK_…` flags.
 #[derive(Clone, Copy, Debug)]
 pub struct LockRange {
     pub offset: u32,
@@ -34,17 +33,14 @@ impl Display for LockRange {
     }
 }
 
-/// What the loop knows of a buffer.
 pub struct BufferInfo {
     pub is_index_buffer: bool,
     length: u32,
     is_readable: bool,
-    /// Where the bytes that were written since the last discard end.
     written_end: u32,
 }
 
 impl BufferInfo {
-    /// Returns `None` if the object is no buffer.
     pub fn from_object(object: &IUnknown) -> windows::core::Result<Option<Self>> {
         let (is_index_buffer, desc) = if let Ok(buffer) = object.cast::<IDirect3DVertexBuffer9>() {
             (false, buffer.desc()?)
@@ -61,8 +57,7 @@ impl BufferInfo {
         }))
     }
 
-    /// Records a lock and returns it as the draw thread will play it, or `None` if it lies outside the
-    /// buffer. Fails if the game may read what the range held before, or rely on it.
+    /// Readable buffers and read locks fail. `None` sends oversized writes to Direct3D.
     pub fn record_lock(&mut self, range: LockRange) -> Result<Option<LockRange>, EncodeError> {
         const PLAYED_FLAGS: u32 = (D3DLOCK_DISCARD | D3DLOCK_NOOVERWRITE) as u32;
         let length = self.length;
@@ -94,7 +89,7 @@ impl BufferInfo {
     }
 }
 
-/// The memory of the game's open locks. Each stays where it is while the game can write to it.
+/// Each lock's memory stays where it is while the game can write to it.
 #[derive(Default)]
 pub struct BufferLocks {
     locks: Vec<BufferLock>,
@@ -112,7 +107,6 @@ pub struct BufferLock {
 }
 
 impl BufferLocks {
-    /// Returns the memory for the bytes of this range.
     pub fn lock(&mut self, buffer: ObjectAddress, range: LockRange) -> *mut u8 {
         let mut memory = self.free_memory.pop().unwrap_or_default();
         let block_count = (range.size as usize).div_ceil(size_of::<u128>());
@@ -127,8 +121,7 @@ impl BufferLocks {
         start
     }
 
-    /// Closes the newest open lock of the buffer and returns whether there was one. When none is left
-    /// open, `finish` gets the buffer's locks in the order in which they were taken.
+    /// `false` if the buffer has no open lock. `finish` gets its locks once all are closed.
     pub fn unlock(&mut self, buffer: ObjectAddress, mut finish: impl FnMut(&BufferLock)) -> bool {
         let Self { locks, free_memory } = self;
         let of_buffer = |lock: &&mut BufferLock| lock.buffer == buffer && lock.is_open;
@@ -152,7 +145,6 @@ impl BufferLocks {
 }
 
 impl Drop for BufferLocks {
-    /// Never frees memory that the game may still write to.
     fn drop(&mut self) {
         if !self.locks.is_empty() {
             let count = self.locks.len();

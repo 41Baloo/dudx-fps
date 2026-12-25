@@ -9,8 +9,7 @@ use p101_engine::{Engine, abi::Body};
 use p101_hooks::{Game, Live};
 use std::mem;
 
-/// Our part on a figure that the game may drop while we wait. Dropping this leaves the count as it
-/// is, because the figure that holds it may be gone. Only a [`StrongPart`] can be taken off.
+/// Dropping it leaves the count as it is: the figure that holds the count may be gone.
 pub(super) struct PendingPart(WeakPtr<Body>);
 
 impl PendingPart {
@@ -25,12 +24,10 @@ impl PendingPart {
         Ok(Self(weak_body))
     }
 
-    /// Returns whether our part is the only pending one of a figure to which we have added one.
     pub fn is_last(game: Game<'_>, body: *mut Body) -> Result<bool, CutError> {
         Ok(game.read_field(&game.engine().figure_building.pending_parts, body)? == 1)
     }
 
-    /// Returns the figure, which may be gone.
     pub fn body(&self) -> *mut Body {
         self.0.object()
     }
@@ -39,7 +36,6 @@ impl PendingPart {
         self.0.is_dropped()
     }
 
-    /// Returns our part with the figure kept alive, or `None` if the game has dropped the figure.
     pub fn upgrade(self, game: Game<'_>) -> Option<StrongPart> {
         let engine = *game.engine();
         let body = self.0.upgrade()?;
@@ -55,8 +51,7 @@ impl PendingPart {
     }
 }
 
-/// Our part on a figure that we keep alive. Dropping it takes the part off the count, and the game
-/// does not go on with the figure.
+/// Dropping it takes the part off the count, and the game does not go on with the figure.
 pub(super) struct StrongPart {
     pub engine: Live<Engine>,
     /// Dropped before the figure, which holds the count.
@@ -69,8 +64,6 @@ impl StrongPart {
         self.body.object()
     }
 
-    /// Completes the part through the game's own function, which takes it off the count itself and
-    /// goes on with the figure.
     pub fn complete(self) {
         let complete_part = self
             .engine
@@ -80,8 +73,6 @@ impl StrongPart {
         unsafe { complete_part(self.body.object()) };
     }
 
-    /// Completes the part if the figure has changed meanwhile, so that the game rebuilds it.
-    /// Otherwise only takes it off the count.
     pub fn complete_if_changed(self, game: Game<'_>) {
         let needs_rebuild = &self.engine.figure_building.needs_rebuild;
         if CUT.run(|| Ok(game.read_field(needs_rebuild, self.body())? != 0)) {
@@ -89,15 +80,12 @@ impl StrongPart {
         }
     }
 
-    /// Takes the part off the count and returns the figure.
     pub fn remove(self) -> StrongPtr<Body> {
         drop(self.count);
         self.body
     }
 }
 
-/// One of the pending parts of a living figure, by the address of their count. Dropping it takes it
-/// off.
 struct CountedPart(*mut u32);
 
 impl Drop for CountedPart {

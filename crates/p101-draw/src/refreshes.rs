@@ -9,19 +9,15 @@ use windows::Win32::{
     System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency},
 };
 
-/// The refreshes of a monitor. The compositor takes a window's last frame when one begins.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Refreshes {
-    /// When one of them begins.
     pub start: Instant,
     pub interval: Duration,
 }
 
 impl Refreshes {
-    /// Returns the refreshes of the monitor that shows the window. The compositor knows only those
-    /// of one monitor, so if the window's has another rate, the start is a guess.
+    /// Estimates the start if compositor timing is missing or the refresh rates differ too much.
     pub fn of_window(window: HWND) -> Self {
-        /// The same in every frame, so that the refreshes stay evenly spaced.
         static GUESSED_START: LazyLock<Instant> = LazyLock::new(Instant::now);
         const FALLBACK_RATE: u32 = 60;
         let rate = window.refresh_rate().unwrap_or(FALLBACK_RATE);
@@ -60,8 +56,6 @@ impl Refreshes {
         })
     }
 
-    /// Returns the start of the first refresh that begins at `time` or later, or [`Self::start`] if
-    /// `time` is before it.
     pub fn first_after(&self, time: Instant) -> Instant {
         let passed = time.saturating_duration_since(self.start);
         let count = passed.div_duration_f64(self.interval).ceil();

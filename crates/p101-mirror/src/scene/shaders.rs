@@ -3,7 +3,6 @@ use hashbrown::HashMap;
 use p101_scene::stream::{Blob, BlobId};
 use std::sync::Arc;
 
-/// The shaders of the scene so far, or why the game has to draw with them.
 #[derive(Default)]
 pub(super) struct Shaders(HashMap<BlobId, Result<Arc<Shader>, FallbackReasons>>);
 

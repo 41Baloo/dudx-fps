@@ -2,7 +2,6 @@ use super::{StageTexture, Texture};
 use crate::abi::structs::structs;
 
 structs! {
-    /// The lights and the environment map that act on a mesh.
     EffectState {
         0x18 pub lights: *mut EffectLink,
         0x30 pub environment_map: *mut TextureEffect,
@@ -13,7 +12,6 @@ structs! {
         0x08 pub light: *mut Light,
     }
 
-    /// A light. [`ShadingLayout`](crate::ShadingLayout) has its attenuation or its direction.
     Light {
         0xa8 pub position: [f32; 3],
         0xe0 pub is_on: u8,
@@ -24,7 +22,6 @@ structs! {
         0x154 pub specular: [f32; 3],
     }
 
-    /// An environment map. [`ShadingLayout`](crate::ShadingLayout) has its projection.
     TextureEffect {
         0xe0 pub is_on: u8,
         0x198 pub texture: *mut Texture,

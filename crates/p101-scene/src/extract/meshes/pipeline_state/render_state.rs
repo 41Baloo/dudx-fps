@@ -5,8 +5,6 @@ use crate::{
 use p101_engine::abi::mesh::{AlphaProperty, FogProperty, PropertyState, StencilProperty};
 
 impl RenderState {
-    /// Reads the render state but for the sort key. A `shader_culling` replaces the culling mode of the
-    /// mesh.
     pub(super) fn from_properties(
         reader: &mut WatchedReader<'_>,
         properties: &PropertyState,
@@ -52,7 +50,6 @@ impl RenderState {
 }
 
 impl BlendFactor {
-    /// Returns the factor with this number in an [`AlphaProperty`].
     fn from_engine(number: u16) -> Result<Self, MeshFallback> {
         const FACTORS: [BlendFactor; 11] = {
             use BlendFactor::*;
@@ -76,8 +73,6 @@ impl BlendFactor {
 }
 
 impl CompareFunction {
-    /// Returns the comparison with this number in an [`AlphaProperty`] or a
-    /// [`DepthProperty`](p101_engine::abi::mesh::DepthProperty).
     fn from_engine(number: u16) -> Result<Self, MeshFallback> {
         const FUNCTIONS: [CompareFunction; 8] = {
             use CompareFunction::*;

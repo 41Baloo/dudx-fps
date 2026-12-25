@@ -1,4 +1,4 @@
-//! Code that uses the offsets which our structs and layouts write out.
+//! Code that uses our written-out offsets. If one moves, its signature here no longer matches.
 
 use crate::layout::*;
 

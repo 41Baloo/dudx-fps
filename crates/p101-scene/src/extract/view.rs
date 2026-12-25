@@ -7,7 +7,6 @@ use crate::{
 use p101_engine::abi::{Camera, Node, View};
 use p101_hooks::{Game, GameMemory, MemoryError};
 
-/// The game's call that draws the world.
 #[derive(Clone, Copy)]
 pub struct WorldViewCall {
     pub camera: *mut Camera,
@@ -15,7 +14,6 @@ pub struct WorldViewCall {
 }
 
 impl WorldViewCall {
-    /// Returns the call with these arguments, or `None` if it draws another view or has no camera or root.
     pub fn new(
         game: Game<'_>,
         view: *mut View,
@@ -60,7 +58,6 @@ impl WorldViewCall {
     }
 }
 
-/// The world's view as the game is about to draw it.
 pub(crate) struct WorldView {
     pub camera: stream::Camera,
     /// Wider than what the camera shows, see [`FrustumPlanes::wider_than_engine`].

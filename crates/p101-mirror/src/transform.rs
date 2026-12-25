@@ -1,7 +1,6 @@
 use glam::{Mat3, Mat4, Vec3};
 use p101_scene::stream;
 
-/// The three rows of a matrix from the space of a skin to the world.
 pub type SkinMatrix = [[f32; 4]; 3];
 
 /// A scale, a rotation and a translation, applied in this order.
@@ -23,7 +22,6 @@ impl Transform {
         Mat4::from_mat3_translation(self.rotation * self.scale, self.translation)
     }
 
-    /// Returns the transform that applies `child` first and then this one.
     pub(crate) fn compose(&self, child: &Self) -> Self {
         Self {
             rotation: self.rotation * child.rotation,
@@ -32,7 +30,7 @@ impl Transform {
         }
     }
 
-    /// Returns the transform that undoes this one. It is not finite if the scale is 0.
+    /// Returns a transform that is not finite if the scale is 0.
     pub(crate) fn inverse(&self) -> Self {
         let (rotation, scale) = (self.rotation.transpose(), 1. / self.scale);
         Self {
@@ -74,7 +72,7 @@ impl From<stream::Transform> for Transform {
     }
 }
 
-/// A sphere around what is drawn. The radius of an empty one is 0.
+/// The radius of an empty one is 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct BoundingSphere {
     pub center: Vec3,
@@ -89,8 +87,7 @@ impl BoundingSphere {
         self.center.is_finite() && self.radius.is_finite()
     }
 
-    /// Returns the sphere around both, by the engine's own steps so that it rounds alike. They take an
-    /// empty one as a point.
+    /// By the engine's own steps, so that it rounds alike. They take an empty sphere as a point.
     pub fn enclose(self, other: Self) -> Self {
         let to_self = self.center - other.center;
         let radius_difference = other.radius - self.radius;

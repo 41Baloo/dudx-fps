@@ -12,18 +12,13 @@ pub enum DeviceError {
     Direct3D(#[from] windows::core::Error),
 }
 
-/// A Direct3D object whose device allows concurrent access.
 #[derive(Clone)]
 pub struct SharedObject<T>(T);
 
 unsafe impl<T: Interface> Send for SharedObject<T> {}
 unsafe impl<T: Interface> Sync for SharedObject<T> {}
 
-/// A device that allows concurrent access.
-///
-/// A call through `Deref` goes through the device's vtable, so through our hooks and those of other
-/// add-ons, which are for the game's thread. The draw thread calls [`methods`](Self::methods),
-/// Direct3D's own.
+/// `Deref` goes through the vtable hooks. The draw thread uses [`methods`](Self::methods).
 #[derive(Clone)]
 pub struct SharedDevice {
     device: SharedObject<IDirect3DDevice9>,
@@ -49,8 +44,6 @@ impl SharedDevice {
         })
     }
 
-    /// Replaces the methods that the draw thread calls, which are otherwise those of the device's
-    /// vtable.
     pub(crate) fn with_methods(self, methods: &'static IDirect3DDevice9_Vtbl) -> Self {
         Self { methods, ..self }
     }
@@ -60,21 +53,17 @@ impl SharedDevice {
         unsafe { &*self.methods }
     }
 
-    /// Returns the focus window of the device.
     pub(crate) fn window(&self) -> HWND {
         self.window
     }
 
-    /// Returns how the swap chain presents. Asks through the device's vtable, which ends a running
-    /// draw loop unless the call is ours.
+    /// Asks through the device's vtable, which ends a running draw loop unless the call is ours.
     pub(crate) fn present_parameters(&self) -> windows::core::Result<D3DPRESENT_PARAMETERS> {
         let mut parameters = D3DPRESENT_PARAMETERS::default();
         unsafe { self.GetSwapChain(0)?.GetPresentParameters(&mut parameters) }?;
         Ok(parameters)
     }
 
-    /// Calls one of [`methods`](Self::methods) that gives out an object, such as a getter, and
-    /// returns the object, if any.
     pub(crate) fn get_object(
         &self,
         call: impl FnOnce(&IDirect3DDevice9_Vtbl, *mut c_void, *mut *mut c_void) -> HRESULT,
@@ -89,14 +78,12 @@ impl SharedDevice {
         Ok((!object.is_null()).then(|| unsafe { IUnknown::from_raw(object) }))
     }
 
-    /// Wraps an object that belongs to this device, so that other threads may use it too.
     pub(crate) fn share<T: Interface>(&self, object: T) -> SharedObject<T> {
         SharedObject(object)
     }
 }
 
 impl SharedObject<IUnknown> {
-    /// Returns another reference to the object, and how many it has now.
     pub(crate) fn clone_and_count(&self) -> (Self, u32) {
         let object = self.0.as_raw();
         let count = unsafe { (Interface::vtable(&self.0).AddRef)(object) };

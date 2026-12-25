@@ -2,18 +2,14 @@ use super::{cull::CullContext, members::GroupMembers, nodes::NodeTree};
 use crate::plan::FallbackReasons;
 use p101_scene::stream::{FigureVisibility, NodeId, NodeKind};
 
-/// What a group shows to a camera that sees everything.
 #[derive(Default)]
 pub(super) struct Visibility {
-    /// The root for which this was computed, or `None` if something has changed since.
     world_root: Option<NodeId>,
     pub shown: Vec<ShownNode>,
 }
 
-/// A mesh or particle system for us to draw, or any node that the game has to draw.
 pub(super) struct ShownNode {
     pub entry: usize,
-    /// Why the game has to draw it, or empty.
     pub reasons: FallbackReasons,
 }
 
@@ -22,10 +18,6 @@ impl Visibility {
         self.world_root = None;
     }
 
-    /// Lists what is shown below the world's root, if anything has changed.
-    ///
-    /// What we cannot draw is listed even if it is hidden itself, so that the game has it before it is
-    /// shown. Only a hidden part of a unit is left out, and is no reason to leave the unit to the game.
     pub fn update(&mut self, members: &GroupMembers, context: &CullContext<'_>) {
         let (tree, world_root) = (context.tree, context.frame.world_root);
         if self.world_root.replace(world_root) == Some(world_root) {
@@ -54,8 +46,6 @@ impl Visibility {
         }
     }
 
-    /// Returns for each member why the game has to draw it. A figure of unknown visibility goes to the
-    /// game together with the skins outside of it that use its bones.
     fn find_fallbacks(members: &GroupMembers, tree: &NodeTree) -> Vec<FallbackReasons> {
         let reasons = members.iter().enumerate().map(|(entry, member)| {
             let is_inside_unit = member.unit_entry != entry;

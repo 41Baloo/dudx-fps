@@ -16,8 +16,7 @@ use windows::{
     core::{Error, HRESULT, Interface, Result, implement},
 };
 
-/// A state block of ours, which a program gets for all settings while a loop runs. It stays usable after
-/// the loop has ended.
+/// A program gets it for all settings while a loop runs. It stays usable after the loop has ended.
 #[implement(IDirect3DStateBlock9)]
 pub struct SavedStateBlock {
     device: SharedDevice,
@@ -59,8 +58,7 @@ impl IDirect3DStateBlock9_Impl for SavedStateBlock_Impl {
     }
 }
 
-/// A state block of Direct3D's own, in a wrapper that ends the loop before the block is used. A program
-/// gets one without a loop, for a part of the settings, and from a recording.
+/// `Capture` and `Apply` stop the loop before using Direct3D's state block.
 #[implement(IDirect3DStateBlock9)]
 pub struct WrappedStateBlock {
     native: IDirect3DStateBlock9,
@@ -68,17 +66,13 @@ pub struct WrappedStateBlock {
     device: *mut c_void,
 }
 
-/// Only blocks of devices with our vtable are wrapped. Those were made with `D3DCREATE_MULTITHREADED`, so
-/// any thread may use their objects.
+/// Only blocks of devices with our vtable are wrapped, and those are `D3DCREATE_MULTITHREADED`.
 unsafe impl Send for WrappedStateBlock {}
 unsafe impl Sync for WrappedStateBlock {}
 
 impl WrappedStateBlock {
-    /// Wraps the state block that a call to Direct3D has made, if the device has our vtable. Returns the
-    /// result of that call.
-    ///
     /// # Safety
-    /// The device must be live. If the call succeeded, `block` must hold what it has made for the device.
+    /// The device must be live, and `block` must hold what the call made for it, if it succeeded.
     pub unsafe fn wrap(result: HRESULT, device: *mut c_void, block: *mut *mut c_void) -> HRESULT {
         let of_device = unsafe { IDirect3DDevice9::from_raw_borrowed(&device) };
         if result.is_ok() && of_device.is_some_and(DeviceVtable::has_method_of_ours) {

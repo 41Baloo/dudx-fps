@@ -1,5 +1,3 @@
-//! The steps of a frame, from the particles that the game completes to the split of the world.
-
 mod background;
 
 use super::{
@@ -24,7 +22,6 @@ use p101_engine::abi::Node;
 use p101_hooks::{Game, GameMemory};
 use std::{mem::replace, thread::Thread, time::Duration};
 
-/// The search for the particle systems in view, whose simulations the game completes before the update.
 #[derive(Clone, Copy)]
 struct ParticleSearch {
     frustum: FrustumPlanes,
@@ -32,7 +29,6 @@ struct ParticleSearch {
     timer: WorkTimer,
 }
 
-/// Reads the scene once a frame and sends what changed. Holds all that it remembers between frames.
 pub(crate) struct Extractor {
     clock: Clock,
     edits: EditQueue,
@@ -41,12 +37,9 @@ pub(crate) struct Extractor {
     pub meshes: MeshTracker,
     pub stream: StreamSender,
     mirror_thread: Thread,
-    /// In the order of their turns.
     background_tasks: [BackgroundTask; BackgroundTask::ALL.len()],
     particle_search: Option<ParticleSearch>,
-    /// The planes of the last frame until that is split, or the reason why the game draws the world.
     frame_to_split: Result<FrustumPlanes, WorldFallback>,
-    /// Earliest start of the next snapshot after a loss, on the `clock`.
     next_snapshot_at: Option<Duration>,
     pub lost_snapshots: u32,
     logged_errors: LoggedKinds<ExtractError>,
@@ -56,21 +49,18 @@ pub(crate) struct Extractor {
 unsafe impl Send for Extractor {}
 
 impl Extractor {
-    /// Time for the edits and for reading a new snapshot, from the start of the update or of
-    /// [`Self::begin_particle_search`]. The next update goes on with what is left.
+    /// From the start of the update or of [`Self::begin_particle_search`].
     const SNAPSHOT_BUDGET: Duration = Duration::from_micros(1500);
-    /// Time for the simulations that the game completes early, from the end of
-    /// [`Self::begin_particle_search`]. The game draws the systems that are left.
+    /// From the end of [`Self::begin_particle_search`].
     const PARTICLE_BUDGET: Duration = Duration::from_millis(1);
-    /// Time from the start of the update for all that a frame needs. The game draws a frame that takes
-    /// longer.
+    /// From the start of the update. The game draws a frame that takes longer.
     const FRAME_BUDGET: Duration = Duration::from_millis(4);
-    /// Time from the start of the update for reading changed animated meshes again and for the background
-    /// tasks.
+    /// From the start of the update.
     const BACKGROUND_BUDGET: Duration = Duration::from_micros(300);
-    /// Time that reading animated meshes again and the background tasks each get at least, even in a late update.
+    /// What rereading animated meshes and the background tasks each get even in a late update.
     const MIN_BACKGROUND_BUDGET: Duration = Duration::from_micros(100);
-    /// A snapshot that is lost within this time after its earliest start delays the next one by as much.
+    /// A snapshot that is lost within this time after its earliest start delays the next one by as
+    /// much.
     const SNAPSHOT_PAUSE: Duration = Duration::from_secs(5);
 
     pub fn new(
@@ -96,8 +86,6 @@ impl Extractor {
         }
     }
 
-    /// Starts the search for the particle systems in view. Applies the edits first, so that no system is missed.
-    /// If that fails, the game draws all particle systems.
     pub fn begin_particle_search(&mut self, game: Game<'_>, call: WorldViewCall) {
         self.particle_search = None;
         self.scene.particles.begin_frame();
@@ -136,8 +124,6 @@ impl Extractor {
         next
     }
 
-    /// Reads the scene and sends what changed, also if the game has to draw this frame. An error loses the
-    /// snapshot.
     pub fn update(&mut self, game: Game<'_>, call: WorldViewCall) {
         let timer = WorkTimer::start(self.clock);
         let updated = EditLock::read(game, |game| self.update_scene(game, timer, call));
@@ -154,7 +140,6 @@ impl Extractor {
         }
     }
 
-    /// Reads the scene and sends the frame, which the mirror plans while the background tasks run.
     fn update_scene(
         &mut self,
         game: GameMemory<'_>,
@@ -169,20 +154,17 @@ impl Extractor {
         Ok(self.run_background_tasks(game, timer)?)
     }
 
-    /// Sends the records so far and wakes the mirror.
     fn send_batch(&mut self) -> Result<(), ExtractError> {
         self.stream.flush()?;
         self.mirror_thread.unpark();
         Ok(())
     }
 
-    /// Returns whether all nodes of the snapshot were sent. Meshes may still wait.
+    /// Meshes may still wait.
     fn has_snapshot(&self) -> bool {
         self.stream.is_open() && self.scene.tree.complete_root().is_some()
     }
 
-    /// Starts a new snapshot if the stream needs one. Fails until the mirror is done with the last one and the
-    /// pause after a loss is over.
     fn start_snapshot_if_needed(&mut self) -> Result<(), WorldFallback> {
         self.notice_mirror_failure();
         if self.stream.is_open() {
@@ -198,7 +180,6 @@ impl Extractor {
         Ok(())
     }
 
-    /// Applies the edits and goes on reading an incomplete snapshot. Returns the root of a complete one.
     fn update_tree(
         &mut self,
         game: GameMemory<'_>,
@@ -223,8 +204,6 @@ impl Extractor {
         Ok(root.into())
     }
 
-    /// Sends what moved and asks for a plan. A late frame gets one too, because without it the next frame
-    /// is not split.
     fn send_frame(
         &mut self,
         game: GameMemory<'_>,
@@ -248,8 +227,6 @@ impl Extractor {
         Ok(())
     }
 
-    /// Sends what moved: nodes, poses, figures, animated meshes and particles. Ends at the first reason to
-    /// leave the frame to the game. The next frame reads anew what is left out.
     fn send_moving_parts(
         &mut self,
         game: GameMemory<'_>,
@@ -272,7 +249,6 @@ impl Extractor {
         UpdatePart::Particles.check(scene.send_particles(context, frustum))
     }
 
-    /// Applies what the draw thread found out, unless it is about another snapshot or draw loop.
     pub fn apply_ownership_changes(&mut self, ownership_changes: &OwnershipChanges) {
         let frame = &ownership_changes.frame;
         if self.has_snapshot()
@@ -283,10 +259,6 @@ impl Extractor {
         }
     }
 
-    /// Prepares the split of the frame that [`Self::update`] sent, once for each frame: returns all units to the game
-    /// if the draw loop is a new one, sorts in the new units, and collects the game subtrees. Returns the id of the
-    /// frame, or the reason why the game has to draw the whole world. Allocates nothing: `Units::to_world_split`
-    /// then copies the lists.
     pub fn prepare_split(
         &mut self,
         game: Game<'_>,
@@ -305,8 +277,6 @@ impl Extractor {
         })
     }
 
-    /// Runs `read` if no tracked node was edited since the edits were applied. An [`ExtractError`] loses the
-    /// snapshot.
     fn with_unedited_scene<T>(
         &mut self,
         game: Game<'_>,
@@ -328,16 +298,12 @@ impl Extractor {
         }
     }
 
-    /// Loses the snapshot if the mirror has failed.
     fn notice_mirror_failure(&mut self) {
         if self.stream.take_receiver_failure() && self.stream.is_open() {
             self.lose_snapshot(MirrorFailed.into());
         }
     }
 
-    /// Gives up the snapshot. The next one may start once the mirror is done with this one, and after a pause if
-    /// another was lost a moment ago. While a hook was replaced, a write to a buffer may have been missed, so
-    /// our copies no longer count.
     fn lose_snapshot(&mut self, error: ExtractError) {
         if let ExtractError::HookReplaced(_) = error {
             BufferCopies::forget_all();

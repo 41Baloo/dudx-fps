@@ -25,7 +25,6 @@ pub struct SignatureError {
     pub count: usize,
 }
 
-/// The instruction after a label in a signature.
 #[derive(Clone, Copy)]
 pub(crate) struct Mark {
     pub signature: Signature,
@@ -46,7 +45,6 @@ pub(super) struct Pattern {
     pub bytes: Vec<Option<u8>>,
     /// The longest run of fixed bytes.
     pub anchor: Vec<u8>,
-    /// Where the anchor begins.
     anchor_offset: usize,
 }
 
@@ -73,7 +71,6 @@ impl Pattern {
         }
     }
 
-    /// Returns where the pattern begins if it is around this anchor.
     pub fn match_around(&self, code: &[u8], anchor: usize) -> Option<usize> {
         let start = anchor.checked_sub(self.anchor_offset)?;
         let code = code.get(start..)?.get(..self.bytes.len())?;

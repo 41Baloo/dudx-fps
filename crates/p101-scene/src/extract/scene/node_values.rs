@@ -6,19 +6,16 @@ use p101_engine::abi::{Name, Node};
 use p101_hooks::{GameMemory, MemoryError};
 use thunderdome::Index;
 
-/// What the game changes about a node without an edit of the scene.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct NodeValues {
     pub name: *mut Name,
     pub is_hidden: bool,
-    /// The bound of a skin includes this bone ([`Node::SELECTIVE_UPDATE`]).
     pub is_in_skin_bounds: bool,
     /// `None` if the node is no billboard, or has a mode that does not turn.
     pub billboard_mode: Option<BillboardMode>,
     pub local: TransformBits,
 }
 
-/// Raw transform bits for exact comparisons.
 pub(super) type TransformBits = [u32; 13];
 
 impl NodeValues {
@@ -52,8 +49,7 @@ impl NodeValues {
         game.prefetch_field(&layout.local, node);
     }
 
-    /// Sends what differs from the old values. Without old ones the node is new to the mirror, which takes
-    /// it as shown and as no billboard, and has no transform for it.
+    /// `old` is `None` for a node new to the mirror, which takes it as shown and as no billboard.
     pub fn send_changes(&self, old: Option<&Self>, index: Index, stream: &mut StreamSender) {
         let node = NodeId::from(index);
         let (is_hidden, mode) = (self.is_hidden, self.billboard_mode);

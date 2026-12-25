@@ -4,7 +4,6 @@ use p101_hooks::testing::compile_shader;
 use std::{ffi::c_void, sync::LazyLock};
 use zerocopy::IntoBytes;
 
-/// Its registers are those of [`Fixture::game_registers`](super::Fixture).
 static VERTEX_SHADER: LazyLock<Vec<u8>> = LazyLock::new(|| {
     let text = "
         float4 g_MaterialDiffuse : register(c0);
@@ -62,9 +61,7 @@ impl TestGame {
     pub const DIRECTIONAL_LIGHT: u8 = 3;
     /// The default of `Warp_Amount`, which no mesh sets.
     pub const WARP: f32 = 0.1;
-    /// The access flags of a buffer that the game writes once.
     pub const STATIC_ACCESS: u8 = 0x12;
-    /// The access flags of a buffer that the game writes again and again.
     pub const DYNAMIC_ACCESS: u8 = 0x10;
     const INDEX_BUFFER: u32 = 0;
     const VERTEX_BUFFER: u32 = 1;
@@ -244,7 +241,6 @@ impl TestGame {
         texture
     }
 
-    /// Gives the texture a new address on the device, which nobody can read.
     pub fn replace_device_texture(texture: *mut Texture) {
         let address = new_object::<c_void>(0, 8).map_addr(|it| it | 1 << 63);
         (texture.get().data).edit(|data| data.device_texture = address);
@@ -311,7 +307,7 @@ impl TestGame {
         (0..24 * 6).map(byte).collect()
     }
 
-    /// Makes a buffer. A region is a start and a count, an element an offset and a format.
+    /// A region is a start and a count, an element an offset and a format.
     fn stream(
         &self,
         (kind, access): (u32, u8),
@@ -338,7 +334,6 @@ impl TestGame {
         stream
     }
 
-    /// The first submesh uses the second region of the indices, and the other way round.
     fn bind_streams(&self, mesh: &TestMesh) {
         const VERTEX: [(&str, u32); 3] = [("POSITION", 0), ("BLENDINDICES", 0), ("TEXCOORD", 1)];
         let mut streams: Vec<StreamBinding<'_>> = vec![
@@ -367,8 +362,6 @@ impl TestGame {
         });
     }
 
-    /// Writes new bytes, as many as before, and unlocks the buffer, as the game does. The buffer gets
-    /// new memory only if its system copy was freed.
     pub fn rewrite(&self, stream: *mut DataStream, bytes: &[u8]) {
         const WRITE_LOCK: u8 = 1 << 1;
         let copy = stream.get().system_copy;
@@ -413,8 +406,6 @@ impl TestGame {
         properties.alpha.get().flags & 1 != 0 || properties.material.get().alpha < 1.
     }
 
-    /// Gives a sorted mesh its rank as the game does before it first draws the mesh, and lowers the
-    /// rank of one that has become see-through.
     pub fn assign_rank(&self, mesh: &TestMesh) {
         let layout = &self.engine.extra_data;
         let (name, sort_key) = (&layout.name, &layout.integer);
@@ -428,7 +419,6 @@ impl TestGame {
         }
     }
 
-    /// Removes the rank, as the game does when it writes new sort settings to the mesh.
     pub fn remove_rank(&self, mesh: &TestMesh) {
         let name = &self.engine.extra_data.name;
         name.set(mesh.sort_key, self.intern("Other"));
@@ -445,7 +435,6 @@ impl TestGame {
         })
     }
 
-    /// A particle shares the texture map with its master, and the lights and most properties with the system.
     pub fn copy_mesh(&self, original: &TestMesh, system: MeshDrawState) -> TestMesh {
         let node: *mut [u8; Self::NODE_BYTES] = original.node.cast();
         let node: *mut Node = Self::copy(node).cast();

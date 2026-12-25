@@ -1,8 +1,6 @@
 use glam::IVec2;
 
-/// Which pixels of a picture are black instead of white, because the game is bright behind them.
 pub struct BlackPixels {
-    /// In row order.
     pub is_black: Vec<bool>,
     size: IVec2,
     blur_radius: usize,
@@ -18,8 +16,7 @@ impl BlackPixels {
         }
     }
 
-    /// Adapts to the background, given as `0xRRGGBB` in row order. Where it is of medium brightness, a pixel
-    /// keeps its color, so that it does not flicker. Returns whether any pixel has changed.
+    /// `background` is `0xRRGGBB`. Returns whether any pixel has changed.
     pub fn update(&mut self, background: &[u32]) -> bool {
         const BLACK_FROM: u32 = 160;
         const WHITE_BELOW: u32 = 135;
@@ -40,8 +37,6 @@ impl BlackPixels {
         has_changed
     }
 
-    /// Averages each value with its neighbors in the row. Returns the result transposed, so that a second call blurs
-    /// the columns.
     fn blur_rows(&self, values: &[u32], width: usize) -> Vec<u32> {
         let average = |neighbors: &[u32]| neighbors.iter().sum::<u32>() / neighbors.len() as u32;
         let near =

@@ -15,42 +15,31 @@ use windows::Win32::Foundation::STATUS_ACCESS_VIOLATION;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, thiserror::Error)]
 #[error("cannot access memory at {address}, exception {exception_code:#010x} (at {caller})")]
 pub struct MemoryError {
-    /// The place in our code that asked for the access.
     pub caller: &'static panic::Location<'static>,
     address: Address,
     exception_code: u32,
 }
 
-/// Reads and writes the game's memory. A bad address gives an error instead of a crash, and so does
-/// a field of a null object. A value may lie unaligned.
+/// A bad address or a field of a null object gives an error, not a crash. Values may lie unaligned.
 #[derive(Clone, Copy)]
 pub struct GameMemory<'a> {
-    /// The access that the running [`Self::batch`] is making, or `None` outside of one, where each
-    /// access has a fault handler of its own. Its `Cell`s keep the reader on its thread, which
-    /// [`Game`](crate::Game) and [`Walker`](crate::Walker) rely on.
+    /// Its `Cell`s keep the reader on its thread, which `Game` and `Walker` rely on.
     batch: Option<&'a BatchAccess>,
 }
 
-/// The access that a batch is making, for the error if it faults. Fences keep the compiler from moving
-/// the access away from its entry here.
 struct BatchAccess {
     caller: Cell<&'static panic::Location<'static>>,
     address: Cell<Address>,
 }
 
 impl<'a> GameMemory<'a> {
-    /// Returns a reader for code that has no [`Game`](crate::Game) or [`Walker`](crate::Walker) at
-    /// hand, on any thread.
-    ///
     /// # Safety
     /// Nobody may write what is read through the result while it is read.
     pub unsafe fn assume_unchanged() -> Self {
         Self { batch: None }
     }
 
-    /// Runs the closure once, with one fault handler for all its accesses, which is faster than one
-    /// for each. A fault ends the closure and leaks what it holds, so it may hold no lock and start no
-    /// thread scope. The error names the last access, even if the fault came from elsewhere.
+    /// A fault ends `work` and leaks what it holds, so it may hold no lock and no thread scope.
     #[track_caller]
     pub fn batch<T, E: From<MemoryError>>(
         self,
@@ -82,7 +71,6 @@ impl<'a> GameMemory<'a> {
         self.read_field_as(field, owner)
     }
 
-    /// Reads a field as another type of the same size.
     #[track_caller]
     pub fn read_field_as<T, V, U: Plain>(
         self,
@@ -94,8 +82,7 @@ impl<'a> GameMemory<'a> {
         self.read(address.cast())
     }
 
-    /// Returns the object of a `shared_ptr` or `weak_ptr` of the game without adding to its counts, or
-    /// `None` if the pointer is empty or the object is gone.
+    /// Returns `None` if the pointer is empty or the object is gone. Does not add to the counts.
     #[track_caller]
     pub fn read_shared<T, V: 'static>(
         self,
@@ -106,7 +93,6 @@ impl<'a> GameMemory<'a> {
         Ok(self.is_alive(&pointer)?.then_some(pointer.object))
     }
 
-    /// Returns whether a strong owner of the object remains.
     #[track_caller]
     pub fn is_alive<T>(self, pointer: &SharedPtr<T>) -> Result<bool, MemoryError> {
         let control = pointer.control;
@@ -132,7 +118,7 @@ impl<'a> GameMemory<'a> {
         self.read_field_as(slot, vtable).map(Address::new)
     }
 
-    /// Returns the child, or null if the slot is empty or past the end of the list.
+    /// Returns null if the slot is empty or past the end of the list.
     #[track_caller]
     pub fn read_child(self, children: &ChildArray, slot: u16) -> Result<*mut Node, MemoryError> {
         if slot < children.len {
@@ -146,12 +132,10 @@ impl<'a> GameMemory<'a> {
         self.prefetch(field.address_in(owner).unwrap_or_default());
     }
 
-    /// Has the processor load the pointer to the vtable, with which the object begins.
     pub fn prefetch_vtable<T>(self, object: *mut T) {
         self.prefetch(object.cast::<*mut Vtable<T>>());
     }
 
-    /// Has the processor load all cache lines of the value, also if it begins in the middle of one.
     pub fn prefetch<T>(self, at: *const T) {
         const CACHE_LINE: usize = 64;
         let prefetch_byte =
@@ -169,13 +153,13 @@ impl<'a> GameMemory<'a> {
         Ok(unsafe { value.assume_init() })
     }
 
-    /// Fills the slice, or only a part of it if a read faults.
+    /// A read that faults leaves the slice partly filled.
     #[track_caller]
     pub fn read_slice<T: Plain>(self, first: *const T, into: &mut [T]) -> Result<(), MemoryError> {
         self.copy(first, into.as_mut_ptr(), into.len())
     }
 
-    /// Appends the values, or none if a read faults.
+    /// Appends nothing if a read faults.
     #[track_caller]
     pub fn read_to_vec<T: Plain>(
         self,
@@ -225,12 +209,9 @@ impl<'a> GameMemory<'a> {
         unsafe { self.access(from, || from.copy_to_nonoverlapping(into.cast(), bytes)) }
     }
 
-    /// Runs the code that touches this address, and no other memory of the game, and returns its
-    /// result.
-    ///
     /// # Safety
-    /// The code may not panic. A fault leaks what it holds, so it may hold no lock and start no thread
-    /// scope.
+    /// `touch` may touch no other memory of the game and may not panic. A fault leaks what it
+    /// holds, so it may hold no lock and start no thread scope.
     #[track_caller]
     pub(crate) unsafe fn access<T, R>(
         self,
@@ -259,12 +240,10 @@ impl<'a> GameMemory<'a> {
     }
 }
 
-/// Runs code that touches the game's memory and returns the exception code if it faults. A fault on
-/// a guard page also requests shutdown, because the page is then no longer guarded.
+/// The error is the exception code of the fault.
 ///
 /// # Safety
-/// Nobody may write what the code reads while it does. It may not panic. A fault leaks what it holds,
-/// so it may hold no lock and start no thread scope.
+/// As for [`GameMemory::access`], and nobody may write what the code reads meanwhile.
 unsafe fn catch_fault<T>(touch: impl FnMut() -> T) -> Result<T, u32> {
     microseh::try_seh(touch).map_err(|fault| {
         if fault.code() == microseh::ExceptionCode::GuardPage {

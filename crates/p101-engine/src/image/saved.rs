@@ -15,8 +15,7 @@ impl Image {
         newest.expect("the folder holds an image of the client")
     }
 
-    /// Loads all images, the oldest first. They have the base zero, so that addresses in them are
-    /// RVAs.
+    /// The oldest first. Their base is zero, so that addresses in them are RVAs.
     #[cfg(test)]
     pub(crate) fn all_saved() -> Vec<Self> {
         let mut images: Vec<_> = Self::load().collect();
@@ -37,7 +36,6 @@ impl Image {
         })
     }
 
-    /// Returns the path itself, or for a folder all images of the client in it and below it.
     fn find_files(path: &Path) -> Vec<PathBuf> {
         let Ok(entries) = path.read_dir() else {
             return vec![path.to_owned()];
@@ -51,14 +49,12 @@ impl Image {
         wanted.flat_map(|path| Self::find_files(&path)).collect()
     }
 
-    /// Moves the image to where its bytes are, so that a test can call its code.
     pub fn rebase_and_leak(mut self) -> &'static Self {
         let base = self.bytes.as_mut_ptr().expose_provenance() as u64;
         self.rebase(base);
         Box::leak(Box::new(self))
     }
 
-    /// Changes the base and all pointers in the image that count from it.
     pub fn rebase(&mut self, base: u64) {
         let old_addresses = self.base..self.address(self.size());
         for section in self.sections.iter().filter(|s| s.kind != SectionKind::Code) {

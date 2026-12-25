@@ -1,5 +1,3 @@
-//! The tree of nodes, its checks against the game, and what the engine's cull reaches in it.
-
 mod bones;
 mod cull;
 mod place;
@@ -17,31 +15,23 @@ use p101_hooks::{Address, ClassCache, GameMemory};
 use std::{cmp::Ordering, collections::VecDeque, iter::successors};
 use thunderdome::Index;
 
-/// Our copy of the game's scene: one [`TrackedNode`] for each node of the world.
 pub(crate) struct SceneTree {
     classes: ClassCache<NodeClass>,
     pub(super) nodes: RoundRobinArena<TrackedNode>,
     by_address: HashMap<Address, Index>,
     pub(super) root: Option<Index>,
-    /// New nodes whose children are being read, each below the one before it.
     pub(super) new_parents: Vec<Index>,
-    /// Nodes whose children were edited, to be searched for new ones after the new parents.
     pub(super) edited_parents: VecDeque<Index>,
-    /// The node that was detached last. Its next sibling is the one detached before it.
+    /// The node that was detached last.
     pub(super) first_detached: Option<Index>,
-    /// Roots of all figures, with or without a game object.
     pub figures: Vec<Index>,
-    /// The number of the current update.
     pub update_count: u32,
-    /// The current round of checks. What it has checked is not checked again until the game may have
-    /// run.
     check_round: u32,
 }
 
 impl SceneTree {
     pub const MAX_NODES: usize = 1 << 18;
     pub(super) const MAX_EDITED_PARENTS: usize = 1 << 14;
-    /// Longest path from the root to a node.
     pub const MAX_DEPTH: usize = 1 << 8;
 
     pub(super) fn new() -> Self {
@@ -97,18 +87,15 @@ impl SceneTree {
         index.filter(|&index| NodeId::from(index) == node)
     }
 
-    /// Returns the root once the whole scene has been read.
     pub fn complete_root(&self) -> Option<Index> {
         self.root.filter(|&root| self.nodes[root].is_complete())
     }
 
-    /// Returns whether a node above the mesh is not complete yet. `false` for a mesh that has left the tree.
     pub fn is_in_incomplete_subtree(&self, mesh: Index) -> bool {
         let is_unread = |index| !self.nodes[index].is_complete();
         self.nodes.contains(mesh) && self.with_ancestors(mesh).any(is_unread)
     }
 
-    /// Reads a node that is not in the tree and adds it.
     pub(super) fn insert(
         &mut self,
         game: GameMemory<'_>,
@@ -181,7 +168,6 @@ impl SceneTree {
         })
     }
 
-    /// Makes the node the first child of its parent.
     fn link(&mut self, index: Index, parent: Index) {
         let parent = &mut self.nodes[parent];
         parent.child_count += 1;
@@ -192,7 +178,6 @@ impl SceneTree {
         self.nodes[index].next_sibling = next;
     }
 
-    /// Takes the node out of the tree. It is removed with all below it in this or a later update.
     pub(super) fn detach(&mut self, index: Index) {
         if self.root == Some(index) {
             self.root = None;
@@ -218,7 +203,6 @@ impl SceneTree {
         }
     }
 
-    /// Yields the node itself and then its ancestors up to the root.
     pub(super) fn with_ancestors(&self, index: Index) -> impl Iterator<Item = Index> {
         successors(Some(index), |&index| self.nodes[index].parent())
     }
@@ -239,13 +223,11 @@ impl SceneTree {
         child.is_some_and(|child| self.nodes[child].place == Some(place))
     }
 
-    /// Returns the next node below the root in a walk that takes parents before their children.
     pub(super) fn next_in_subtree(&self, root: Index, index: Index) -> Option<Index> {
         let child = self.nodes[index].first_child;
         child.or_else(|| self.next_after_subtree(root, index))
     }
 
-    /// Like [`Self::next_in_subtree`], but leaves out what is below the node.
     pub(super) fn next_after_subtree(&self, root: Index, index: Index) -> Option<Index> {
         let mut done = index;
         while done != root {
@@ -258,7 +240,7 @@ impl SceneTree {
         None
     }
 
-    /// Compares the places of two nodes in the scene, of which neither is above the other.
+    /// Neither of the two nodes may be above the other.
     pub(super) fn scene_order(&self, mut a: Place, mut b: Place) -> Ordering {
         while a.parent != b.parent {
             let [above_a, above_b] = [a, b].map(|place| &self.nodes[place.parent]);

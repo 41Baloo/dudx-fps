@@ -3,8 +3,7 @@ use glam::{Mat3, Quat};
 use p101_scene::stream::BillboardMode;
 
 impl Camera {
-    /// Rotates a billboard's world transform to face this camera, in the same steps as the engine. The
-    /// rotation need not be orthonormal, so its product with its transpose does not cancel out.
+    /// Keeps the engine's steps: the rotation need not be orthonormal, so nothing cancels out.
     pub(super) fn orient_billboard(
         &self,
         mode: BillboardMode,

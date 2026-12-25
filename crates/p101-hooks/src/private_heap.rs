@@ -11,13 +11,9 @@ use windows::Win32::{
     },
 };
 
-/// An allocator with a Windows heap of its own, so that our allocations never wait for the lock of
-/// the game's heap. If Windows cannot create it, the allocator uses the game's.
 pub struct PrivateHeap;
 
 impl PrivateHeap {
-    /// What `HeapAlloc` aligns to. A block with a larger alignment begins with padding, whose last word
-    /// points to the start that `HeapFree` needs.
     const HEAP_ALIGN: usize = 16;
 
     fn handle() -> HANDLE {

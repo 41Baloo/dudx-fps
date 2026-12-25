@@ -5,7 +5,6 @@ use windows::Win32::System::Memory::{
     PAGE_EXECUTE_READ, PAGE_PROTECTION_FLAGS, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY,
 };
 
-/// Why the engine was not found in the client.
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
     #[error("cannot query the client's pages: {0}")]
@@ -21,11 +20,9 @@ pub enum EngineError {
 }
 
 impl Live<Engine> {
-    /// Keeps the engine for the life of the process.
-    ///
     /// # Safety
-    /// Nothing may have hooked the client yet, and nobody may change its code or the protection of
-    /// its pages while this runs. The client must use what is found as our types and hooks expect.
+    /// The client must be unhooked and match our types and calling conventions.
+    /// Keep its code, read-only data and page protections unchanged during the scan.
     pub unsafe fn find_in_client() -> Result<Self, EngineError> {
         let client = LoadedModule::program();
         tracing::info!("start: client at {}", client.base());
@@ -38,28 +35,23 @@ impl Live<Engine> {
     }
 }
 
-/// The engine of this process.
 static ENGINE: OnceLock<Live<Engine>> = OnceLock::new();
 
 impl Game<'_> {
-    /// Registers the engine, before any hook is installed. Only the first call has an effect.
+    /// Call it before any hook is installed.
     pub fn set_engine(engine: Live<Engine>) {
         let _ = ENGINE.set(engine);
     }
 }
 
 impl GameMemory<'_> {
-    /// Returns the engine of this process.
-    ///
-    /// # Panics
-    /// If [`Game::set_engine`] was not called.
     pub fn engine(self) -> &'static Live<Engine> {
         ENGINE.get().expect("the engine is set before the hooks")
     }
 }
 
 impl LoadedModule {
-    /// Copies the image, with zeros in place of the pages that can be written.
+    /// Pages that can be written are copied as zeros.
     ///
     /// # Safety
     /// Nobody may change the other pages, or the protection of any page, while this runs.

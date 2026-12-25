@@ -21,7 +21,6 @@ use resource_cache::ResourceCache;
 use slot_table::SlotTable;
 use upload_batch::UploadBatch;
 
-/// What our draws need on the device: buffers, shaders, textures and vertex declarations.
 pub struct DrawResources {
     device: SharedDevice,
     /// By the index of the node.
@@ -42,14 +41,11 @@ impl DrawResources {
         }
     }
 
-    /// Drops all that is kept by an ID of the last epoch.
     pub fn forget_scene(&mut self) {
         self.meshes = SlotTable::default();
         self.pipeline_states = PipelineStateCache::default();
     }
 
-    /// Drops what is out of use, and the errors of Direct3D, so that we try again. What only lies
-    /// out of view stays and need not be created again.
     pub fn sweep(&mut self, plan: &FramePlan) {
         self.meshes.retain(|slot, key, gpu_mesh| {
             let geometry = plan.geometry(slot);
@@ -60,8 +56,6 @@ impl DrawResources {
         self.declarations.remove_unused();
     }
 
-    /// Returns the pipeline state and the mesh that a draw needs, or the reason why we cannot draw
-    /// it.
     pub fn find(
         &self,
         draw: &PlannedDraw<'_>,
@@ -75,17 +69,12 @@ impl DrawResources {
         self.meshes.get(key.mesh.index(), |source| source == key)
     }
 
-    /// Returns whether the device has all that the draw needs. Always `false` for particle quads,
-    /// which have no submeshes and get new vertices with each plan.
+    /// `false` for particle quads, which get new vertices with each plan.
     pub fn is_ready(&self, draw: &PlannedDraw<'_>) -> bool {
         !draw.geometry().submeshes.is_empty() && self.find(draw).is_ok()
     }
 
-    /// Creates what draws lack. `pending_draws` begins with those of our units, so that their quads
-    /// find room.
-    ///
-    /// What the game's units lack waits for the next frame once there is no time left or the batch
-    /// is full. Quads do not wait once their pipeline state exists, because each plan has new ones.
+    /// `pending_draws` must begin with those of our units, so that their quads find room.
     pub fn create_missing(
         &mut self,
         pending_draws: &[PendingDraw<'_>],
@@ -103,8 +92,6 @@ impl DrawResources {
         self.quads.upload(&self.device, &mut self.meshes);
     }
 
-    /// Creates the pipeline state that a draw lacks and queues its mesh, as far as `may_create`
-    /// allows.
     fn create_for(
         &mut self,
         draw: &PlannedDraw<'_>,

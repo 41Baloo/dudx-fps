@@ -2,10 +2,9 @@ use super::game_window::GameWindow;
 use glam::{IVec2, Vec2};
 use serde::{Deserialize, Serialize};
 
-/// Where a window lies in the game's window, and how much the player has enlarged it.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub struct Placement {
-    /// As a share of the free space: 0 is at the left or top edge, 1 at the right or bottom one.
+    /// A share of the free space: 0 is the left or top edge, 1 the right or bottom one.
     position: Vec2,
     pub scale: f32,
 }
@@ -30,20 +29,17 @@ impl Placement {
         }
     }
 
-    /// Takes the next larger scale, or the smallest after the largest.
     pub fn use_next_scale(&mut self) {
         let larger = Self::SCALES.into_iter().find(|&scale| scale > self.scale);
         self.scale = larger.unwrap_or(Self::SCALES[0]);
     }
 
-    /// Moves a window of this size to the place in the game's window that is nearest to this corner.
     pub fn move_to(&mut self, corner: IVec2, game_window: &GameWindow, size: IVec2) {
         let free = (game_window.area_size - size).max(IVec2::ONE);
         let position = (corner - game_window.area_corner).as_vec2() / free.as_vec2();
         self.position = position.clamp(Vec2::ZERO, Vec2::ONE);
     }
 
-    /// Returns the upper left corner of a window of this size on the screen.
     pub fn corner(self, game_window: &GameWindow, size: IVec2) -> IVec2 {
         let free = (game_window.area_size - size).max(IVec2::ZERO);
         game_window.area_corner + (self.position * free.as_vec2()).round().as_ivec2()

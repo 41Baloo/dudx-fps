@@ -5,17 +5,13 @@ use glam::Mat4;
 use std::ops::Range;
 use zerocopy::little_endian::F32;
 
-/// The registers of a shader of the engine that depend on the camera. With them the draw thread
-/// replaces the camera in the engine's own draws when it moves a frame on.
 pub struct CameraRegisters {
     constants: Vec<(Range<u32>, CameraConstant)>,
-    /// The registers of the draw's world matrix. `None` only if no constant needs it.
     world: Option<Range<usize>>,
 }
 
 impl CameraRegisters {
-    /// Returns `None` if the camera cannot be replaced in this shader: a vertex shader has to read it
-    /// in ways that we know, a pixel shader must not read it at all.
+    /// A vertex shader must have recognized camera constants. A pixel shader must have none.
     pub fn parse(bytes: &[u8]) -> Option<Self> {
         let table = ConstantTable::parse(bytes)?;
         let mut constants = vec![];
@@ -36,11 +32,8 @@ impl CameraRegisters {
         Some(Self { constants, world })
     }
 
-    /// Calls `set` for each constant that depends on the camera, with its first register and its values
-    /// for the camera of `matrices`.
-    ///
-    /// `values` are all registers as the engine set them. Returns `None` if a result is not finite.
-    /// What `set` got until then is not complete.
+    /// Calls `set` with the first register and the values of each constant. `values` are all
+    /// registers as the engine set them. `None` if a result is not finite: `set` got only some.
     pub fn write(
         &self,
         matrices: &CameraMatrices,

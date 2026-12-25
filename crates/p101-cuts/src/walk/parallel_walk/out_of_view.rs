@@ -1,5 +1,3 @@
-//! The figures outside the view, which miss three walks in four.
-
 use crate::{
     cut::{Cut, CutError},
     frame_counter::FrameCounter,
@@ -15,11 +13,6 @@ static CUT: Cut = Cut::new("figures out of view");
 pub(super) struct OutOfView;
 
 impl OutOfView {
-    /// Takes out the figures that miss this walk. The player's figure or the one that carries it
-    /// stays. So does a figure whose update was forced, that was not queued in the last frame and
-    /// so may be new, whose turn it is, or that cannot be read. All stay while the view or the
-    /// player is unknown, or if the root is moved, turned or scaled, because the positions of the
-    /// figures are relative to it.
     pub fn remove_from(
         figures: &mut Vec<*mut Node>,
         game: Game<'_>,
@@ -48,8 +41,6 @@ impl OutOfView {
         });
     }
 
-    /// Returns a frustum somewhat wider than that of the camera with which the game is about to
-    /// draw, or `None` in a cutscene and for a camera that sees nothing.
     fn frustum(game: Game<'_>) -> Result<Option<FrustumPlanes>, MemoryError> {
         let engine = game.engine();
         let client = game.client()?;
@@ -64,9 +55,7 @@ impl OutOfView {
         Ok(FrustumPlanes::wider_than_engine(&camera))
     }
 
-    /// Returns whether the figure is out of view, both where its last walk placed it and at its new
-    /// position. There it may face any way, with a radius to spare. Always `false` for a figure
-    /// without a bound or with a new scale.
+    /// Tests both where the last walk placed the figure and where it is now.
     fn is_out_of_view(
         game: GameMemory<'_>,
         figure: *mut Node,

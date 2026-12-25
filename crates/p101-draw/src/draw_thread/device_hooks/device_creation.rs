@@ -57,8 +57,6 @@ pub unsafe fn hook_device_creation(factory: *mut c_void) {
     });
 }
 
-/// # Safety
-/// As for the original.
 unsafe extern "system-unwind" fn create_device(
     factory: *mut c_void,
     adapter: u32,
@@ -97,8 +95,6 @@ fn hook_device(device: &IDirect3DDevice9) -> Result<(), DeviceHookError> {
     Ok(DeviceVtable::install(&SharedDevice::new(device.clone())?)?)
 }
 
-/// An overlay's thread may make a device for the game's window too.
-///
 /// # Safety
 /// The parameters must be null or readable.
 unsafe fn is_of_game(window: HWND, parameters: *const D3DPRESENT_PARAMETERS) -> bool {

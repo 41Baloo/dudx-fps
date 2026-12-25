@@ -25,7 +25,7 @@ static WATERMARK_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static LEFT_PRESSED_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static IS_RIGHT_PRESSED: AtomicBool = AtomicBool::new(false);
 
-/// The points are the cursor's place on the screen.
+/// The points are in pixels of the screen.
 pub enum MouseEvent {
     LeftPress(IVec2),
     LeftRelease(IVec2),
@@ -35,7 +35,7 @@ pub enum MouseEvent {
 }
 
 impl MouseEvent {
-    /// Call it on the window's thread in each update, or Windows takes the window for hung after five seconds.
+    /// Call it on the window's thread in each update, or Windows takes the window for hung.
     pub fn next(window: HWND) -> Option<Self> {
         let mut message = MSG::default();
         while unsafe { PeekMessageW(&mut message, Some(window), 0, 0, PM_REMOVE) }.as_bool() {

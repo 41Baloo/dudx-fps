@@ -84,7 +84,7 @@ impl Display for LoadedModule {
     }
 }
 
-/// The folder is left out, because it may hold the user's name and a player publishes the log.
+/// Shown without the folder, which may hold the user's name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FunctionAddress(pub Address);
 

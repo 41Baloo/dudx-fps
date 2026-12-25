@@ -7,10 +7,9 @@ use hashbrown::HashMap;
 use p101_mirror::plan::{CameraMatrices, CameraRegisters, FramePlan};
 use zerocopy::transmute_ref;
 
-/// Encodes the engine's draws of the world's view for another camera.
 #[derive(Default)]
 pub(super) struct CameraDrawEncoder {
-    /// The registers in which a shader keeps the camera. `None` if its code does not tell them.
+    /// `None` if the shader's code does not tell them.
     registers: HashMap<ObjectAddress, Option<CameraRegisters>>,
 }
 
@@ -19,10 +18,7 @@ impl CameraDrawEncoder {
         self.registers.remove(&object);
     }
 
-    /// Returns for each of the engine's draws in the world's view the calls that draw it with the
-    /// camera of `moved_plan`, or `None` if one of them cannot be drawn so. Plays nothing.
-    ///
-    /// The sky keeps its distance from the camera, so it only takes the rotation of the moved one.
+    /// `None` if one of the engine's draws cannot be drawn with the camera of `moved_plan`.
     pub fn encode(
         &mut self,
         commands: &CommandBuffer,
@@ -55,7 +51,6 @@ impl CameraDrawEncoder {
         None
     }
 
-    /// Returns the calls of one draw: the camera's registers, the draw, and the registers as they were.
     fn encode_draw(
         &mut self,
         draw: &Command<'_>,

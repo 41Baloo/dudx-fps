@@ -59,7 +59,6 @@ impl FrameHooks {
         Decision::Forward(())
     }
 
-    /// Whichever thread calls the limiter is the game's, and from here on it is known as such.
     fn before_limit_frame_rate(client: *mut Client) -> Decision<Option<HWND>, ()> {
         let end_frame = |game: Game<'_>| {
             Self::on_frame_end(game);

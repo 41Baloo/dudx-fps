@@ -6,30 +6,22 @@ use crate::{cut::CutError, engine_tree::EngineTree};
 use p101_engine::abi::Node;
 use p101_hooks::{Game, MemoryError};
 
-/// A node of the figure. [`SkeletonScan::propagate_usage`] completes `subtree_size` and
-/// `is_unused`.
 struct ScannedNode {
     node: *mut Node,
-    /// The index of its parent, `None` for the figure itself.
     parent_index: Option<usize>,
-    /// Nodes in its subtree, itself included.
     subtree_size: usize,
-    /// The nearest node that hides it, itself or one above it, `None` if nothing does.
     hidden_by: Option<*mut Node>,
     is_unused: bool,
 }
 
-/// A hidden subtree of a figure that no mesh, particle system or other object needs.
 pub(super) struct UnusedSkeleton {
     pub root: *mut Node,
-    /// The root itself or a node above it.
     pub hidden_by: *mut Node,
 }
 
-/// Finds the unused skeletons of a figure.
 #[derive(Default)]
 pub(super) struct SkeletonScan {
-    /// The nodes of the figure, each after its parent.
+    /// Each node after its parent.
     scanned: Vec<ScannedNode>,
     used_nodes: UsedNodes,
     children: Vec<*mut Node>,
@@ -38,8 +30,7 @@ pub(super) struct SkeletonScan {
 impl SkeletonScan {
     const MAX_NODES: usize = 4096;
     const MAX_CONTROLLERS: usize = 16;
-    /// Nodes of the smallest subtree that can count as unused. The game keeps pointers to smaller
-    /// hidden ones.
+    /// The game keeps pointers to smaller hidden subtrees, so those never count as unused.
     const MIN_NODES: usize = 8;
 
     pub fn nodes(&self) -> impl Iterator<Item = *mut Node> {
@@ -58,8 +49,6 @@ impl SkeletonScan {
         })
     }
 
-    /// Scans a figure, which has to be a child of the world's root. After an error [`Self::nodes`]
-    /// returns those found so far.
     pub fn run(
         &mut self,
         game: Game<'_>,
@@ -78,7 +67,6 @@ impl SkeletonScan {
         Ok(())
     }
 
-    /// Adds a child of `parent`, whose index in the scan is `None` if it is the world's root.
     fn add(
         &mut self,
         game: Game<'_>,
@@ -102,9 +90,6 @@ impl SkeletonScan {
         Ok(())
     }
 
-    /// Reads a node and adds its children to the scan. If it is a mesh or a particle system, marks
-    /// the nodes that it uses. Until [`Self::propagate_usage`], `is_unused` only says that the node
-    /// itself allows it.
     fn scan_node(&mut self, game: Game<'_>, index: usize) -> Result<(), CutError> {
         let scanned = &mut self.scanned[index];
         let node = scanned.node;
@@ -124,8 +109,6 @@ impl SkeletonScan {
         }
     }
 
-    /// Returns whether only the parent holds the node, and a walk through this one node would
-    /// change nothing visible.
     fn is_plain(game: Game<'_>, node: *mut Node) -> Result<bool, MemoryError> {
         let engine = game.engine();
         let layout = &engine.node;
@@ -158,8 +141,6 @@ impl SkeletonScan {
         Ok(())
     }
 
-    /// Adds up the nodes of each subtree, and marks a node as used if something needs it or a node
-    /// below it.
     fn propagate_usage(&mut self) {
         let mut rest = self.scanned.as_mut_slice();
         while let [before @ .., scanned] = rest {

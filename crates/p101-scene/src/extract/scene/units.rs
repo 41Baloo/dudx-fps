@@ -1,5 +1,3 @@
-//! Which units we draw and which the game. [`world_split`](crate::world_split) tells how one changes hands.
-
 use super::{ChildScan, Place, SceneTracker, SceneTree, game_units::GameUnits};
 use crate::{
     extract::{ExtractError, round_robin::RoundRobin},
@@ -10,20 +8,16 @@ use p101_engine::abi::Node;
 use std::{collections::VecDeque, iter::successors};
 use thunderdome::Index;
 
-/// Where a node stands relative to the units, each of which is drawn whole by us or by the game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Role {
     /// A plain node with units below it, or a node that draws nothing.
     AboveUnits,
     Unit {
-        /// Place in the list of our units, or `None` for a unit of the game.
         our_position: Option<u16>,
         /// Draws before this frame no longer verify the unit.
         changed_frame: u64,
     },
-    /// A node below a unit.
     Member {
-        /// The last frame in which the draws of this mesh were verified.
         verified_frame: Option<u64>,
     },
 }
@@ -51,11 +45,9 @@ impl Role {
     }
 }
 
-/// Which units are ours and which the game's.
 pub(crate) struct Units {
-    /// The draw loop that our units were verified for.
     pub loop_id: u32,
-    /// The number of the next frame, or during an update of its frame. Changes made now arrive with it.
+    /// Advances when the frame record is queued, before background work.
     pub next_frame: u64,
     ours: RoundRobin<Index>,
     pub game_units: GameUnits,
@@ -63,7 +55,6 @@ pub(crate) struct Units {
 
 impl Units {
     pub const MAX_UNITS: usize = 1 << 15;
-    /// New units that get their place in the scene order in one frame.
     pub const MAX_SORTED_PER_FRAME: usize = 1 << 10;
 
     pub(super) fn new() -> Self {
@@ -80,7 +71,6 @@ impl Units {
         self.game_units.clear();
     }
 
-    /// Returns the number of the last frame that was sent.
     pub fn last_frame(&self) -> u64 {
         self.next_frame - 1
     }
@@ -89,7 +79,6 @@ impl Units {
         &self.ours
     }
 
-    /// Copies our units and the game subtrees, for a frame that was just split.
     pub fn to_world_split(&self, frame: FrameId) -> WorldSplit {
         WorldSplit {
             frame,
@@ -98,12 +87,10 @@ impl Units {
         }
     }
 
-    /// Returns the next of our units in turn, or `None` if there are none.
     pub(super) fn next_our_unit(&mut self) -> Option<Index> {
         self.ours.next_index().map(|position| self.ours[position])
     }
 
-    /// Adds a new unit, which the game draws until it is verified.
     pub(super) fn add(
         &mut self,
         tree: &SceneTree,
@@ -117,7 +104,6 @@ impl Units {
         Ok(())
     }
 
-    /// Forgets a node that was just removed from the tree, if it was a unit.
     pub(super) fn remove(&mut self, tree: &mut SceneTree, role: Role) {
         if let Role::Unit { our_position, .. } = role {
             match our_position {
@@ -136,7 +122,6 @@ impl Units {
 }
 
 impl SceneTracker {
-    /// Returns the id of a mesh that the game draws, or `None` if we cannot draw its unit.
     pub fn draw_id(&self, mesh: *mut Node) -> Option<DrawId> {
         let Some(mesh) = self.tree.find(mesh) else {
             return self.particles.draw_id(mesh);
@@ -156,8 +141,6 @@ impl SceneTracker {
         }
     }
 
-    /// Gives all units back to the game if the draw loop is another one, whose draws count from the last
-    /// frame on.
     pub fn set_loop(&mut self, loop_id: u32) {
         if std::mem::replace(&mut self.units.loop_id, loop_id) != loop_id
             && let Some(root) = self.tree.root
@@ -166,7 +149,6 @@ impl SceneTracker {
         }
     }
 
-    /// Takes over what the draw thread found out by comparing a frame. Nodes that are gone are left out.
     pub fn apply_ownership_changes(&mut self, ownership_changes: &OwnershipChanges) {
         let frame = ownership_changes.frame.number;
         for change in &ownership_changes.changes {
@@ -193,7 +175,6 @@ impl SceneTracker {
         }
     }
 
-    /// Makes the unit ours if it has not changed since the verified frame and we can draw all of it.
     fn take_unit(&mut self, unit: Index, verified_frame: u64) {
         let Role::Unit {
             our_position: None,
@@ -214,8 +195,6 @@ impl SceneTracker {
         }
     }
 
-    /// Gives a unit back to the game, whose earlier draws still verify it. A detached unit stays ours until
-    /// it is removed.
     pub(super) fn return_to_game(&mut self, unit: Index) {
         let node = &self.tree.nodes[unit];
         if let Role::Unit {
@@ -231,8 +210,6 @@ impl SceneTracker {
         }
     }
 
-    /// Gives the unit that the node is in, or all units below it, back to the game. Draws before the next
-    /// frame no longer verify them.
     pub fn invalidate_units(&mut self, node: Index) {
         self.invalidate_units_before(node, self.units.next_frame);
     }
@@ -268,19 +245,16 @@ impl SceneTree {
         }
     }
 
-    /// Returns the unit that the node is in or is itself, or `None` for a node above the units.
     fn unit_of(&self, index: Index) -> Option<Index> {
         self.with_ancestors(index)
             .find(|&ancestor| self.nodes[ancestor].role.is_unit())
     }
 
-    /// Returns whether some children of the unit or below are not read or not counted yet.
     fn has_pending_nodes(&self, unit: Index) -> bool {
         let mut parts = successors(Some(unit), |&index| self.next_in_subtree(unit, index));
         parts.any(|index| self.nodes[index].child_scan != ChildScan::UpToDate)
     }
 
-    /// Returns whether every shown mesh of the subtree was verified in the frame `since` or later.
     pub(super) fn is_subtree_verified(&self, root: Index, since: u64) -> bool {
         let Some(node) = self.nodes.get(root) else {
             return false;
@@ -293,7 +267,6 @@ impl SceneTree {
             })
     }
 
-    /// Leaves the mesh alone until its unit goes to the engine, which picks a shader when it draws.
     pub fn wait_for_shader(&mut self, mesh: Index) {
         let unit = self.unit_of(mesh);
         for index in unit.into_iter().chain([mesh]) {
@@ -301,7 +274,6 @@ impl SceneTree {
         }
     }
 
-    /// Queues the meshes of a unit that wait for a shader, since the engine is about to pick one.
     pub(super) fn queue_waiting_for_shader(&mut self, unit: Index, queue: &mut VecDeque<Index>) {
         let mut next = Some(unit).filter(|unit| self.nodes[*unit].waits_for_shader);
         while let Some(index) = next {

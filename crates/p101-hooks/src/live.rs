@@ -2,8 +2,7 @@ use crate::Address;
 use p101_engine::Function;
 use std::ops::Deref;
 
-/// Proof that an engine value was found in this process and not in a saved image. Only such a
-/// function can be called or hooked.
+/// Proof that an engine value was found in this process and not in a saved image.
 pub struct Live<T: 'static>(&'static T);
 
 impl<T> Clone for Live<T> {

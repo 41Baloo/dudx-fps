@@ -5,20 +5,13 @@ use crate::{
 use p101_engine::abi::{Node, Vtable};
 use p101_hooks::{Address, Class, ClassError, GameMemory};
 
-/// What the class of a node says about it.
 #[derive(Clone, Copy)]
 pub(crate) struct NodeClass {
     pub kind: NodeKind,
-    /// Also `true` for a particle system with masters, which count as its children.
     pub can_have_children: bool,
 }
 
 impl NodeClass {
-    /// Reads what the class says about its nodes. Fails for a class derived from `NiNode` if our hooks do not
-    /// see its edits.
-    ///
-    /// An unknown class that can have children or draw is left to the game. Any other, such as a light, counts
-    /// as a plain node.
     pub fn from_class(
         game: GameMemory<'_>,
         vtable: *mut Vtable<Node>,

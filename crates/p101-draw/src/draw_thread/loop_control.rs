@@ -14,7 +14,6 @@ use windows::Win32::Graphics::Direct3D9::{
     D3DBACKBUFFER_TYPE_MONO, D3DSBT_ALL, D3DSWAPEFFECT, D3DSWAPEFFECT_DISCARD, IDirect3DDevice9,
 };
 
-/// Why there is no draw thread for the game's device.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum StartError {
     #[error("the mirror has no plan yet")]
@@ -45,14 +44,11 @@ thread_local! {
     static LOOP_CONTROL: RefCell<LoopControl> = RefCell::default();
 }
 
-/// When the next loop starts, and what the log says about it.
 #[derive(Default)]
 pub(super) struct LoopControl {
     /// `None` while a loop runs, and until the first `Present` after it.
     next_start: Option<Instant>,
-    /// Why the last start that the log tells of failed.
     logged_reason: Option<String>,
-    /// Whether the log says since then that a plan is missing.
     has_logged_no_plan: bool,
 }
 
@@ -60,7 +56,6 @@ impl LoopControl {
     /// From the first `Present` without a loop, or from a start that failed, to the next start.
     const RESTART_DELAY: Duration = Duration::from_secs(2);
 
-    /// Starts the loop for the device that the game has just presented, if one is due.
     pub fn on_present(device: &IDirect3DDevice9) {
         FEATURE.try_with_game(|_| {
             if LOOP_CONTROL.with_borrow_mut(Self::poll_start) {
@@ -75,8 +70,7 @@ impl LoopControl {
         });
     }
 
-    /// Starts the loop. Makes a state block first, only because that fails while a program records one:
-    /// the recording would swallow what the draw thread sets.
+    /// `CreateStateBlock` fails while a program records one, which would swallow our calls.
     pub fn start_loop(device: &IDirect3DDevice9) -> Result<(), StartError> {
         unsafe { device.CreateStateBlock(D3DSBT_ALL) }.map_err(StartError::StateBlock)?;
         let device = SharedDevice::new(device.clone())?.with_methods(DeviceVtable::original());
@@ -84,7 +78,6 @@ impl LoopControl {
         DrawLoop::start(device, back_buffer)
     }
 
-    /// Returns the back buffer, or the reason why the draw thread cannot present the swap chain.
     fn check_swap_chain(device: &SharedDevice) -> Result<BackBuffer, StartError> {
         let parameters = device.present_parameters()?;
         let back_buffer = unsafe { device.GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO) }?;
@@ -103,7 +96,6 @@ impl LoopControl {
         }
     }
 
-    /// Returns whether a loop is to start now. The first call without a loop begins the delay.
     fn poll_start(&mut self) -> bool {
         if DrawLoop::is_running() {
             self.next_start = None;
@@ -113,8 +105,6 @@ impl LoopControl {
         now >= *self.next_start.get_or_insert(now + Self::RESTART_DELAY)
     }
 
-    /// Logs what came of a start, and why it failed only if the log does not say so yet. If only a plan
-    /// was missing, the next `Present` tries again, otherwise the first one after the delay.
     fn finish_start(&mut self, result: Result<(), StartError>) {
         match result {
             Ok(()) => {

@@ -1,5 +1,4 @@
-//! The inputs of a mesh: its lights, material, texture transform and environment projection. The game may
-//! change them in any frame, and then nothing else is sent.
+//! The inputs of a mesh: its lights, material, texture transform and environment projection.
 
 mod lights;
 mod pointers;
@@ -9,23 +8,18 @@ pub(super) use lights::LightTracker;
 pub(super) use pointers::InputPointers;
 use thunderdome::Index;
 
-/// The values of a mesh's inputs at one time.
 #[derive(PartialEq)]
 pub(super) struct InputValues {
-    /// The list in the [`LightTracker`].
     lights: Index,
     material: Material,
     texture_transform: Option<TextureTransform>,
     environment_projection: Option<TextureTransform>,
 }
 
-/// The inputs of a sent mesh: where they lie, and the values that the mirror has.
 #[derive(Default)]
 pub(super) struct SentInputs {
     pub pointers: InputPointers,
-    /// `None` until they are sent for the first time.
     values: Option<InputValues>,
-    /// Set once the game changes the material.
     has_animated_material: bool,
 }
 
@@ -37,14 +31,11 @@ impl SentInputs {
             || !self.pointers.environment_projection.is_null()
     }
 
-    /// Returns whether the mesh had a texture transform and has none in these `values`. Its shader may need
-    /// one.
     pub fn loses_texture_transform(&self, values: &InputValues) -> bool {
         let old = self.values.as_ref();
         old.is_some_and(|old| old.texture_transform.is_some()) && values.texture_transform.is_none()
     }
 
-    /// Sends the values if any changed, and returns whether one did.
     pub fn send(
         &mut self,
         values: InputValues,

@@ -1,7 +1,7 @@
-//! - `cargo xtask release` makes a release, with `--no-watermark` one without the watermark.
-//! - `cargo xtask check-client FOLDER` shows after an update of the game what of ours no longer fits it. The
-//!   folder holds images of the game's program, saved with Process Dump while the game ran without us: the
-//!   new one and older ones to compare it with. Code of these images runs, so use only ones that you trust.
+//! `cargo xtask release` makes a release, with `--no-watermark` one without the watermark.
+//! `cargo xtask check-client FOLDER` tests what of ours still fits the game, on images of its
+//! program saved with Process Dump while the game ran without us. Code of these images runs, so
+//! use only ones that you trust.
 
 #![forbid(unsafe_code)]
 
@@ -17,13 +17,10 @@ use std::{
 use thiserror::Error;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-/// The address that the DLL writes into its log.
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 const DLL: &str = "target/release/d3d9.dll";
 const RELEASE_FOLDER: &str = "target/release/dudx-fps";
-/// The start of the notices, with the licences that no package holds as a file.
 const NOTICES: &str = include_str!("../notices.txt");
-/// The package whose licence stands in [`NOTICES`].
 const WITHOUT_LICENCE_FILE: &str = "iced-x86";
 const USABLE_LICENCES: [&str; 3] = ["MIT", "ISC", "Zlib"];
 const LICENCE_FILES: [&str; 3] = ["license", "license.md", "license-mit"];
@@ -62,7 +59,6 @@ fn at(path: &Path) -> impl FnOnce(io::Error) -> ReleaseError {
     }
 }
 
-/// Runs a program and returns its output.
 fn run(name: &'static str, command: &mut Command) -> Result<Vec<u8>, ReleaseError> {
     let output = command.stderr(Stdio::inherit()).output();
     let output = output.map_err(|error| ReleaseError::CannotRun(name, error))?;
@@ -72,8 +68,6 @@ fn run(name: &'static str, command: &mut Command) -> Result<Vec<u8>, ReleaseErro
     Ok(output.stdout)
 }
 
-/// Returns the hash of the commit, which the DLL writes into its log. Fails if a file has changed or is
-/// new since then.
 fn read_commit() -> Result<Vec<u8>, ReleaseError> {
     let status = ["status", "--porcelain", "--untracked-files=all"];
     if !run("git status", Command::new("git").args(status))?.is_empty() {
@@ -177,8 +171,6 @@ impl Release {
     }
 }
 
-/// Returns whether the bytes hold the name in UTF-8 or UTF-16, in upper or lower case. A name in the address of the
-/// repository does not count.
 fn has_name(bytes: &[u8], name: &str) -> bool {
     let utf16: Vec<_> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let search = AhoCorasick::builder()
@@ -190,7 +182,6 @@ fn has_name(bytes: &[u8], name: &str) -> bool {
     found.any(|found| found.pattern().as_usize() > 0)
 }
 
-/// Tests the finished DLL in a program that is called like the game.
 fn test_dll() -> Result<(), ReleaseError> {
     let dll = path::absolute(DLL).map_err(at(Path::new(DLL)))?;
     let mut test = Command::new("cargo");
@@ -200,7 +191,6 @@ fn test_dll() -> Result<(), ReleaseError> {
     run("the test of the release", &mut test).map(drop)
 }
 
-/// Runs the tests that need saved images of the client, with those in this folder and below it.
 fn check_client(folder: &str) -> Result<(), ReleaseError> {
     let folder = path::absolute(folder).map_err(at(Path::new(folder)))?;
     for linker in ["14.20", "14.29"] {
@@ -216,8 +206,6 @@ fn check_client(folder: &str) -> Result<(), ReleaseError> {
     Ok(())
 }
 
-/// Returns the licences in a folder and all folders below it, as a package can hold a copy of
-/// another one.
 fn read_licences(folder: &Path) -> Result<Vec<String>, ReleaseError> {
     let mut licences = vec![];
     for entry in fs::read_dir(folder).map_err(at(folder))? {

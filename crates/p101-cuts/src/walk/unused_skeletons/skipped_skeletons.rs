@@ -5,17 +5,13 @@ use p101_engine::abi::Node;
 use p101_hooks::{Address, Walker};
 use std::sync::{LazyLock, PoisonError, RwLock, RwLockWriteGuard};
 
-/// The skeletons that are skipped now, behind a lock because the figure walkers use them too.
 static SKIPPED: LazyLock<RwLock<SkippedSkeletons>> = LazyLock::new(RwLock::default);
 
-/// The skeletons that every walk skips while they stay hidden and the last scan of their figure is
-/// recent.
 #[derive(Default)]
 pub(super) struct SkippedSkeletons {
-    /// By root. Those of a figure whose `expiry` has passed or is missing are walked again, and stay
-    /// here until the next [`Self::skip`].
+    /// By root.
     skeletons: HashMap<Address, SkippedSkeleton>,
-    /// The frame from which the skeletons of a figure are walked again, by figure.
+    /// By figure: the frame from which its skeletons are walked again.
     expiry: HashMap<Address, u64>,
 }
 
@@ -25,8 +21,7 @@ struct SkippedSkeleton {
 }
 
 impl SkippedSkeletons {
-    /// Frames for which the skeletons of a figure stay skipped after its scan. Each frame scans one
-    /// figure, so a whole crowd has to fit in.
+    /// At most one figure is scanned per frame. Allow time to revisit the whole crowd.
     const MAX_SCAN_AGE: u64 = 2000;
 
     pub fn is_skipped(walker: Walker<'_>, root: *mut Node) -> Result<bool, CutError> {
@@ -47,18 +42,15 @@ impl SkippedSkeletons {
         SKIPPED.write().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Lets the walks go through a skeleton again. Does nothing for any other node.
     pub fn resume(&mut self, root: *mut Node) {
         self.skeletons.remove(&Address::from_ptr(root));
     }
 
-    /// Lets the walks go through all skeletons of a figure again.
     pub fn resume_skeletons_of(&mut self, figure: *mut Node) {
         self.expiry.remove(&Address::from_ptr(figure));
     }
 
-    /// Skips these skeletons of a figure. Its earlier ones have to be resumed first, or they stay
-    /// skipped too.
+    /// Resume the figure's earlier skeletons first, or they stay skipped too.
     pub fn skip(&mut self, figure: *mut Node, skeletons: impl Iterator<Item = UnusedSkeleton>) {
         let (figure, frame) = (Address::from_ptr(figure), FrameCounter::current());
         self.expiry.retain(|_, expiry| *expiry > frame);

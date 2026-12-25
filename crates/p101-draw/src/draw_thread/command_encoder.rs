@@ -45,7 +45,6 @@ pub enum EncodeError {
     },
 }
 
-/// Names the call that failed by its place in our code.
 impl From<windows::core::Error> for EncodeError {
     #[track_caller]
     fn from(source: windows::core::Error) -> Self {
@@ -54,26 +53,19 @@ impl From<windows::core::Error> for EncodeError {
     }
 }
 
-/// Writes the game's device calls of a frame into its command buffer. It knows what they have set, so
-/// a call that changes nothing is left out.
 pub struct CommandEncoder {
-    /// Another one for each loop.
     pub loop_id: u32,
     /// The settings that the device will have once all encoded calls are played.
     pub state: Box<DeviceState>,
     pub commands: CommandBuffer,
     pub objects: ObjectTable,
-    /// The vertex declarations that the game has created in this loop, by the bytes of their elements
-    /// without the last one. The loop gives them out again by itself, because Direct3D would make the
-    /// caller wait for the draw thread.
+    /// Those the game has created in this loop, by their elements without `D3DDECL_END`.
     pub declarations: HashMap<Vec<[u8; 8]>, SharedObject<IUnknown>>,
     pub buffer_locks: BufferLocks,
-    /// The width and height of the back buffer.
     target_size: [u32; 2],
 }
 
 impl CommandEncoder {
-    /// Reads the settings that the device has now.
     pub fn new(device: &SharedDevice, target_size: [u32; 2]) -> Result<Self, EncodeError> {
         static NEXT_LOOP_ID: AtomicU32 = AtomicU32::new(1);
         let mut commands = CommandBuffer::default();
@@ -94,7 +86,6 @@ impl CommandEncoder {
         })
     }
 
-    /// Returns the address by which a command names an object, and keeps the object.
     #[inline]
     pub fn address_of(&mut self, object: Option<&IUnknown>) -> Result<ObjectAddress, EncodeError> {
         let Some(object) = object else {
@@ -104,7 +95,6 @@ impl CommandEncoder {
         Ok(ObjectAddress::of(object))
     }
 
-    /// Encodes a command, unless it is a setting that the device has already.
     #[inline(always)]
     pub fn encode(&mut self, command: &Command<'_>) -> Result<(), EncodeError> {
         let is_needed = match command {
@@ -127,7 +117,6 @@ impl CommandEncoder {
         Ok(())
     }
 
-    /// Returns whether this clears the color, depth and stencil of the whole target.
     fn is_full_clear(&self, clear: &Clear, rects: &[Rect]) -> bool {
         const ALL_FLAGS: i32 = D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL;
         let [width, height] = self.target_size;
@@ -142,9 +131,7 @@ impl CommandEncoder {
             && self.state.covers_target(width, height)
     }
 
-    /// Returns memory for the game to write to, or `None` if Direct3D has to lock the buffer: the loop
-    /// does not know it yet, or the range lies outside it. Fails for a lock that the draw thread cannot
-    /// play, because it reads or may keep old contents.
+    /// `None` leaves the lock to Direct3D. A lock that may need old bytes can end the loop.
     pub fn lock(
         &mut self,
         buffer: *mut c_void,
@@ -157,8 +144,6 @@ impl CommandEncoder {
         Ok(played.map(|range| self.buffer_locks.lock(buffer, range)))
     }
 
-    /// Ends a lock that [`lock`](Self::lock) served and returns whether there was one. The last unlock
-    /// of a buffer encodes what the game wrote.
     pub fn unlock(&mut self, buffer: *mut c_void) -> bool {
         let Some((buffer, info)) = self.objects.buffer_mut(buffer) else {
             return false;
@@ -184,7 +169,6 @@ impl CommandEncoder {
         })
     }
 
-    /// Returns the current settings with the objects that they bind.
     pub fn save(&self) -> SavedState {
         let bound = self.state.draw_state.bound_objects();
         SavedState {
@@ -195,7 +179,6 @@ impl CommandEncoder {
         }
     }
 
-    /// Encodes what brings back saved settings.
     pub fn restore(&mut self, saved: &SavedState) -> Result<(), EncodeError> {
         let commands = &mut self.commands;
         for object in &saved.objects {
@@ -206,7 +189,6 @@ impl CommandEncoder {
         Ok(())
     }
 
-    /// Returns the buffer of the finished frame and goes on writing into `next`.
     pub fn finish_frame(&mut self, mut next: CommandBuffer) -> CommandBuffer {
         self.objects
             .release_unused(&self.state.draw_state, &mut self.commands);

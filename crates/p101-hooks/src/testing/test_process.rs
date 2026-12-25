@@ -11,14 +11,12 @@ use windows::Win32::{
     System::Threading::WaitForSingleObject,
 };
 
-/// Runs a test that changes the state of its process, such as a shutdown, in a process of its own.
 pub struct TestProcess;
 
 impl TestProcess {
     const CHILD_MARKER: &str = "P101_TEST_CHILD";
     const TIMEOUT_MS: u32 = 300_000;
 
-    /// Runs the current test again in a child process, and there the body.
     pub fn run(body: impl FnOnce()) {
         if env::var_os(Self::CHILD_MARKER).is_some() {
             return body();
@@ -30,7 +28,6 @@ impl TestProcess {
         Self::check(&mut command);
     }
 
-    /// Runs one test in a process with a temporary folder of its own, for at most five minutes.
     pub fn check(command: &mut Command) {
         let folder = tempdir().unwrap();
         command.env("TMP", folder.path());

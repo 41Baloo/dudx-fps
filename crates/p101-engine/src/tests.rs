@@ -2,8 +2,6 @@ use crate::{Engine, image::Image};
 use iced_x86::{Code as Opcode, Decoder, DecoderOptions};
 use std::ops::Range;
 
-/// The oldest build that our layouts have to fit, that of 20 Sep. After an update that moves a number
-/// of ours they fit only the new one.
 const OLDEST_BUILD: u32 = 0x6a97_21e9;
 
 /// Builds of 14.20 and of 14.29 between which only the compiler changed.
@@ -20,7 +18,7 @@ fn images_to_fit() -> Vec<Image> {
     images
 }
 
-/// One line for each field and function, such as `body.update +0x90 is code at 0x19fcb30 in 0x2d7f480`.
+/// One line for each field and function: `body.update +0x90 is code at 0x19fcb30 in 0x2d7f480`.
 fn listing(image: &Image) -> Vec<String> {
     let engine = Engine::resolve(image);
     let engine = engine.unwrap_or_else(|error| panic!("build {:#x}: {error}", image.timestamp()));
@@ -42,7 +40,7 @@ fn listing(image: &Image) -> Vec<String> {
     lines
 }
 
-/// Returns the RVAs and offsets behind a text in a line of a listing, up to the next word.
+/// The RVAs and offsets behind a text in a line of a listing, up to the next word.
 fn numbers_after(text: &str, line: &str) -> Vec<u32> {
     let numbers = line.split_once(text).map_or("", |(_, numbers)| numbers);
     let words = numbers.split(' ').map_while(|word| word.strip_prefix("0x"));
@@ -51,7 +49,7 @@ fn numbers_after(text: &str, line: &str) -> Vec<u32> {
         .collect()
 }
 
-/// Returns the function that a line names, and the first one of its first vtable.
+/// The function that a line names, and the first one of its first vtable.
 fn functions_in(line: &str, image: &Image) -> Vec<u32> {
     let mut functions = numbers_after("code at ", line);
     let vtables = [" in ", "vtable at "].map(|text| numbers_after(text, line));
@@ -60,7 +58,7 @@ fn functions_in(line: &str, image: &Image) -> Vec<u32> {
     functions
 }
 
-/// Returns the opcodes of a function, which ends where `int3` fills it up to a multiple of 16.
+/// A function ends where `int3` fills it up to a multiple of 16.
 fn opcodes(image: &Image, rva: u32) -> Vec<Opcode> {
     let code = image.read(rva, (image.size() - rva) as usize).unwrap();
     let is_end = |ip: usize| {

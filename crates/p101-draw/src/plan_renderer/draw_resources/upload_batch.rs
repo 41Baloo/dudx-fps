@@ -11,7 +11,6 @@ use p101_mirror::plan::Geometry;
 use p101_scene::stream::VertexElement;
 use zerocopy::IntoBytes;
 
-/// Meshes that are uploaded together into the same two buffers.
 #[derive(Default)]
 pub struct UploadBatch {
     vertices: Vec<u8>,
@@ -22,8 +21,6 @@ pub struct UploadBatch {
 impl UploadBatch {
     const FULL_AT_BYTES: usize = 4 << 20;
 
-    /// Returns whether the meshes of the game's units should wait for the next frame, which keeps
-    /// this one short.
     pub fn is_full(&self) -> bool {
         self.vertices.len() + self.indices.as_bytes().len() >= Self::FULL_AT_BYTES
     }
@@ -32,7 +29,6 @@ impl UploadBatch {
         self.meshes.contains_key(key)
     }
 
-    /// Adds a mesh, or nothing of it if it cannot be packed.
     pub fn add(&mut self, key: MeshKey, geometry: &Geometry) -> Result<(), DrawFallback> {
         let (vertices, indices) = (&mut self.vertices, &mut self.indices);
         let (vertices_len, indices_len) = (vertices.len(), indices.len());
@@ -45,7 +41,6 @@ impl UploadBatch {
         Ok(())
     }
 
-    /// Creates the buffers and enters each mesh into `gpu_meshes`, or the reason why we cannot draw it.
     pub fn upload(
         self,
         device: &SharedDevice,

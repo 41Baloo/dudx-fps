@@ -9,20 +9,17 @@ use p101_mirror::plan::{PipelineState, PlannedDraw, Quantity, SkinMatrix};
 use p101_scene::{stream::TextureStage, world_split::DrawId};
 use windows::Win32::Graphics::Direct3D9::{D3DRS_FOGEND, D3DRS_FOGSTART};
 
-/// A draw call of the engine that is about to be played, and what it reads.
 pub struct EngineDraw<'d> {
     pub id: DrawId,
     /// `None` for a draw without indices, which no plan has.
     call: Option<&'d DrawIndexedPrimitive>,
     draw_state: &'d DrawState,
     objects: &'d DeviceObjects,
-    /// The depth by which the engine sorts it: `None` for an opaque draw, infinite if the depth is
-    /// unknown.
+    /// `None` for an opaque draw, infinite if the depth is unknown.
     depth: Option<f32>,
 }
 
 impl<'d> EngineDraw<'d> {
-    /// Returns the draw of a mesh that the scene knows, or `None` if the command is something else.
     pub fn new(
         marker: Option<Marker>,
         command: &'d Command<'_>,
@@ -49,8 +46,6 @@ impl<'d> EngineDraw<'d> {
         })
     }
 
-    /// Returns the calls that the engine makes for a mesh, with their bones: one for each submesh
-    /// that is not empty, or one for all particle quads.
     pub fn expected_calls<'a>(
         draw: &PlannedDraw<'a>,
     ) -> impl Iterator<Item = (Primitives, &'a [SkinMatrix])> {
@@ -70,10 +65,7 @@ impl<'d> EngineDraw<'d> {
         })
     }
 
-    /// Compares the call with ours. The engine has made `previous_call_count` calls for the same
-    /// draw before. Only the first is compared in full, because the later ones change nothing but
-    /// the bones. One call too many passes here, and
-    /// [`Verifier::take_outcome`](super::Verifier::take_outcome) finds it.
+    /// One call too many passes here, and `Verifier::take_outcome` finds it.
     pub fn compare(
         &self,
         draw: &PlannedDraw<'_>,
@@ -152,7 +144,6 @@ impl<'d> EngineDraw<'d> {
         Ok(())
     }
 
-    /// Compares the sort depths, allowing for the rounding of large ones.
     fn compare_depth(&self, ours: Option<f32>) -> Result<(), Mismatch> {
         let engine = self.depth;
         let is_same = match (engine, ours) {
@@ -212,8 +203,6 @@ impl<'d> EngineDraw<'d> {
     }
 }
 
-/// Returns the first register that differs, with the engine's values and ours, or `None` if all are
-/// near enough. `quantity` takes the register and one of its four components.
 fn find_difference<'e>(
     engine: impl Iterator<Item = &'e [F32; 4]>,
     ours: impl IntoIterator<Item = [f32; 4]>,

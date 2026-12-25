@@ -1,13 +1,5 @@
-//! What performance_101 needs inside the game: hooks, a reader for the game's memory, the log, our
-//! threads and the shutdown.
-//!
-//! [`hook_site!`] declares a hook on a method of the engine: a [`HookSet`] puts it into the vtables that
-//! the engine's `Method` lists, a [`VtableCopy`] into a copy of the node class's vtable for chosen nodes.
-//! Each of these hooks belongs to a [`Feature`]. A [`ComMethodHook`] is for a method of Direct3D,
-//! and [`HookSite::hook_import`] for a function that the client imports.
-//! [`ClientChanges`] tells another add-on what is hooked in the client. [`Live`] holds what was found
-//! of the engine in this process. [`Game`] and [`Walker`] prove that their thread may read the game's
-//! memory, and deref to the reader, [`GameMemory`]. A [`Session`] stops our threads at the shutdown.
+//! What performance_101 needs inside the game: hooks, a reader of the game's memory, the log, our
+//! threads and the shutdown. Begin with [`hook_site!`], which declares a hook, and [`HookSet`].
 
 mod address;
 mod class;
@@ -48,5 +40,4 @@ pub use session::{DllEntry, Session, Shutdown, StopSignal};
 pub use system_d3d9::SystemD3d9;
 pub use worker_pool::WorkerPool;
 
-/// Our name in the log, and the name of the folder that holds it.
 pub const PRODUCT: &str = "performance_101";

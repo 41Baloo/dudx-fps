@@ -9,13 +9,10 @@ use p101_scene::{
 };
 use std::time::Duration;
 
-/// The particles of one system in a frame. Each is drawn as a copy of its master, a child of the
-/// system.
+/// Each particle is drawn as a copy of its master, a child of the system.
 pub(crate) struct ParticleSystem {
-    /// The transform that the particles are relative to.
     pub world: Transform,
     pub bound: BoundingSphere,
-    /// Whether each particle has a rotation of its own, instead of that of its master.
     pub has_rotations: bool,
     pub particles: Vec<Particle>,
 }
@@ -31,14 +28,12 @@ impl From<stream::Particles<'_>> for ParticleSystem {
     }
 }
 
-/// The live particles of a frame by their system.
 #[derive(Default)]
 pub(crate) struct FrameParticles {
     pub systems: HashMap<NodeId, ParticleSystem>,
     pub quad_systems: HashMap<NodeId, QuadSystem>,
 }
 
-/// What changes with every frame, apart from the nodes.
 pub(crate) struct Frame {
     pub number: u64,
     pub timestamp: Duration,
@@ -53,9 +48,6 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
-    /// # Panics
-    ///
-    /// If the view has no volume. The extraction leaves such a frame to the game.
     pub fn new(record: &stream::Frame, particles: FrameParticles) -> Self {
         let view = |turn| FrustumPlanes::new(&record.camera, turn).expect("the view has a volume");
         Self {
@@ -70,8 +62,6 @@ impl Frame {
         }
     }
 
-    /// Returns whether any of the sphere is in our view, which is wider than the engine's because the
-    /// draw thread may still turn the camera.
     pub fn is_in_our_view(&self, sphere: BoundingSphere) -> bool {
         (self.our_view).intersects(sphere.center.extend(sphere.radius).into())
     }

@@ -1,5 +1,3 @@
-//! Makes the [`Geometry`] of a plan from the record of a mesh.
-
 use crate::{
     blob_queue::BlobQueue,
     plan::{FallbackReasons, Geometry, Submesh, VertexStream},
@@ -32,7 +30,6 @@ impl Geometry {
         })
     }
 
-    /// Returns the largest number of bones that one of its submeshes needs.
     pub(super) fn largest_palette(&self) -> usize {
         let palettes = self.submeshes.iter().map(|submesh| submesh.matrix_range);
         palettes.map(|range| range.iter().len()).max().unwrap_or(0)

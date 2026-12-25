@@ -12,23 +12,17 @@ use windows::Win32::Graphics::Direct3D9::{
 };
 use zerocopy::IntoBytes;
 
-/// The particle quads of a plan and the buffers that they are drawn from.
 #[derive(Default)]
 pub struct QuadBuffers {
     quads: Vec<[QuadVertex; 4]>,
-    /// The meshes that `quads` belong to.
     meshes: Vec<(MeshKey, DrawCall)>,
-    /// Created with the first quads.
     resources: Option<MeshResources>,
 }
 
 impl QuadBuffers {
-    /// Each quad is two triangles of a list.
     pub const PRIMITIVE: Primitive = Primitive::TriangleList;
-    /// The most that 16-bit indices can reach.
     const MAX_QUADS: usize = 1 << 14;
 
-    /// Adds the quads of a mesh to the next [`upload`](Self::upload), unless there are too many.
     pub fn add(
         &mut self,
         key: MeshKey,
@@ -54,8 +48,6 @@ impl QuadBuffers {
         Ok(())
     }
 
-    /// Replaces the quads of the previous plan by those that were added, and enters their meshes into
-    /// `gpu_meshes`, or the reason why we cannot draw them.
     pub fn upload(&mut self, device: &SharedDevice, gpu_meshes: &mut SlotTable<MeshKey, GpuMesh>) {
         if self.meshes.is_empty() {
             return;
@@ -69,8 +61,6 @@ impl QuadBuffers {
         }
     }
 
-    /// Writes the quads into the buffers, creating these if there are none, and returns the buffers.
-    /// After an error the next plan gets new ones.
     fn write_quads(&mut self, device: &SharedDevice) -> Result<MeshResources, DrawFallback> {
         let resources = match self.resources.take() {
             Some(resources) => resources,
@@ -81,7 +71,6 @@ impl QuadBuffers {
         Ok(self.resources.insert(resources).clone())
     }
 
-    /// Creates the buffers for [`Self::MAX_QUADS`] quads. Their indices never change.
     fn create_buffers(device: &SharedDevice) -> windows::core::Result<MeshResources> {
         use Semantic::{Color, Normal, Position, TexCoord};
         use VertexFormat::{D3dColor, Float2, Float3};

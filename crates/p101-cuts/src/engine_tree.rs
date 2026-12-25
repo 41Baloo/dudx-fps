@@ -2,11 +2,9 @@ use crate::cut::CutError;
 use p101_engine::abi::Node;
 use p101_hooks::{Game, Walker};
 
-/// Reads the scene's tree in the game's memory.
 pub(crate) struct EngineTree;
 
 impl EngineTree {
-    /// Replaces the contents of a list with the children of a node, without the empty slots.
     pub fn read_children(
         game: Game<'_>,
         node: *mut Node,
@@ -22,8 +20,6 @@ impl EngineTree {
         Ok(())
     }
 
-    /// Returns the child of the tree's root that holds the node, which can be the node itself, or
-    /// `None` if the node is the root or the tree is broken.
     pub fn top_level_ancestor(walker: Walker<'_>, mut node: *mut Node) -> Option<*mut Node> {
         const MAX_DEPTH: usize = 256;
         let field = &walker.engine().node.parent;

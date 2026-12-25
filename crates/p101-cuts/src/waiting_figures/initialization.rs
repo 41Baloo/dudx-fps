@@ -1,7 +1,4 @@
-//! The initialization of a figure's animations, in slices. *The game's function* is always
-//! `initialize_animations` here. It runs on a stack of its own and pauses in the two hooks below:
-//! before it binds a sequence if the slice is over, and always before the figure enters the scene.
-//! During a pause the rest of the game sees no manager, and a hidden figure stays hidden.
+//! Runs the game's `initialize_animations` in slices, on a stack of its own, pausing in two hooks.
 
 use super::{
     CUT,
@@ -21,8 +18,6 @@ use std::{
 };
 
 thread_local! {
-    /// The slice in which the game's function runs, or `None` while it cannot pause. Set on the
-    /// function's own stack, and cleared by [`Initialization::run_slice`].
     static CURRENT_SLICE: Cell<Option<Slice>> = const { Cell::new(None) };
 }
 
@@ -35,10 +30,8 @@ hook_site!(
     game before Initialization::before_enter_scene
 );
 
-/// The game's function, which gets the end of each slice and yields what it does in the next one.
 type Call = Coroutine<Instant, Stage, ()>;
 
-/// What the game's function does in a slice.
 enum Stage {
     BindSequences,
     EnterScene,
@@ -46,20 +39,18 @@ enum Stage {
 
 #[derive(Clone, Copy)]
 struct Slice {
-    /// Lives on the stack of the game's function, whose hooks alone use it.
+    /// Lives on the coroutine's stack: only the hooks that run on it may use it.
     yielder: *const Yielder<Instant, Stage>,
     end: Instant,
 }
 
 impl Slice {
-    /// Pauses the game's function and returns the next slice when that begins.
     fn pause(self, next: Stage) -> Self {
         let end = unsafe { (*self.yielder).suspend(next) };
         Self { end, ..self }
     }
 }
 
-/// A figure whose loaded animations are not initialized yet, and the behavior that will play them.
 struct UnfinishedFigure {
     /// Dropped before the figure, to which it points.
     behavior: StrongPtr<RenderBehavior>,
@@ -67,8 +58,6 @@ struct UnfinishedFigure {
 }
 
 impl UnfinishedFigure {
-    /// Returns whether the behavior still belongs to the figure and has no manager, which it gets
-    /// with the initialization.
     fn needs_initialization(&self, game: Game<'_>) -> Result<bool, CutError> {
         let layout = &game.engine().render_behavior;
         let behavior = self.behavior.object();
@@ -76,9 +65,6 @@ impl UnfinishedFigure {
             && game.read_field(&layout.actor_manager, behavior)?.is_null())
     }
 
-    /// Returns the root of the figure, or `None` if its animations are not loaded, are initialized
-    /// already or the game rebuilds it anyway. The default animations count only if no file is on
-    /// its way. Otherwise the game initializes the requested ones when they are loaded.
     fn loaded_root(&self, game: Game<'_>) -> Result<Option<*mut Node>, CutError> {
         if !self.needs_initialization(game)? {
             return Ok(None);
@@ -95,22 +81,17 @@ impl UnfinishedFigure {
         Ok((is_loaded && !root.is_null() && !needs_rebuild).then_some(root))
     }
 
-    /// Ends our part and releases the figure, which the game rebuilds if it has changed meanwhile.
     fn release(self, game: Game<'_>) {
         drop(self.behavior);
         self.part.complete_if_changed(game);
     }
 }
 
-/// The game's initialization of a figure, on a stack of its own so that it can pause. An exception
-/// that leaves the game's function ends the process, because none can cross to another stack.
 pub(super) struct Initialization {
     figure: UnfinishedFigure,
-    /// Kept alive by the paused function, which holds a reference to it.
+    /// Kept alive by the paused call, which holds a reference to it.
     root: *mut Node,
-    /// The manager that the function has made but not finished, or null if it has none yet.
     manager: *mut ActorManager,
-    /// What the running slice does, or the next one during a pause.
     stage: Stage,
     /// Dropping a paused call would unwind the game's function. One that we give up is leaked.
     call: ManuallyDrop<Call>,
@@ -118,12 +99,9 @@ pub(super) struct Initialization {
 
 impl Initialization {
     const SLICE_TIME: Duration = Duration::from_micros(500);
-    /// Bytes, as many as the game's thread has.
+    /// As many bytes as the game's thread has.
     const STACK_SIZE: usize = 1 << 20;
 
-    /// Returns the initialization, ready for its first slice, or `None` if there is nothing for us
-    /// to initialize or the figure cannot be read. If there is no memory for a stack, the game
-    /// initializes the animations at once.
     pub fn prepare(
         game: Game<'_>,
         part: PendingPart,
@@ -163,7 +141,6 @@ impl Initialization {
         })
     }
 
-    /// Returns whether the game's function runs in a slice and can still pause.
     pub fn can_pause() -> bool {
         CURRENT_SLICE.get().is_some()
     }
@@ -172,9 +149,6 @@ impl Initialization {
         self.figure.part.body() == body && self.figure.behavior.object() == behavior
     }
 
-    /// Runs one slice and returns the rest, or `None` after the last one or if the figure no longer
-    /// needs it. Also gives up a figure that cannot be read, because the game's function would use
-    /// the same memory without a check.
     pub fn run_slice(mut self, game: Game<'_>) -> Option<Self> {
         if let Some(hidden_flag) = CUT.run(|| self.begin_slice(game)) {
             let result = self.call.resume(Instant::now() + Self::SLICE_TIME);
@@ -192,9 +166,6 @@ impl Initialization {
         None
     }
 
-    /// Gives the game's function its manager, and a visible figure while it binds, as it has
-    /// without us. Returns the flag that this has cleared, [`Node::HIDDEN`] or 0, or `None` if the
-    /// figure no longer needs the slice.
     fn begin_slice(&self, game: Game<'_>) -> Result<Option<u16>, CutError> {
         if !self.figure.needs_initialization(game)? {
             return Ok(None);
@@ -214,8 +185,7 @@ impl Initialization {
         Ok(Some(hidden_flag))
     }
 
-    /// Takes the unfinished manager back and hides the figure again if it was hidden, for the rest
-    /// of the game. If this fails, the next slice gives the figure up.
+    /// Clear the manager last. If it stays set, the next slice abandons the figure.
     fn end_slice(&mut self, game: Game<'_>, hidden_flag: u16) -> Result<(), CutError> {
         let engine = game.engine();
         let manager_field = &engine.render_behavior.actor_manager;
@@ -230,7 +200,6 @@ impl Initialization {
         Ok(())
     }
 
-    /// Pauses before the manager binds the next sequence if the slice is over.
     fn before_add_sequence_name(_: Game<'_>, _: *mut SequenceNames) -> Decision<(), *mut c_void> {
         if let Some(slice) = CURRENT_SLICE.get()
             && Instant::now() >= slice.end
@@ -240,9 +209,7 @@ impl Initialization {
         Decision::Forward(())
     }
 
-    /// Gives the entry into the scene a slice of its own. [`CURRENT_SLICE`] stays empty in it, so
-    /// it cannot pause. A figure whose owner is gone or cannot be read does not enter, because
-    /// nobody would take it out again.
+    /// Recheck the owner after the pause. Without it nobody would remove the figure.
     fn before_enter_scene(game: Game<'_>, body: *mut Body) -> Decision<(), ()> {
         let Some(slice) = CURRENT_SLICE.get() else {
             return Decision::Forward(());

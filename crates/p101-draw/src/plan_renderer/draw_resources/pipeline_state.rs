@@ -11,21 +11,18 @@ use p101_scene::stream::{Color, RenderState, TextureStage};
 use std::sync::Arc;
 use windows::Win32::Graphics::Direct3D9::*;
 
-/// A pipeline state of the plan as commands, with the shaders and textures that they name.
 pub struct GpuPipelineState {
     pub source: Arc<PipelineState>,
-    /// How many bones one draw call can have, zero if the shader draws no skins.
+    /// Zero if the shader draws no skins.
     pub max_bones: usize,
     pub first_bone_register: usize,
     pub sampler_states: Vec<SetSamplerState>,
-    /// Sorted by register, so that one call sets neighbors.
+    /// Sorted by shader stage, then by first register.
     pub constants: Vec<(ShaderStage, ShaderConstant)>,
     vertex_shader: SetVertexShader,
     pixel_shader: SetPixelShader,
     textures: Vec<SetTexture>,
-    /// All render states but those that depend on the plan.
     fixed_render_states: Vec<SetRenderState>,
-    /// Keeps the objects that the commands name.
     _resources: Vec<Resource>,
 }
 
@@ -56,7 +53,7 @@ impl GpuPipelineState {
         (D3DRS_RANGEFOGENABLE, 0),
     ];
 
-    /// `textures` has an entry for each stage of `source`, `None` for one without a texture.
+    /// `textures` has one entry for each stage of `source`.
     pub fn new(
         source: Arc<PipelineState>,
         [vertex_shader, pixel_shader]: [Resource; 2],
@@ -169,7 +166,6 @@ impl GpuPipelineState {
         }
     }
 
-    /// Returns the render states for a draw with this state, the range of its fog among them.
     pub fn render_states(&self, draw: &PlannedDraw<'_>) -> impl Iterator<Item = SetRenderState> {
         let fog_states = self.source.render_state.fog.is_enabled.then(|| {
             let (start, end) = draw.fog_range();
@@ -184,7 +180,6 @@ impl GpuPipelineState {
         states.chain(fog_states)
     }
 
-    /// Sets what this draw has in common with all others of the plan that have this state.
     pub fn bind(&self, draw: &PlannedDraw<'_>, encoder: &mut DrawEncoder) {
         encoder.set(&Command::SetVertexShader(&self.vertex_shader));
         encoder.set(&Command::SetPixelShader(&self.pixel_shader));

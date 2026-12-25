@@ -8,21 +8,16 @@ use p101_engine::abi::mesh::{EffectState, Light};
 use p101_hooks::GameMemory;
 use thunderdome::{Arena, Index};
 
-/// Lights that shine on the same meshes.
 struct LightList {
     addresses: ArrayVec<*mut Light, { LightTracker::MAX_LIGHTS }>,
-    /// Values of those that are on, as the mirror has them.
     enabled: ArrayVec<stream::Light, { LightTracker::MAX_LIGHTS }>,
-    /// How many sent meshes have it.
     user_count: usize,
-    /// The update in which its lights were last read.
     last_read: u64,
 }
 
-/// The lists of lights that were sent, each of them once for all meshes that it shines on.
 pub(in crate::extract::meshes) struct LightTracker {
     lists: Arena<LightList>,
-    /// The list of each effect state, for this update only, because the game reuses the addresses.
+    /// For this update only, because the game reuses the addresses.
     by_effects: HashMap<*mut EffectState, Index>,
     update_count: u64,
 }
@@ -49,8 +44,8 @@ impl LightTracker {
         self.by_effects.clear();
     }
 
-    /// Returns the list of the lights in these effects, and sends it first if it is new or has changed. The
-    /// caller has to give it a user with [`Self::move_user`], or a new list is never released.
+    /// The caller has to give the list a user with [`Self::move_user`], or a new list is never
+    /// released.
     pub fn get_or_send(
         &mut self,
         effects: *mut EffectState,
@@ -129,7 +124,6 @@ impl LightTracker {
         Ok(addresses)
     }
 
-    /// Moves a mesh from the `old` list to the `new` one. A list is released with its last user.
     pub fn move_user(&mut self, old: Option<Index>, new: Option<Index>, stream: &mut StreamSender) {
         if old == new {
             return;
@@ -147,7 +141,6 @@ impl LightTracker {
         }
     }
 
-    /// Returns the light, or `None` if it is off.
     fn read_light(
         address: *mut Light,
         game: GameMemory<'_>,

@@ -17,7 +17,6 @@ use p101_engine::abi::mesh::{
 };
 
 impl PipelineState {
-    /// Reads the texture stages, and adds to `pointers` what of them can change in every frame.
     pub(super) fn read_texture_stages(
         reader: &mut WatchedReader<'_>,
         stages: &[StageInfo],
@@ -48,17 +47,14 @@ impl PipelineState {
     }
 }
 
-/// Finds the textures of a mesh, and adds the path to what can change in every frame to `pointers`.
 struct TextureMapReader<'a, 'b> {
     reader: &'a mut WatchedReader<'b>,
     pointers: &'a mut InputPointers,
     property: ReadAt<TexturingProperty>,
-    /// Whether a controller may put another texture into a map at any time, or one into an empty map.
     may_swap_textures: bool,
 }
 
 impl TextureMapReader<'_, '_> {
-    /// Returns the texture of a map, or `None` if the mesh has no such map or the map has no texture.
     fn read(&mut self, map: StageMap) -> Result<Option<StageTexture>, MeshFallback> {
         let (property, pointers) = (&self.property, &mut *self.pointers);
         let slot = match map {
@@ -126,8 +122,6 @@ impl TextureMapReader<'_, '_> {
 }
 
 impl TextureStage {
-    /// Reads the stage with this texture. Sampler states that the shader does not set come from the map of
-    /// the texture.
     fn read(
         reader: &mut WatchedReader<'_>,
         info: &StageInfo,
@@ -161,7 +155,6 @@ impl TextureStage {
         })
     }
 
-    /// Returns a Direct3D texture address and whether it has mipmaps.
     fn read_device_texture(
         reader: &mut WatchedReader<'_>,
         address: *mut Texture,
@@ -180,7 +173,6 @@ impl TextureStage {
         Ok((data.device_texture.addr() as u64, data.levels > 1))
     }
 
-    /// Returns whether the engine may upload new pixels on the next draw.
     fn has_new_pixels(
         reader: &mut WatchedReader<'_>,
         address: *mut SourceTexture,
@@ -194,7 +186,6 @@ impl TextureStage {
         Ok(!pixels.palette.is_null() || pixels.revision != reader.read(data)?.revision)
     }
 
-    /// Returns whether a `D3DTEXTUREADDRESS` is clamp. Only wrap and clamp are supported.
     fn is_clamped(address_mode: u32) -> Result<bool, MeshFallback> {
         const WRAP: u32 = 1;
         const CLAMP: u32 = 3;

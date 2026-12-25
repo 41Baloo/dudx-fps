@@ -17,14 +17,10 @@ use std::ptr::null_mut;
 use thunderdome::Index;
 use zerocopy::FromBytes;
 
-/// The skin of the mesh that was read last. The palette of a submesh turns the bone indices of its
-/// vertices into indices of `bones`.
 #[derive(Default)]
 pub(super) struct Skin {
-    /// `None` for a mesh without a skin.
     pub root: Option<SkinRoot>,
     pub bones: ArrayVec<Bone, { Self::MAX_BONES }>,
-    /// Empty if the mesh has a single bound.
     pub bone_bounds: ArrayVec<BoneBound, { Self::MAX_BONES }>,
     pub palette_ranges: ArrayVec<SubmeshRange, { Geometry::MAX_SUBMESHES }>,
     pub palette_bones: ArrayVec<U16, { Self::MAX_PALETTE_BONES }>,
@@ -42,8 +38,6 @@ impl Skin {
         self.palette_bones.clear();
     }
 
-    /// Reads the skin, if the mesh has one, and `palettes`, the buffer with the bone indices of each
-    /// submesh.
     pub fn read(
         &mut self,
         reader: &mut WatchedReader<'_>,
@@ -72,8 +66,7 @@ impl Skin {
         self.read_palettes(reader, draw_state.submesh_count.into(), &palettes)
     }
 
-    /// Reads the bones with their bounds, and watches them. A change of a bone also advances the counter
-    /// of its first skin root, so only a bone with another root is watched by itself.
+    /// Only bones with a different first skin root need their own counter watched here.
     fn read_bones(
         &mut self,
         reader: &mut WatchedReader<'_>,

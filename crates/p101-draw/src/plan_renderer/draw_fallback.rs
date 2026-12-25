@@ -1,6 +1,5 @@
 use windows::core::HRESULT;
 
-/// Why we cannot draw a mesh. What failed in Direct3D is tried again within about a second.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum DrawFallback {
     #[error("its resources are not created yet")]

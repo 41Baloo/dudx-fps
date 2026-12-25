@@ -1,16 +1,12 @@
 use std::{iter::once, ops::Range, ptr::NonNull};
 
-/// Keeps [`Plain`] to the types of this crate.
 pub trait Sealed: Sized {
-    /// Returns which bytes belong to fields that we know, counted from the start of the value. A
-    /// change of the others means nothing to us.
     fn known_bytes() -> impl Iterator<Item = Range<usize>> {
         once(0..size_of::<Self>())
     }
 }
 
-/// A type that can be copied out of the game's memory byte by byte: every bit pattern is valid, and
-/// there is neither padding nor drop glue. Its `known_bytes` are those of the fields that we know.
+/// Can be copied out of the game's memory: every bit pattern is valid, no padding, no drop glue.
 pub trait Plain: Sealed {}
 
 impl<T: Sealed> Plain for T {}
@@ -28,8 +24,7 @@ impl<T> Sealed for *mut T {}
 impl<T> Sealed for *const T {}
 impl<T> Sealed for Option<NonNull<T>> {}
 
-/// Where a struct begins in its object, and which bytes belong to the fields that we know. All offsets
-/// count from the start of the object.
+/// All offsets count from the start of the object.
 pub(super) struct KnownFields {
     pub start: usize,
     pub fields: &'static [Range<usize>],
@@ -46,14 +41,12 @@ impl KnownFields {
         offset - end
     }
 
-    /// Returns how many bytes fill the struct up to a multiple of 8, as the size of the engine's
-    /// objects is.
+    /// Up to a multiple of 8, as the sizes of the engine's objects are.
     pub const fn gap_after(&self) -> usize {
         let size = self.fields[self.fields.len() - 1].end - self.start;
         size.next_multiple_of(align_of::<u64>()) - size
     }
 
-    /// Joins the ranges of fields that follow each other without a gap.
     pub fn known_bytes(self) -> impl Iterator<Item = Range<usize>> {
         let runs = self.fields.chunk_by(|field, next| field.end == next.start);
         runs.map(move |run| run[0].start - self.start..run[run.len() - 1].end - self.start)
@@ -61,8 +54,7 @@ impl KnownFields {
 }
 
 /// Declares structs by the offsets of their known fields and fills the gaps with bytes. With `at`,
-/// a struct is a part of a larger object: the offsets are those in that object, and `field_offset`
-/// returns where the struct begins.
+/// a struct is part of a larger object: the offsets are that object's, `field_offset` is its start.
 macro_rules! structs {
     ($($(#[$doc:meta])* $name:ident $(at $start:literal in $owner:ty)? {
         $($(#[$field_doc:meta])* $offset:literal pub $field:ident: $type:ty,)+
@@ -109,7 +101,7 @@ macro_rules! structs {
 }
 pub(super) use structs;
 
-/// Declares [`Plain`] structs without gaps. It does not compile if a field is not plain or if there is
+/// Declares [`Plain`] structs without gaps. It does not compile if a field is not plain or there is
 /// padding. Other crates can write one as a literal, unlike one of [`structs!`].
 macro_rules! dense_structs {
     ($($(#[$doc:meta])* $name:ident $(<$parameter:ident>)? {

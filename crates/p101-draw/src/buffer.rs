@@ -15,18 +15,13 @@ pub struct BufferDesc {
     pub usage: u32,
 }
 
-/// What vertex and index buffers have in common. Offsets and lengths are in bytes, `flags` are
-/// `D3DLOCK_…`.
 pub trait Buffer {
     fn desc(&self) -> Result<BufferDesc>;
 
-    /// Locks `length` bytes from `offset` on and returns their address. A `length` of zero stands for
-    /// the rest of the buffer.
     fn lock(&self, offset: u32, length: u32, flags: u32) -> Result<*mut c_void>;
 
     fn unlock(&self) -> Result<()>;
 
-    /// Copies the bytes into the buffer at `offset`. Does nothing if there are none.
     fn write(&self, offset: u32, flags: u32, bytes: &[u8]) -> Result<()>;
 }
 

@@ -1,15 +1,12 @@
 use super::{FallbackReasons, Resources};
 use p101_scene::stream::{self, LightListId, Material, TextureTransform};
 
-/// What shader constants take from a mesh, apart from its transform and its pipeline state.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MeshInputs {
     pub lights: Option<LightListId>,
     pub material: Material,
-    /// The transform of its texture coordinates. `None` if it has none or its textures differ in it.
     pub texture_transform: Option<TextureTransform>,
     /// Turns directions in the world into coordinates of its environment map, before 0.5 is added.
-    /// `None` if it has none.
     pub environment_projection: Option<TextureTransform>,
 }
 
@@ -25,7 +22,6 @@ impl From<stream::MeshInputs> for MeshInputs {
 }
 
 impl MeshInputs {
-    /// Returns those of the required inputs that the mesh or the scene does not have.
     pub(crate) fn missing(
         &self,
         required: FallbackReasons,

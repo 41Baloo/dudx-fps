@@ -8,21 +8,18 @@ use crate::{
 };
 
 layout! {
-    /// What the engine looks up to shade a mesh, such as Direct3D's numbers of its texture filters.
     ShadingLayout(code) {
         /// The name of the stream that numbers the bones of a submesh.
         pub bone_palette_name: Global<*mut Name> =
             code.at(find_bone_palette::BONE_PALETTE_NAME).global()?,
         /// The Direct3D address modes for U and V, by the engine's address mode.
         pub address_modes: Global<[[u32; 2]; 4]> = code.at(set_clamp::ADDRESS_MODES).global()?,
-        /// The Direct3D filters for minification, magnification and mipmaps, by the engine's
-        /// filter.
+        /// Direct3D's filters for minification, magnification and mipmaps, by the engine's filter.
         pub filters: Global<[[u32; 3]; 7]> = code.at(set_filter::FILTERS).global()?,
         /// Two rows that turn world directions into texture coordinates. They change with the
         /// rotation of the effect.
         pub environment_projection: FieldOffset<TextureEffect, [[f32; 3]; 2]> =
             FieldOffset::new(0x168),
-        /// The attenuation of point lights or the direction of directional lights.
         pub light_attenuation_or_direction: FieldOffset<Light, [f32; 3]> = FieldOffset::new(0x168),
     }
 }

@@ -1,11 +1,10 @@
 use super::{DrawFallback, verifier::Mismatch};
 use hashbrown::HashSet;
 
-/// Logs why units are left to the game, each reason once.
 #[derive(Default)]
 pub struct FallbackLog {
     mismatches: Vec<Mismatch>,
-    /// The `bool` says whether the unit was ours, so that its frame lacks it.
+    /// The `bool` says whether the unit was ours.
     fallbacks: HashSet<(DrawFallback, bool)>,
 }
 

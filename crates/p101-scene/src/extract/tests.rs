@@ -1,5 +1,4 @@
-//! Changes the scene of a saved client at random and compares what the mirror makes of it with what the game
-//! would draw.
+//! Changes a saved client's scene at random and compares the mirror with what the game would draw.
 
 mod comparison;
 mod fixture;

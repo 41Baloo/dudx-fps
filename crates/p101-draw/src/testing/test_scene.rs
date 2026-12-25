@@ -29,10 +29,9 @@ float4 skinned(float3 position : POSITION, inout float2 uv : TEXCOORD0,
 }
 float4 pixel(float2 uv : TEXCOORD0) : COLOR { return tex2D(Base, uv) * g_MaterialDiffuse; }";
 
-/// A rectangle in the units of the screen, which reaches from -1 to 1.
+/// In the units of the screen, which reaches from -1 to 1.
 #[derive(Clone, Copy)]
 pub struct Quad {
-    /// Its center: how far right, how far up and the depth.
     pub position: [f32; 3],
     pub half_size: [f32; 2],
     pub color: Color,
@@ -50,7 +49,6 @@ impl Quad {
     };
 }
 
-/// Makes frame plans of a few meshes without a mirror. Each mesh is a unit of its own at first.
 pub struct TestScene {
     pub device: SharedDevice,
     pub textures: Vec<IDirect3DTexture9>,
@@ -83,7 +81,6 @@ impl TestScene {
         }
     }
 
-    /// Binds all textures to an unused stage, by which the draw thread learns of them.
     pub fn bind_textures(&self) {
         for texture in &self.textures {
             unsafe { self.device.SetTexture(1, texture) }.unwrap();
@@ -138,7 +135,6 @@ impl TestScene {
         self.add_mesh(quad, "skinned", &[[0.5, 0.5, 4.], [-0.5, -0.5, 4.]])
     }
 
-    /// Adds a quad, or one for each bone if there are bones.
     fn add_mesh(&mut self, quad: Quad, vertex_entry: &str, bones: &[[f32; 3]]) -> NodeId {
         const BONE: u32 = 0;
         let slot = self.plan.lists.draws.len();

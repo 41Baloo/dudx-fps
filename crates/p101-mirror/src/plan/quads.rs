@@ -4,12 +4,10 @@ use glam::Vec3;
 use p101_scene::stream::{BoundingSphere, QuadParticle, QuadParticles};
 use zerocopy::{Immutable, IntoBytes};
 
-/// A particle system that draws each particle as a square facing the camera.
 #[derive(Clone, Debug, PartialEq)]
 pub struct QuadSystem {
     /// Where the frame has it. An extra frame moves only [`Draw::world`](super::Draw::world) on.
     pub world: Transform,
-    /// The world bound of all particles, for culling and sorting.
     pub bound: BoundingSphere,
     pub particles: Vec<QuadParticle>,
 }
@@ -24,7 +22,6 @@ impl From<QuadParticles<'_>> for QuadSystem {
     }
 }
 
-/// A corner of a particle in the space of its system.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, IntoBytes, Immutable)]
 pub struct QuadVertex {
@@ -49,7 +46,6 @@ impl QuadVertex {
 }
 
 impl<'a> PlannedDraw<'a> {
-    /// Returns a quad facing the camera for each particle, or `None` for an ordinary mesh.
     pub fn quads(&self) -> Option<impl ExactSizeIterator<Item = [QuadVertex; 4]> + use<'a>> {
         let system = self.plan.quad_systems.get(&self.draw.mesh)?;
         let to_system = self.draw.world.rotation.transpose();

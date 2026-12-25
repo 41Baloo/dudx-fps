@@ -9,16 +9,12 @@ use p101_engine::{
 };
 use p101_hooks::Game;
 
-/// A figure that has its requested animations and keeps them during a gear change. Our pending part
-/// keeps the game from loading them again.
 pub(super) struct HeldFigure {
     part: StrongPart,
     animations: Animations,
 }
 
 impl HeldFigure {
-    /// Adds our part to a figure and keeps the figure alive. Returns `None` if it does not have the
-    /// requested animations.
     pub fn hold(game: Game<'_>, body: *mut Body) -> Result<Option<Self>, CutError> {
         let Some(animations) = Animations::from_body(game, body)? else {
             return Ok(None);
@@ -27,9 +23,7 @@ impl HeldFigure {
         Ok(part.map(|part| Self { part, animations }))
     }
 
-    /// Attaches the new weapons, binds the animations anew and lets the figure enter the scene. If
-    /// it cannot keep its animations, leaves all this to the game. Only the check runs in a panic
-    /// barrier, because the game's functions may throw.
+    /// Only the check runs in a panic barrier: the game's functions may throw.
     pub fn finish(self) {
         let can_keep = CUT
             .feature
@@ -46,8 +40,6 @@ impl HeldFigure {
         }
     }
 
-    /// Returns whether the figure can keep its animations: all other parts are complete, the game
-    /// does not rebuild it, and nothing has changed the animations.
     fn can_keep_animations(&self, game: Game<'_>) -> Result<bool, CutError> {
         let layout = &game.engine().figure_building;
         let body = self.part.body();
@@ -57,7 +49,6 @@ impl HeldFigure {
     }
 }
 
-/// The manager that plays the animations of a figure, and the model that it moves.
 #[derive(Clone, Copy, PartialEq)]
 struct Animations {
     manager: *mut ActorManager,
@@ -65,7 +56,6 @@ struct Animations {
 }
 
 impl Animations {
-    /// Returns the animations of a figure, or `None` if it has none or not the requested ones.
     fn from_body(game: Game<'_>, body: *mut Body) -> Result<Option<Self>, CutError> {
         let engine = game.engine();
         let layout = &engine.figure_building;
@@ -110,8 +100,6 @@ impl Animations {
         Ok(name)
     }
 
-    /// Returns whether both names can mean the same file: the paths are equal, and the package is
-    /// the requested one, the shared one or none.
     fn is_same_file(requested: &[u8], resolved: &[u8]) -> bool {
         const DEFAULT_PACKAGE: &[u8] = b"|Mob|WorldData|";
         const SHARED_PACKAGE: &[u8] = b"|_Shared|WorldData|";
@@ -127,7 +115,6 @@ impl Animations {
             && [package, SHARED_PACKAGE, b""].contains(&resolved_package)
     }
 
-    /// Splits a name after its last `|` into package and path.
     fn split_path(name: &[u8]) -> (&[u8], &[u8]) {
         let separator = name.iter().rposition(|byte| *byte == b'|');
         name.split_at(separator.map_or(0, |separator| separator + 1))

@@ -4,8 +4,7 @@ use p101_scene::stream::{
 };
 use std::{range::Range, sync::Arc};
 
-/// The buffers and layout of a mesh. The version changes whenever they do, and no other geometry of
-/// the epoch has it.
+/// The version changes with the buffers or the layout, and no other geometry of the epoch has it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Geometry {
     pub version: u64,
@@ -25,7 +24,7 @@ pub struct VertexStream {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Submesh {
-    /// Where its vertices begin in each stream, in bytes.
+    /// In bytes, one for each stream.
     pub stream_offsets: Vec<u32>,
     pub vertex_count: u32,
     pub first_index: u32,
@@ -34,19 +33,16 @@ pub struct Submesh {
     pub matrix_range: Range<usize>,
 }
 
-/// How a mesh is drawn: its shaders, textures and settings.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PipelineState {
     pub vertex_shader: Arc<Shader>,
     pub pixel_shader: Arc<Shader>,
     pub textures: Vec<TextureStage>,
     pub render_state: RenderState,
-    /// The shader constants that the mesh sets by name.
     pub attributes: Vec<ShaderAttribute>,
 }
 
 impl PipelineState {
-    /// Returns the constants of both shaders.
     pub(crate) fn constants(&self) -> impl Iterator<Item = &ShaderConstant> {
         let shaders = [&self.vertex_shader, &self.pixel_shader].into_iter();
         shaders.flat_map(|shader| &shader.constants)

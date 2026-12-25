@@ -1,5 +1,4 @@
-//! The units of the game in scene order, and the subtrees that it has to draw. Scene order is that of the
-//! engine's cull: depth first, the children of a node by their slots.
+//! Scene order is that of the engine's cull: depth first, the children of a node by their slots.
 
 use super::{Place, Role, SceneTracker, SceneTree, SceneView, Units};
 use crate::{
@@ -11,31 +10,22 @@ use thunderdome::Index;
 
 #[derive(Clone, Copy)]
 struct GameSubtree {
-    /// The unit, or `None` for a child that is not read yet.
     unit: Option<Index>,
     place: Place,
     game_node: *mut Node,
 }
 
 pub(crate) struct GameUnits {
-    /// In scene order. This list and the next may have stale entries: of units that are gone or ours by
-    /// now.
+    /// May hold stale entries, like `unsorted`: units that are gone or ours by now.
     sorted: Vec<GameSubtree>,
-    /// Units that wait for their place in the scene order.
     unsorted: Vec<GameSubtree>,
     stale_count: usize,
-    /// The units in view that the game draws, later with the unread children. This list and the next
-    /// two are filled anew for each split.
     in_view: Vec<GameSubtree>,
-    /// Children in view that are not read yet.
     unread_children: Vec<GameSubtree>,
-    /// The roots of the subtrees for the game to draw, in scene order.
     pub subtrees: Vec<*mut Node>,
 }
 
 impl GameUnits {
-    /// With so many of them in view, the game draws the whole world, since finding their places takes up to
-    /// half a millisecond.
     const MAX_UNREAD_CHILDREN: usize = 1 << 11;
     const MAX_SUBTREES: usize = Units::MAX_UNITS + Self::MAX_UNREAD_CHILDREN;
     const PREFETCH_DISTANCE: usize = 16;
@@ -70,8 +60,6 @@ impl GameUnits {
         });
     }
 
-    /// Notes that a unit was removed from the tree or became ours. Its entry is dropped later, with
-    /// others.
     pub(super) fn count_stale_entry(&mut self) {
         self.stale_count += 1;
     }
@@ -88,7 +76,6 @@ impl GameUnits {
         self.unsorted.retain(is_with_game);
     }
 
-    /// Moves the new subtrees to their places in a list that is in scene order.
     fn insert_in_order(tree: &SceneTree, list: &mut Vec<GameSubtree>, new: &mut [GameSubtree]) {
         let order = |a: &GameSubtree, b: &GameSubtree| tree.scene_order(a.place, b.place);
         new.sort_unstable_by(order);
@@ -104,8 +91,7 @@ impl GameUnits {
 }
 
 impl SceneTracker {
-    /// Gives new units of the game their place in the scene order. Fails if some have to wait for the next
-    /// frame. The update must have removed the detached units, which have no place.
+    /// The update must have removed the detached units, which have no place.
     pub fn sort_new_units(&mut self) -> Result<(), WorldFallback> {
         let units = &mut self.units.game_units;
         units.drop_stale_entries(&self.tree);
@@ -119,10 +105,7 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Collects the subtrees that the engine's cull reaches and that are not ours, after the game has
-    /// updated the scene. Fails if too many of them are not read yet.
-    ///
-    /// Meshes in them that waited for a shader are read again, since the engine picks one now.
+    /// Call it after the game has updated the scene.
     pub fn collect_game_subtrees(&mut self, view: SceneView<'_>) -> Result<(), FrameError> {
         self.tree.begin_check_round(view.game)?;
         self.collect_units_in_view(view)?;
@@ -144,7 +127,6 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Collects the units that are in view themselves. What is above them is checked later.
     fn collect_units_in_view(&mut self, view: SceneView<'_>) -> Result<(), ExtractError> {
         let (game, units) = (view.game, &mut self.units.game_units);
         let layout = &game.engine().node;
@@ -163,7 +145,6 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Collects the children in view that are not in the tree yet. Fails if there are too many.
     fn collect_unread_children(&mut self, view: SceneView<'_>) -> Result<(), FrameError> {
         self.units.game_units.unread_children.clear();
         for index in 0..self.tree.edited_parents.len() {

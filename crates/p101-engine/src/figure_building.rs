@@ -6,8 +6,6 @@ use crate::{
 };
 
 layout! {
-    /// The functions and fields of several classes with which the game builds a figure from its
-    /// parts and its animations.
     FigureBuildingLayout(code) {
         let [character] = code.function(UPDATE_CHARACTER).vtables(UPDATE_SLOT)?;
         let request = code.field::<_, FileRequest>(request_file::REQUEST)?;
@@ -35,7 +33,6 @@ layout! {
             character.method(0xc8, "48 83 B9 ?? ?? ?? ?? 00 0F 85")?,
         pub attach_weapons: Function<SimpleMethod<Body>> =
             code.at(complete_part::ATTACH_WEAPONS).call_target()?.address(),
-        /// Resolves animation targets by name.
         pub bind_animations: Function<SimpleMethod<ActorManager>> =
             code.at(bind_animations::BIND_ANIMATIONS).call_target()?.address(),
         /// Puts the figure into the scene, in the place of what stood there until then.
@@ -48,27 +45,21 @@ layout! {
         pub initialize_animations: Function<InitializeAnimations> =
             code.at(animations_loaded::INITIALIZE_ANIMATIONS).call_target()?.address(),
         pub pending_parts: FieldOffset<Body, u32> = code.field(complete_part::PENDING_PARTS)?,
-        /// Whether the game rebuilds the figure when the last pending part is complete.
         pub needs_rebuild: FieldOffset<Body, u8> = code.field(complete_part::NEEDS_REBUILD)?,
-        /// The body's weak pointer to itself.
         pub weak_self: FieldOffset<Body, SharedPtr<Body>> = code.field(lock_body::WEAK_SELF)?,
-        /// A weak pointer to the behavior that plays the animations.
         pub animation_behavior: FieldOffset<Body, SharedPtr<RenderBehavior>> =
             code.field(lock_animation::ANIMATION_BEHAVIOR)?,
-        /// The requested animation file.
         pub animation_file: FieldOffset<RenderBehavior, CppString<u8>> =
             code.field(copy_file_name::ANIMATION_FILE)?,
-        /// The path of the file that holds the current animations.
         pub resolved_path: FieldOffset<RenderBehavior, CppString<u8>> =
             request.then(load_file
                 .skip(msvc!(code, [14.29] 0x100, [14.20] 0x10a), "48 8D 4B ?? 49 3B CE 74")?
                 .field_offset()?),
-        /// The state of the request for that file, such as [`FileRequest::LOADING`].
+        /// One of the constants of [`FileRequest`].
         pub request_state: FieldOffset<RenderBehavior, u32> =
             request.then(code.field(animations_loaded::REQUEST_STATE)?),
-        /// The animations of the requested file, and those of the default file. The second are
-        /// there from the start of a request, and count if the first are missing and no file is on
-        /// its way.
+        /// The animations of the requested file, then of the default file, which are there from the
+        /// start of a request and count if the first are missing and no file is on its way.
         pub loaded_animations: [FieldOffset<RenderBehavior, usize>; 2] = [
             code.field(animations_loaded::FIRST_ANIMATIONS)?,
             code.field(animations_loaded::SECOND_ANIMATIONS)?,

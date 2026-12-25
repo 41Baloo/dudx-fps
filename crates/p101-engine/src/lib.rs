@@ -1,7 +1,4 @@
 //! Where a client image has the functions, vtables and fields of the game and of its engine.
-//!
-//! Offsets that no update has moved are written out as numbers. If one moves, a signature in
-//! `struct_layouts` no longer matches.
 //! Run `cargo xtask check-client FOLDER` after each change here, and after an update of the game.
 
 #![forbid(unsafe_code)]
@@ -40,12 +37,10 @@ pub use symbols::{FieldOffset, Function, Global, Method, MethodSlot};
 
 use code::{Code, Signature};
 
-/// Joins the layouts and the signatures of the modules in [`Engine`].
 macro_rules! engine {
     ($($module:ident { $($field:ident: $layout:ident),+ })+) => {
         $(pub use $module::{$($layout),+};)+
 
-        /// The addresses and offsets of one build of the client, grouped by class.
         #[derive(Debug)]
         pub struct Engine {
             $($(pub $field: $layout,)+)+

@@ -7,36 +7,27 @@ use arrayvec::ArrayVec;
 use p101_engine::abi::mesh::{self, EffectState, MaterialProperty};
 use p101_hooks::{GameMemory, MemoryError};
 
-/// Where the inputs of a mesh lie in the game's memory, and the alpha that its pipeline state was read
-/// with.
 #[derive(Default)]
 pub(in crate::extract::meshes) struct InputPointers {
-    /// The pointers that lead to the inputs, and those to textures that a controller may swap: where each
-    /// lies and what it was. `None` if the path is unknown or too long. Then all that was read of the mesh
-    /// is compared instead.
+    /// Saved addresses and pointer values along the paths to inputs and swappable textures.
+    /// With `None`, we check all watched values instead.
     pub path: Option<ArrayVec<(*const usize, usize), { Self::MAX_PATH_LEN }>>,
-    /// The lights on the mesh and its environment map.
     pub effects: *mut EffectState,
     pub material: *mut MaterialProperty,
-    /// Whether the alpha of the material makes the mesh a blended one.
     pub is_see_through: bool,
-    /// The alpha of the material if the mesh has an alpha test. A fade moves the reference of the test
-    /// along with it.
+    /// The alpha of the material if the mesh has an alpha test.
     pub tested_alpha: Option<f32>,
-    /// Whether a controller changes the material or the textures over time.
     pub has_controller: bool,
     pub transforms: ArrayVec<*mut mesh::TextureTransform, { Self::MAX_TRANSFORMS }>,
-    /// Null for a mesh without an environment map.
     pub environment_projection: *mut [[f32; 3]; 2],
 }
 
 impl InputPointers {
     const MAX_TRANSFORMS: usize = 4;
-    /// Eight lead to the material, the lights, the environment map and the lists of texture maps, two more
-    /// to each transform.
+    /// Eight lead to the material, the lights, the environment map and the lists of texture maps,
+    /// two more to each transform.
     const MAX_PATH_LEN: usize = 8 + 2 * Self::MAX_TRANSFORMS;
 
-    /// Adds the pointer that `select` takes from `object`. A path without room for it becomes `None`.
     pub fn add_to_path<T, V>(&mut self, object: &ReadAt<T>, select: impl FnOnce(&T) -> &*mut V) {
         let Some(path) = &mut self.path else {
             return;
@@ -60,8 +51,7 @@ impl InputPointers {
         game.prefetch(self.environment_projection);
     }
 
-    /// Reads the inputs, and sends the lights if they changed. Fails with `ChangedMeanwhile` if the mesh
-    /// itself must be read again, because of its path or its alpha.
+    /// Fails with `ChangedMeanwhile` if the mesh itself must be read again.
     pub fn read(
         &self,
         lights: &mut LightTracker,
@@ -102,8 +92,6 @@ impl InputPointers {
             || (self.tested_alpha).is_some_and(|alpha| alpha != material.alpha)
     }
 
-    /// Returns the transform that all texture maps with one share, or `None` if there is none or they
-    /// differ.
     fn read_texture_transform(
         &self,
         game: GameMemory<'_>,

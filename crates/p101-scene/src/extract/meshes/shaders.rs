@@ -8,18 +8,15 @@ use p101_engine::abi::mesh::Shader;
 use p101_hooks::GameMemory;
 use thunderdome::{Arena, Index};
 
-/// The index of a shader in the [`ShaderCache`].
 #[derive(Clone, Copy)]
 pub(super) struct ShaderIndex(Index);
 
 struct CachedShader {
     detector: ChangeDetector,
     info: ShaderInfo,
-    /// The update in which it was read or last found unchanged.
     last_checked: u32,
 }
 
-/// The shaders read so far, by address, each with a detector that tells when the game changed it.
 pub(super) struct ShaderCache {
     shaders: Arena<CachedShader>,
     by_address: HashMap<*mut Shader, ShaderIndex>,
@@ -46,8 +43,6 @@ impl ShaderCache {
         self.by_address.clear();
     }
 
-    /// Returns whether the shader is still as it was read. One that the cache no longer has counts as
-    /// changed.
     pub fn is_unchanged(&mut self, game: GameMemory<'_>, shader: ShaderIndex) -> bool {
         let Some(cached) = self.shaders.get_mut(shader.0) else {
             return false;
@@ -71,17 +66,11 @@ impl ShaderCache {
         }
     }
 
-    /// Returns what was read of a shader.
-    ///
-    /// # Panics
-    ///
-    /// If the cache no longer has it. It keeps all that were used in this update.
+    /// Panics if the cache no longer has the shader. It keeps all that were used in this update.
     pub fn info(&self, shader: ShaderIndex) -> &ShaderInfo {
         &self.shaders[shader.0].info
     }
 
-    /// Reads a shader and puts it in the place of an outdated one, or of one that this update has not used
-    /// if the cache is full.
     fn read(
         &mut self,
         reader: &mut WatchedReader<'_>,

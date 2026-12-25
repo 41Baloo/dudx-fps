@@ -2,7 +2,6 @@ use crate::commands::{SetRenderState, SetSamplerState};
 use p101_mirror::plan::ShaderConstant;
 use std::mem::discriminant;
 
-/// The first difference between the engine's draws of a unit and ours.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum Mismatch {
     #[error("the game made a draw that the plan of the unit lacks")]
@@ -50,7 +49,6 @@ pub enum Mismatch {
     },
 }
 
-/// What one call draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Primitives {
     pub primitive_type: u32,
@@ -62,8 +60,6 @@ fn depth_text(depth: &Option<f32>) -> String {
 }
 
 impl Mismatch {
-    /// Returns whether both are of the same variant and, where it names a state or a constant, of
-    /// the same one. Values, samplers and texture stages do not count.
     pub fn is_same_kind(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::RenderState { ours: a, .. }, Self::RenderState { ours: b, .. }) => {

@@ -2,20 +2,17 @@ use super::{FallbackReasons, ShaderConstant, constant_table::ConstantTable};
 use p101_scene::stream::Blob;
 use std::{ops::Range, sync::Arc};
 
-/// A compiled shader whose constants are all known.
 #[derive(Debug, PartialEq)]
 pub struct Shader {
     pub code: Arc<Blob>,
     pub constants: Vec<ShaderConstant>,
     pub bone_registers: Option<Range<u32>>,
-    /// The registers of the textures that it reads.
     pub(crate) samplers: Vec<u32>,
 }
 
 impl Shader {
     const REGISTERS_PER_BONE: usize = 3;
 
-    /// Returns how many bones fit into its registers, or `None` if it draws no skins.
     pub fn max_bones(&self) -> Option<usize> {
         let registers = self.bone_registers.as_ref()?;
         Some(registers.len() / Self::REGISTERS_PER_BONE)

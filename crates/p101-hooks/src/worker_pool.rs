@@ -2,11 +2,9 @@ use crate::WorkerCores;
 use rayon_core::{ThreadPool, ThreadPoolBuilder};
 use std::sync::{Mutex, PoisonError};
 
-/// Helper threads for the thread that owns this. Without any, that thread works alone.
 pub struct WorkerPool(Option<ThreadPool>);
 
 impl WorkerPool {
-    /// Starts at most `max_helpers` threads, and no more than there are [`WorkerCores`].
     #[inline]
     pub fn new(name: &'static str, max_helpers: usize) -> Self {
         let cores = WorkerCores::get();
@@ -23,8 +21,6 @@ impl WorkerPool {
         Self(pool.inspect_err(log).ok())
     }
 
-    /// Runs the work for every item, here and on the helpers, each of which takes the next item when
-    /// it is free. Waits until all are done.
     pub fn for_each<T>(&self, items: impl Iterator<Item = T> + Send, work: impl Fn(T) + Sync) {
         let items = Mutex::new(items);
         let next = || items.lock().unwrap_or_else(PoisonError::into_inner).next();
@@ -35,13 +31,11 @@ impl WorkerPool {
         });
     }
 
-    /// Runs the work here, and on the helpers as often as there are helpers. Waits until all are done.
     pub fn run_on_all(&self, work: impl Fn() + Sync) {
         self.run_beside(&work, &work);
     }
 
-    /// Runs `helper_work` as often as there are helpers, each time on one that is free, and `own_work`
-    /// here. Waits until all are done, and passes a panic on after that.
+    /// Schedules one `helper_work` task per helper, waits for all and propagates panics.
     pub fn run_beside(&self, helper_work: impl Fn() + Sync, own_work: impl FnOnce()) {
         let Some(pool) = &self.0 else {
             return own_work();

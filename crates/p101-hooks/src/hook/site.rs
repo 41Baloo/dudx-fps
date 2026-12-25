@@ -2,38 +2,18 @@ use super::{Patch, PointerSlot};
 use crate::{Address, Feature};
 use std::sync::OnceLock;
 
-/// Declares a type whose `site()` returns its [`HookSite`], from the signature of the game's function,
-/// the threads that the hook is for, and its steps. Only `before` is required. It may also be a
-/// closure.
-///
-/// ```ignore
-/// hook_site!(
-///     Name(text: *mut Text) -> u8,
-///     game before decide, through call, after check, closed finish,
-/// );
-/// type Original = unsafe extern "system-unwind" fn(*mut Text) -> u8;
-/// fn decide(game: Game<'_>, text: *mut Text) -> Decision<S, u8>;
-/// unsafe fn call(saved: S, original: Original, text: *mut Text) -> u8;
-/// fn check(game: Game<'_>, saved: S, result: u8);
-/// fn finish();
-/// ```
-///
-/// - `game` hooks run on the game's thread. `walker` hooks run there and on the figure walkers, and
-///   get a [`Walker`](crate::Walker) instead. `any` hooks run on every thread and get neither. A call
-///   from another thread goes straight to the game's function. So does every call to a `game` or
-///   `walker` hook before the first [`Game::run_as_game_thread`](crate::Game::run_as_game_thread), at
-///   the end of the first frame with our hooks.
-/// - `S`, the value of `Forward`, must be `Copy`.
-/// - `through` runs in place of the game's function: it gets the value of `Forward` and that function,
-///   and decides whether and how often to call it. It must never panic, and is the only step that an
-///   exception of the game may leave.
-/// - `after` gets the result of a call that `before` has forwarded, even if the feature was closed
-///   meanwhile. An exception of the game skips it.
-/// - `closed` runs instead of the others in each call that begins when the feature is closed, on every
-///   thread. Then the game's function is called.
-///
-/// A hook stays for the life of the process, and shutdown does not wait for its steps, so they may use
-/// only data that lives as long.
+/// `hook_site!(Name(text: *mut Text) -> u8, game before a, through b, after c, closed d)` makes a
+/// type whose `site()` returns its [`HookSite`]. Only `before` is required. `S` must be `Copy`.
+/// - `game` passes a `Game` to `before` and `after` on the game's thread. `walker` passes a
+///   `Walker` there and on figure walkers. `any` runs on every thread and passes neither.
+/// - `before`: `fn(Game, *mut Text) -> Decision<S, u8>`, may be a closure.
+/// - `through`: `unsafe fn(S, original, *mut Text) -> u8`, runs in place of the game's function.
+///   It must never panic, and is the only step that an exception of the game may leave.
+/// - `after`: `fn(Game, S, u8)`. An exception of the game skips it, a feature closed meanwhile not.
+/// - `closed`: `fn()`, the only step, on every thread, of a call that begins in a closed feature.
+/// - Open hooks forward calls outside their thread scope directly to the game. This includes
+///   `game` and `walker` calls before the first frame ends.
+/// - Shutdown does not wait for the steps, so their data must live as long as the process.
 #[macro_export]
 macro_rules! hook_site {
     (
@@ -88,8 +68,6 @@ macro_rules! hook_site {
     };
 }
 
-/// A function of ours that stands in for one of the game, and what it is bound to: that function and
-/// a feature.
 pub struct HookSite<F> {
     pub replacement: F,
     binding: OnceLock<Binding<F>>,
@@ -117,7 +95,6 @@ impl<F: Copy> HookSite<F> {
         }
     }
 
-    /// Binds the site to a function of the game, and returns the patches that hook it in these slots.
     pub(super) fn bind(
         &'static self,
         slots: Vec<PointerSlot<F>>,
@@ -129,20 +106,15 @@ impl<F: Copy> HookSite<F> {
         slots.into_iter().map(patch).collect()
     }
 
-    /// # Panics
-    /// If the site is already bound.
     pub(super) fn set_binding(&self, original: Original<F>, feature: &'static Feature) {
         let set = self.binding.set(Binding { original, feature });
         assert!(set.is_ok(), "each hook of {} is bound once", feature.name);
     }
 
-    /// Returns the address of our function, which the hooked slots hold.
     pub fn address(&self) -> Address {
         Address::from_function(self.replacement)
     }
 
-    /// Returns the game's function and the feature that the hook belongs to. Aborts the process if
-    /// the site is not bound.
     #[doc(hidden)]
     pub fn binding(&self) -> (F, &'static Feature) {
         let binding = self.binding.get().unwrap_or_else(|| std::process::abort());

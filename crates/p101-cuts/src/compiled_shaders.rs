@@ -1,6 +1,3 @@
-//! The shaders that the game compiles while it runs. Each is saved, so the game's thread compiles it
-//! only once on a PC and gets it from us in every later session.
-
 mod compiled_shader;
 use compiled_shader::{CompiledShader, ShaderKey};
 use hashbrown::HashMap;
@@ -73,7 +70,6 @@ pub enum ShaderCacheError {
     File(#[from] io::Error),
 }
 
-/// A call of the compiler that is still running.
 #[derive(Clone, Copy)]
 struct Compilation {
     key: ShaderKey,
@@ -81,11 +77,8 @@ struct Compilation {
     code: *mut Option<ID3DBlob>,
 }
 
-/// Answers the game's calls of the shader compiler with what it returned to the same call before.
 pub struct CompiledShaderCache {
-    /// Empty until our thread has read the files. The game compiles meanwhile.
     shaders: OnceLock<HashMap<ShaderKey, Vec<u8>>>,
-    /// Has hashed the library of the compiler, on whose version the code depends.
     hasher: DefaultHasher,
     compiled: Sender<(CompiledShader, Duration)>,
     create_buffer: unsafe extern "system" fn(u32, *mut Option<ID3DBlob>) -> HRESULT,
@@ -95,7 +88,6 @@ pub struct CompiledShaderCache {
 impl CompiledShaderCache {
     const SAVE_INTERVAL: Duration = Duration::from_secs(1);
 
-    /// Hooks the compiler and starts the thread that reads the folder and saves new shaders there.
     pub fn start(folder: PathBuf, session: &mut Session) -> Result<(), ShaderCacheError> {
         let d3dx = LoadedModule::load(h!("d3dx9_43.dll"))?;
         Compile::site().hook_import(unsafe { d3dx.function("D3DXCompileShader") }?, &FEATURE)?;
@@ -127,7 +119,7 @@ impl CompiledShaderCache {
         Ok(())
     }
 
-    /// Also keeps the compiler loaded, which D3DX would otherwise load anew for each shader.
+    /// Also keeps the compiler loaded: D3DX would otherwise load it anew for each shader.
     fn init(
         d3dx: LoadedModule,
         compiled: Sender<(CompiledShader, Duration)>,
@@ -154,15 +146,13 @@ impl CompiledShaderCache {
         Ok(())
     }
 
-    /// Returns the bytes in a buffer of D3DX, which is an `ID3DBlob` whose size has 32 bits.
+    /// A buffer of D3DX is an `ID3DBlob` whose size has 32 bits.
     fn bytes(buffer: &ID3DBlob) -> Vec<u8> {
         let length = unsafe { buffer.GetBufferSize() } as u32;
         let start = unsafe { buffer.GetBufferPointer() }.cast();
         unsafe { slice::from_raw_parts(start, length as usize) }.to_vec()
     }
 
-    /// # Safety
-    /// The arguments must be those of a call of the compiler that has not returned.
     unsafe fn key(
         &self,
         source: &[u8],
@@ -182,10 +172,6 @@ impl CompiledShaderCache {
         ShaderKey(hasher.finish())
     }
 
-    /// Writes what the compiler returned for this shader, or returns `None` if that is not known.
-    ///
-    /// # Safety
-    /// The pointers must be those of a call of the compiler that has not returned.
     unsafe fn write_outputs(
         &self,
         key: ShaderKey,

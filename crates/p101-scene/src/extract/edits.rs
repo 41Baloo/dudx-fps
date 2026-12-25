@@ -17,14 +17,13 @@ use std::{
 };
 
 pub(super) static SCENE_EDITS_FEATURE: Feature = Feature::new("scene edits");
-/// The edits that are not applied yet. An error stands for an edit whose child could not be read. There is room
-/// for one more than [`EditQueue::MAX_EDITS`], so a full queue had too many and some may be missing.
+/// An error means a child could not be read. A full queue means edits may be missing.
 static EDITS: LazyLock<ArrayQueue<Result<Edit, MemoryError>>> =
     LazyLock::new(|| ArrayQueue::new(EditQueue::MAX_EDITS + 1));
 pub(super) static LISTENER: OnceLock<EditListener> = OnceLock::new();
 
-/// Called with the parent and the child before the game attaches or detaches the child, but not told which of the
-/// two. Runs on the game's thread or a figure walker.
+/// Called with the parent and the child before the game attaches or detaches the child, not told
+/// which. Runs on the game's thread or a figure walker.
 pub type EditListener = fn(Walker<'_>, *mut Node, *mut Node);
 
 hook_site!(
@@ -65,18 +64,14 @@ hook_site!(
     after EditHooks::after_edit, closed EditHooks::wait_for_read,
 );
 
-/// A child that the game attaches to its parent or detaches from it. It does not say which of the two.
+/// It does not say whether the game attaches or detaches the child.
 #[derive(Clone, Copy)]
 pub(crate) struct Edit {
     pub parent: Address,
-    /// Null where a slot was empty or is emptied.
     pub child: Address,
-    /// Whether it is made on a thread that the game's thread does not wait for.
     pub is_on_other_thread: bool,
 }
 
-/// Hooks that queue each child before the game attaches or detaches it. Switch nodes have detach methods of
-/// their own.
 pub(crate) struct EditHooks;
 
 impl EditHooks {
@@ -91,7 +86,6 @@ impl EditHooks {
         hooks.add(|e| &e.node.reserve_children, Reserve::site())
     }
 
-    /// Returns whether all methods of this vtable that edit the child list lead to our hooks.
     pub fn are_installed_in(
         game: GameMemory<'_>,
         vtable: *mut Vtable<Node>,
@@ -109,8 +103,6 @@ impl EditHooks {
         )
     }
 
-    /// Queues an edit of each child and calls the listener. There is no child if the game only moves the list. On
-    /// another thread it first waits until nothing is read, and nothing is read again until [`Self::after_edit`].
     fn before_edit<R: Copy, const N: usize>(
         parent: *mut Node,
         children: [Result<*mut Node, MemoryError>; N],
@@ -140,7 +132,6 @@ impl EditHooks {
         }
     }
 
-    /// Waits for a read of the scene that began before the shutdown. No other begins after it.
     fn wait_for_read() {
         if Self::is_on_other_thread() {
             EditLock::begin_edit();
@@ -148,12 +139,10 @@ impl EditHooks {
         }
     }
 
-    /// Returns whether this is neither the game's thread nor a figure walker that it waits for.
     fn is_on_other_thread() -> bool {
         Walker::try_with(|_| ()).is_none()
     }
 
-    /// Returns the child that an edit takes out of its slot, or null if the slot is empty.
     fn child_at(parent: *mut Node, slot: u32) -> Result<*mut Node, MemoryError> {
         let Ok(slot) = u16::try_from(slot) else {
             return Ok(null_mut());
@@ -164,18 +153,15 @@ impl EditHooks {
     }
 }
 
-/// The queued edits, as the update of the scene takes them.
 pub(crate) struct EditQueue {
-    /// All hooks of the extraction, also those on the buffers.
     hooks: &'static HookSet,
-    /// Taken from the queue, but not applied yet.
     pending: Option<Edit>,
 }
 
 impl EditQueue {
     const MAX_EDITS: usize = 1 << 16;
 
-    /// Allocates the queue. Called before the hooks are installed, so that no edit has to.
+    /// Call it before the hooks are installed, so that no edit has to allocate the queue.
     pub fn new(hooks: &'static HookSet) -> Self {
         LazyLock::force(&EDITS);
         Self {
@@ -189,7 +175,6 @@ impl EditQueue {
         while EDITS.pop().is_some() {}
     }
 
-    /// Fails if an edit may be missing or something replaced a hook.
     pub fn check(&self) -> Result<(), ExtractError> {
         if EDITS.is_full() {
             return Err(ExtractError::EditsMissed);
@@ -200,8 +185,7 @@ impl EditQueue {
         }
     }
 
-    /// Fails if an edit may be missing, if a child could not be read, or if a tracked node was edited since the
-    /// edits were applied. That edit stays the next to be applied. Edits of other nodes are dropped.
+    /// Drops unrelated edits until the first tracked edit, which stays queued and fails the check.
     pub fn check_unedited(
         &mut self,
         is_tracked: impl Fn(Address) -> bool,
@@ -218,7 +202,6 @@ impl EditQueue {
         Ok(())
     }
 
-    /// Returns the next edit, or `None` if none is left. Fails if its child could not be read.
     pub fn pop(&mut self) -> Result<Option<Edit>, MemoryError> {
         match self.pending.take() {
             Some(edit) => Ok(Some(edit)),

@@ -9,16 +9,12 @@ use hashbrown::{HashMap, HashSet};
 use p101_mirror::plan::FramePlan;
 use p101_scene::{stream::NodeId, world_split::DrawId};
 
-/// Compares the engine's draws of units that are not ours yet with our plan of them.
 #[derive(Default)]
 pub struct Verifier {
-    /// The draws of each unit by member, or its first mismatch.
     units: HashMap<NodeId, Result<HashMap<u32, ExpectedDraw>, Mismatch>>,
-    /// Units that are not compared again before the next sweep.
     pub compared_units: HashSet<NodeId>,
 }
 
-/// What the comparisons of one frame have found.
 #[derive(Default)]
 pub struct Outcome {
     pub verified_units: Vec<NodeId>,
@@ -27,19 +23,14 @@ pub struct Outcome {
     pub mismatches: Vec<Mismatch>,
 }
 
-/// A planned draw that waits for the engine's.
 struct ExpectedDraw {
-    /// Position of the draw in the plan. Moving a plan on keeps it.
     index: usize,
     engine_call_count: usize,
 }
 
 impl Verifier {
-    /// The most units that are compared in one frame.
     const MAX_UNITS: usize = 256;
 
-    /// Queues a draw, unless its unit was queued in an earlier frame since the last sweep or finds
-    /// no room.
     pub fn add(&mut self, id: DrawId, index: usize) {
         let DrawId { unit, member } = id;
         let has_room = self.units.len() < Self::MAX_UNITS || self.units.contains_key(&unit);
@@ -56,7 +47,6 @@ impl Verifier {
         }
     }
 
-    /// Compares a draw of the engine with the one in the plan of its frame.
     pub fn compare(
         &mut self,
         plan: &FramePlan,
@@ -76,7 +66,6 @@ impl Verifier {
         }
     }
 
-    /// Returns the results of the last frame and makes room for the next one.
     pub fn take_outcome(&mut self, plan: &FramePlan) -> Outcome {
         let mut outcome = Outcome::default();
         for (unit, draws) in self.units.drain() {
@@ -104,7 +93,6 @@ impl Verifier {
 }
 
 impl ExpectedDraw {
-    /// Compares the engine's next call of this draw, and counts it.
     fn compare_next_call(
         &mut self,
         plan: &FramePlan,
@@ -119,7 +107,6 @@ impl ExpectedDraw {
         Ok(())
     }
 
-    /// Returns the mesh of the draw if the engine has made all calls for it.
     fn check_call_count(&self, plan: &FramePlan) -> Result<NodeId, Mismatch> {
         let draw = plan.draw(self.index).ok_or(Mismatch::Unplanned)?;
         let ours = EngineDraw::expected_calls(&draw).count();

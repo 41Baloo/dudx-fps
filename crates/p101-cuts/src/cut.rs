@@ -11,16 +11,12 @@ use std::{
 
 type AddHooks = fn(&mut FeatureHooks<'_>) -> Result<(), HookError>;
 
-/// A cut with its name, which the log prints, and its hooks.
 pub(crate) struct Cut {
     pub feature: Feature,
-    /// Adds the hooks in the order in which they go live.
     add_hooks: AddHooks,
 }
 
 impl Cut {
-    /// Makes a cut without hooks, which [`Self::with_hooks`] adds. One that stays without them
-    /// names failures in the log, and can own the hooks of a vtable copy.
     pub const fn new(name: &'static str) -> Self {
         Self {
             feature: Feature::new(name),
@@ -32,13 +28,11 @@ impl Cut {
         Self { add_hooks, ..self }
     }
 
-    /// Lets the hooks go on after a shutdown for as long as `is_busy` says so.
     pub const fn open_while(self, is_busy: fn() -> bool) -> Self {
         let feature = self.feature.open_while(is_busy);
         Self { feature, ..self }
     }
 
-    /// Installs the hooks of cuts that need each other as one [`HookSet`].
     pub fn install(engine: Live<Engine>, cuts: &[&'static Self]) -> Result<(), HookError> {
         let mut hooks = HookSet::default();
         for cut in cuts {
@@ -47,8 +41,7 @@ impl Cut {
         hooks.install()
     }
 
-    /// Returns the result of `work`, or logs its error and returns the default, which should leave
-    /// the work to the game if that is possible.
+    /// The default of `R` should leave the work to the game.
     pub fn run<R: Default>(&self, work: impl FnOnce() -> Result<R, CutError>) -> R {
         work().unwrap_or_else(|error| {
             self.log_failure(error);
@@ -56,7 +49,6 @@ impl Cut {
         })
     }
 
-    /// Logs the first failure of each cause on this thread, and each doubling of its count.
     pub fn log_failure(&self, error: CutError) {
         if !p101_hooks::Log::DETAILED {
             return;
@@ -122,7 +114,6 @@ thread_local! {
     static FAILURES: RefCell<HashMap<Cause, u64>> = RefCell::default();
 }
 
-/// What the log counts together: the cut, its kind of error and the code that met a memory error.
 type Cause = (
     &'static str,
     Discriminant<CutError>,

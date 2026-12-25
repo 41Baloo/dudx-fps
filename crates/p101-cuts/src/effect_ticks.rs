@@ -1,6 +1,4 @@
-//! The ticks that count the time of an object's game effects, such as a boost, and of its states.
-//! Those of all objects but the player's run in one frame of four, or after a thirtieth of a second
-//! if that is sooner.
+//! Except for the local player, effects tick every fourth frame or once 1/30 s has elapsed.
 
 use crate::{address_cache::AddressCache, cut::Cut, frame_counter::FrameCounter};
 use p101_engine::abi::{Behavior, TickBehavior};
@@ -13,8 +11,6 @@ pub(crate) static CUT: Cut = Cut::new("effect ticks").with_hooks(|hooks| {
 });
 
 thread_local! {
-    /// The seconds that a behavior has not counted yet. Only behaviors whose ticks may wait have an
-    /// entry.
     static UNCOUNTED: RefCell<AddressCache<Behavior, f64>> = RefCell::default();
 }
 
@@ -30,11 +26,9 @@ hook_site!(
 struct EffectTicks;
 
 impl EffectTicks {
-    /// Seconds saved up after which a tick runs, even if it is not the object's turn.
+    /// In seconds.
     const MAX_DELAY: f64 = 1.0 / 30.0;
 
-    /// Skips a tick that is not due and saves up its seconds for the next one that runs. One tick
-    /// with their sum does what several would, only later.
     fn before(game: Game<'_>, behavior: *mut Behavior, delta: f64) -> Decision<f64, ()> {
         UNCOUNTED.with_borrow_mut(|uncounted| {
             let mut elapsed = delta;
@@ -58,8 +52,6 @@ impl EffectTicks {
         })
     }
 
-    /// # Safety
-    /// Only [`TickEffects`] and [`TickStates`] may call this, with the game's own arguments.
     unsafe fn tick(elapsed: f64, original: TickBehavior, behavior: *mut Behavior, _: f64) {
         unsafe { original(behavior, elapsed) };
     }

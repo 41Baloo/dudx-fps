@@ -8,7 +8,7 @@ layout! {
 
         pub vtable: Global<Vtable<Mesh>> = vtable.address(),
         pub draw_state: FieldOffset<Mesh, MeshDrawState> = MeshDrawState::field_offset(),
-        /// The bounding sphere in the mesh's own space, as `[x, y, z, radius]`.
+        /// In the mesh's own space, as `[x, y, z, radius]`.
         pub local_bound: FieldOffset<Mesh, [f32; 4]> = FieldOffset::new(0x108),
     }
 }

@@ -1,7 +1,5 @@
 use std::{env, process::Command};
 
-/// Passes the short hash of the commit to the crate as `P101_COMMIT`, for the log. A release with the minimal log gets
-/// no symbols and does not name a file with them.
 fn main() {
     let is_release = env::var("PROFILE").is_ok_and(|profile| profile == "release");
     let is_msvc = env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|env| env == "msvc");

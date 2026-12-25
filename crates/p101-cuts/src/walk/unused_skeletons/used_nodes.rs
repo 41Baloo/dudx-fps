@@ -6,20 +6,16 @@ use p101_engine::abi::{
 };
 use p101_hooks::{Class, ClassCache, Game};
 
-/// The kinds of the engine's objects that the scan follows.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum ObjectKind {
     Node,
     Mesh,
-    /// The modifier that moves a mesh with bones.
     Skin,
     ParticleSystem,
-    /// A step of a particle system in which forces or colliders move the particles.
     InfluenceStep,
 }
 
 impl ObjectKind {
-    /// Returns the kind of a class, or `None` if the scan does not follow its objects.
     fn from_class(class: Class<'_>) -> Result<Option<Self>, CutError> {
         for class in class.with_bases() {
             let kind = match class?.name()?.as_bytes() {
@@ -36,8 +32,7 @@ impl ObjectKind {
     }
 }
 
-/// The nodes of a figure whose transforms its skins and particle systems read. It holds other
-/// addresses too, because we do not know which words of a particle input point to nodes.
+/// Holds other addresses too: we do not know which words of a particle input point to nodes.
 #[derive(Default)]
 pub(super) struct UsedNodes {
     nodes: HashSet<*mut Node>,
@@ -46,7 +41,6 @@ pub(super) struct UsedNodes {
 }
 
 impl UsedNodes {
-    /// Bones of a mesh, or emitters, steps or influences of a particle system.
     const MAX_INPUTS: usize = 4096;
 
     pub fn clear(&mut self) {
@@ -57,7 +51,6 @@ impl UsedNodes {
         self.nodes.contains(&node)
     }
 
-    /// Returns the kind of an object with this vtable, or `None` if the scan does not follow it.
     pub fn kind_of<T>(
         &mut self,
         game: Game<'_>,
@@ -67,7 +60,6 @@ impl UsedNodes {
             .get_or_classify(**game, vtable, ObjectKind::from_class)
     }
 
-    /// Marks the bones of a mesh's skin as used, and the parent of its root bone.
     pub fn mark_skin_bones(&mut self, game: Game<'_>, mesh: *mut Node) -> Result<(), CutError> {
         let layout = &game.engine().mesh;
         let draw_state: MeshDrawState = game.read_field(&layout.draw_state, mesh.cast())?;
@@ -88,7 +80,6 @@ impl UsedNodes {
         Ok(())
     }
 
-    /// Marks nodes whose transforms a particle system reads.
     pub fn mark_particle_inputs(
         &mut self,
         game: Game<'_>,
@@ -108,7 +99,6 @@ impl UsedNodes {
         Ok(())
     }
 
-    /// Marks as used everything that these objects could point to.
     fn mark_pointers_of(
         &mut self,
         game: Game<'_>,

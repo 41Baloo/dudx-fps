@@ -16,15 +16,12 @@ static CUT: Cut = Cut::new("skipped walks");
 
 static VTABLE: OnceLock<SkipVtable> = OnceLock::new();
 
-/// The vtable of a figure that the engine's walk skips. The update of its model bounds, which
-/// follows the own walk, does nothing either.
 struct SkipVtable {
     engine: Live<Engine>,
     copy: &'static VtableCopy,
 }
 
-/// Makes the engine's walk skip a figure until dropped, and keeps the figure alive. Stays on the
-/// game's thread, because only that one may delete a figure.
+/// Stays on the game's thread: dropping it can delete the figure, which only that thread may do.
 pub(super) struct SkipGuard {
     vtable: &'static SkipVtable,
     figure: *mut Node,
@@ -52,8 +49,7 @@ impl SkipGuard {
         Ok(())
     }
 
-    /// Returns the guard, or `None` if the figure does not have the vtable of a plain node, for
-    /// example because another guard holds it.
+    /// `None` if the figure lacks the plain node vtable, including when another guard holds it.
     ///
     /// # Safety
     /// The figure must be alive.
@@ -72,9 +68,7 @@ impl SkipGuard {
 }
 
 impl Drop for SkipGuard {
-    /// Gives the figure its own vtable back, and deletes the figure if nobody else holds it any
-    /// more. Does neither and keeps the reference if another vtable has replaced ours, because the
-    /// object may no longer be a figure.
+    /// Keeps the reference if another vtable replaced ours: the object may no longer be a figure.
     fn drop(&mut self) {
         let SkipVtable { engine, copy } = self.vtable;
         if !unsafe { copy.remove_from(self.figure) } {

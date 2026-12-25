@@ -1,11 +1,9 @@
 use crate::{abi::*, layout::*, symbols::*};
 
 layout! {
-    /// The chat box, which keeps the text of each of its tabs.
     ChatLayout(code) {
         let vtable = code.at(build_chat::VTABLE).vtable()?;
 
-        /// Shows a new line.
         pub show: Method<ChatBox, ShowChat> = vtable.method_of(code.function(SHOW_CHAT))?,
         /// The text of each fixed tab but the team's.
         pub logs: [FieldOffset<ChatBox, CppString<u16>>; 4] = [
@@ -14,7 +12,6 @@ layout! {
             code.field(log_of_tab::THIRD_LOG)?,
             code.field(log_of_tab::FOURTH_LOG)?,
         ],
-        /// The text of each channel's tab.
         pub channel_logs: FieldOffset<ChatBox, Vector<CppString<u16>>> =
             code.field(log_of_tab::CHANNEL_LOGS)?,
     }

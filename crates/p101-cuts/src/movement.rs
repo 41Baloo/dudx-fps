@@ -1,6 +1,4 @@
-//! The ticks that move a body and tilt it with the ground. While it stands still they are skipped,
-//! but one in eight runs all the same, in case the ground moves. The player's own movement tick
-//! always runs.
+//! Skips most idle movement and slope ticks but checks for moving ground every eighth tick.
 
 use crate::{
     address_cache::AddressCache,
@@ -31,13 +29,10 @@ hook_site!(
 
 #[derive(Clone, Copy)]
 enum TickKind {
-    /// Moves the body to where the server says, and places it on the ground.
     Movement,
-    /// Tilts the body with the slope of the ground.
     Slope,
 }
 
-/// A tick that the game runs, with the state before it.
 #[derive(Clone, Copy)]
 struct GameTick {
     behavior: *mut Behavior,
@@ -103,18 +98,14 @@ impl Movement {
     }
 }
 
-/// What the tick of a standing body depends on, except the ground. How fast a body tilts counts
-/// only in `is_idle`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct TickState {
     position_and_yaw: [f32; 4],
     details: TickDetails,
-    /// Whether nothing moves or tilts the body. Always `false` for the movement of the player,
-    /// whose tick tells the server where the player is.
+    /// Always `false` for the player's movement: its tick tells the server where the player is.
     is_idle: bool,
 }
 
-/// What only one of the two kinds of tick depends on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum TickDetails {
     Movement(MovementState),
@@ -122,11 +113,8 @@ enum TickDetails {
 }
 
 impl TickState {
-    /// How fast a body has to tilt about an axis to count as moving. A slower one has all but
-    /// reached the slope.
     const MIN_SLOPE_SPEED: f32 = 1e-4;
 
-    /// Reads the state before or after a tick, or returns `None` if the object has no body.
     fn read(
         game: Game<'_>,
         behavior: *mut Behavior,
@@ -165,7 +153,6 @@ impl TickState {
         }))
     }
 
-    /// Reads where the body of an object is, or returns `None` if it has none.
     fn read_placement(
         game: Game<'_>,
         owner: *mut ClientObject,
@@ -182,9 +169,6 @@ impl TickState {
         game.read_field(&engine.body.placement, body).map(Some)
     }
 
-    /// Returns whether the tick that began with `input` changed nothing and nothing moves the body
-    /// any more. The tick that tilts the body hardly ever leaves pitch and roll as they were, so of
-    /// those only the speed counts.
     fn is_settled_since(&self, input: &Self) -> bool {
         let is_unchanged =
             matches!(self.details, TickDetails::Slope { .. }) || self.details == input.details;
@@ -192,24 +176,15 @@ impl TickState {
     }
 }
 
-/// What we remember of a behavior's ticks.
 struct TrackedBehavior {
-    /// How the last tick of the game ended.
     output: TickState,
-    /// How many more ticks the game has to run before we may skip one. Only a tick that left the
-    /// body idle brings it to 0.
     required_ticks: u16,
-    /// Ticks since a check was due. Each behavior starts with a number of its own, so that not all
-    /// checks are due in the same frame.
     ticks_since_check: u8,
 }
 
 impl TrackedBehavior {
-    /// One tick in this many, the check, runs all the same to notice moving ground.
     const CHECK_INTERVAL: u8 = 8;
-    /// Ticks in a row that have to change nothing before one is skipped.
     const TICKS_AFTER_CHANGE: u16 = 2;
-    /// Ticks that run after a check has found that the ground moved the body.
     const TICKS_AFTER_GROUND_MOVED: u16 = 300;
 
     fn new(behavior: *mut Behavior, state: TickState) -> Self {
@@ -220,8 +195,6 @@ impl TrackedBehavior {
         }
     }
 
-    /// Counts the tick and returns whether it can be skipped. If something else has changed the
-    /// state since the last tick, the next [`Self::TICKS_AFTER_CHANGE`] run.
     fn try_skip(&mut self, input: &TickState) -> bool {
         self.ticks_since_check = (self.ticks_since_check + 1) % Self::CHECK_INTERVAL;
         if self.output != *input {
@@ -230,8 +203,6 @@ impl TrackedBehavior {
         self.required_ticks == 0 && self.ticks_since_check != 0
     }
 
-    /// Remembers how a tick of the game ended. One that ran although none was required was the
-    /// check.
     fn record(self, input: &TickState, output: TickState) -> Self {
         let is_check = self.required_ticks == 0;
         let has_moved = output.position_and_yaw != input.position_and_yaw;

@@ -1,8 +1,3 @@
-//! The updates of figures' bodies. While a figure stands still, most of its updates run only the
-//! timers: its fade and the messages above it. One in 32 runs in full all the same, in case the
-//! ground or the water has changed. A figure that moves leaves its own walk to the scene's, if it
-//! was queued in the last frame. The player's figure and one that carries it keep theirs.
-
 use super::{FrameFigures, SkipGuard};
 use crate::{
     address_cache::AddressCache,
@@ -39,24 +34,18 @@ hook_site!(
 
 #[derive(Clone, Copy)]
 enum UpdateMode {
-    /// The update that the game called.
     Full {
-        /// Whether the update is forced, by the game or by us. A forced one places the figure and
-        /// walks through it even if the body is not dirty.
+        /// A forced update places even a clean figure. Its own walk can still be skipped.
         is_forced: bool,
-        /// The figure, if its body's own walk is skipped.
         skipped_figure: Option<*mut Node>,
     },
-    /// The update of the base class. While the body is neither dirty nor changes its size, it
-    /// updates nothing but the timers.
+    /// The base class's update: only the timers while the body is neither dirty nor scaling.
     TimersOnly(BodyUpdate),
 }
 
 struct FigureUpdates;
 
 impl FigureUpdates {
-    /// Decides how the body is updated. One without a figure, or that cannot be read, is left to
-    /// the game and forgotten, so its next update counts as its first.
     fn before(
         game: Game<'_>,
         body: *mut Body,
@@ -71,11 +60,6 @@ impl FigureUpdates {
         }))
     }
 
-    /// Runs the update in this mode, or if there is none, just as the game called it.
-    ///
-    /// # Safety
-    /// Only [`UpdateCharacter`], [`UpdateActor`] and [`UpdateBody`] may call this, with the game's
-    /// own arguments.
     unsafe fn update(
         mode: Option<UpdateMode>,
         original: BodyUpdate,
@@ -96,7 +80,6 @@ impl FigureUpdates {
         }
     }
 
-    /// Returns how to update a body and what to remember of it, or `None` if it has no figure.
     fn prepare(
         game: Game<'_>,
         body: *mut Body,
@@ -114,8 +97,6 @@ impl FigureUpdates {
         }))
     }
 
-    /// Prepares an update of only the timers. The base class does more while the body is dirty, so
-    /// this clears the flag, and the next full update is forced instead.
     fn prepare_timers_only(
         game: Game<'_>,
         body: *mut Body,
@@ -133,8 +114,6 @@ impl FigureUpdates {
         Ok((UpdateMode::TimersOnly(update), tracked))
     }
 
-    /// Prepares the update that the game called. Forces it if that is due, unless the figure sits
-    /// in another one, and skips the own walk if the figure can wait for the scene's.
     fn prepare_full(
         game: Game<'_>,
         body: *mut Body,
@@ -170,15 +149,13 @@ impl FigureUpdates {
         (mode, tracked)
     }
 
-    /// Returns whether the figure sits in another one. A forced update would move it out of its
-    /// seat.
+    /// A forced update would move a passenger out of its seat.
     fn is_passenger(game: Game<'_>, figure: *mut Node) -> bool {
         let carrier = EngineTree::top_level_ancestor(*game, figure);
         carrier.is_some_and(|carrier| carrier != figure)
     }
 }
 
-/// What does not change while a figure stands still.
 #[derive(Clone, Copy, PartialEq)]
 struct BodyState {
     vtable: *mut Vtable<Body>,
@@ -187,22 +164,18 @@ struct BodyState {
     parent_node: *mut Node,
     figure: *mut Node,
     local: Transform,
-    /// The kind of the shadow and its node, `None` for a body that is no actor.
+    /// Kind and node. `None` if the body is no actor.
     shadow: Option<(u32, *mut Node)>,
 }
 
-/// What the game's update of a body depends on, except the ground and the water.
 struct UpdateInputs {
     state: BodyState,
-    /// Whether the body is in a liquid or changes its size. For these the timers alone are not
-    /// enough.
     is_wading_or_scaling: bool,
     is_dirty: bool,
     is_forced_by_game: bool,
 }
 
 impl UpdateInputs {
-    /// Reads what the update depends on, or returns `None` if the body has no figure.
     fn read(
         game: Game<'_>,
         body: *mut Body,
@@ -245,26 +218,18 @@ impl UpdateInputs {
     }
 }
 
-/// What we remember of a body's last update.
 #[derive(Clone, Copy)]
 struct TrackedBody {
     state: BodyState,
-    /// How many updates of only the timers may follow before a full one. Each body starts with a
-    /// number of its own, so that not all are due in the same frame.
     timer_updates_left: u8,
-    /// Whether the next full update has to be forced. Stays set while the figure sits in another
-    /// one, unless the game forces an update.
     needs_forced_update: bool,
-    /// Whether an own walk was skipped. [`Self::catch_up_if_not_queued`] clears it at the first
-    /// update of a later frame.
     was_own_walk_skipped: bool,
 }
 
 impl TrackedBody {
     const MAX_TIMER_UPDATES: u8 = 31;
 
-    /// Starts to remember a body. Its first update is forced, because its nodes may be new or we may
-    /// have cleared `is_dirty` before we forgot it, but not while its figure sits in another one.
+    /// Force a fresh update because we may have cleared `is_dirty` before losing the entry.
     fn new(body: *mut Body, state: BodyState) -> Self {
         Self {
             state,
@@ -275,10 +240,6 @@ impl TrackedBody {
         }
     }
 
-    /// Makes this update a full one if an own walk was skipped in an earlier frame and maybe no
-    /// scene walk has made up for it, because the figure was not queued in the last frame. The
-    /// update is forced too, unless the figure sits in another one. Does nothing if the body was
-    /// already updated in this frame.
     fn catch_up_if_not_queued(mut self) -> Self {
         if !self.was_own_walk_skipped {
             return self;
@@ -295,8 +256,7 @@ impl TrackedBody {
         self
     }
 
-    /// Returns whether an update of only the timers is enough. That the body is dirty does not
-    /// count, because the game also marks one that it puts back where it stood.
+    /// A dirty body does not count: the game also marks one that it puts back where it stood.
     fn needs_only_timers(&self, inputs: &UpdateInputs) -> bool {
         !(inputs.is_forced_by_game || inputs.is_wading_or_scaling)
             && self.state == inputs.state

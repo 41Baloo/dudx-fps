@@ -1,5 +1,3 @@
-//! The game's edits of the scene, applied to our tree.
-
 use super::{ChildScan, Role, SceneTracker, SceneTree};
 use crate::{
     extract::{
@@ -14,8 +12,6 @@ use p101_engine::abi::Node;
 use thunderdome::Index;
 
 impl SceneTracker {
-    /// Removes the nodes that the edits detached, or all if the world has another root, and notes where to
-    /// look for new ones.
     pub fn apply_edits(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -39,9 +35,7 @@ impl SceneTracker {
         }
     }
 
-    /// Takes the child out of the tree and has the parent searched for it. An edit is recorded
-    /// before the game makes it and does not tell whether the child stays. So the parent that the
-    /// child had until now is searched too: it keeps the child if the game asked another one to drop it.
+    /// An edit is recorded before the game makes it and does not tell whether the child stays.
     fn apply_edit(&mut self, edit: Edit) -> Result<(), ExtractError> {
         let [parent, child] = [edit.parent, edit.child].map(|node| self.tree.find_address(node));
         if parent.or(child).is_none() {
@@ -64,8 +58,6 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Removes the detached nodes, children before their parent. The time is checked after each
-    /// step, so every update gets further.
     fn remove_detached(&mut self, context: &mut ExtractContext<'_>) -> Result<(), Interrupt> {
         while let Some(index) = self.tree.first_detached {
             if let Some(child) = self.tree.nodes[index].first_child {
@@ -98,7 +90,6 @@ impl SceneTracker {
 }
 
 impl SceneTree {
-    /// Has the parent searched for new children, from the first slot on.
     fn add_edited_parent(&mut self, parent: Index) -> Result<(), ExtractError> {
         let scan = &mut self.nodes[parent].child_scan;
         if let ChildScan::New { next_slot } | ChildScan::Edited { next_slot } = scan {

@@ -7,12 +7,10 @@ use p101_engine::{
 use p101_hooks::{Class, ClassError, GameMemory, VtableCopy};
 use std::{f32::consts::SQRT_2, ptr::null_mut};
 
-/// The simulation of a particle system in this frame, which the game has to complete before its
-/// particles can be read.
 #[derive(Clone, Copy)]
 pub struct Simulation {
     pub(crate) system: *mut Node,
-    /// How far a particle reaches from its position at a scale of 1, whatever its rotation.
+    /// How far a particle reaches from its position at a scale of 1.
     pub reach: f32,
     simulator: *mut Simulator,
     complete: CompleteSimulation,
@@ -20,21 +18,16 @@ pub struct Simulation {
 
 impl Simulation {
     const MAX_TREE_DEPTH: usize = 8;
-    /// From the middle of a quad to its corners at a size of 1, which is half its side.
     const QUAD_REACH: f32 = SQRT_2;
 
-    /// Waits for the jobs, removes the dead particles and adds the new ones, as the game does
-    /// before it draws the system. The game's own call later in the frame finds nothing left to do.
-    ///
     /// # Safety
-    /// Only a hook on the game's thread may call this, right after it got the simulation. An
-    /// exception of the game may leave through it.
+    /// Only for a hook on the game's thread, right after it got the simulation. An exception of the
+    /// game may leave through it.
     pub unsafe fn complete(self) {
         unsafe { (self.complete)(self.simulator, self.system, null_mut()) };
     }
 
-    /// Returns the simulation of a particle system, or `None` if it has none, if something else changes its
-    /// particles too, or if it is unknown how far they reach.
+    /// `None` if something else changes its particles too, or it is unknown how far they reach.
     pub fn find(game: GameMemory<'_>, system: *mut Node) -> Result<Option<Self>, ClassError> {
         let engine = game.engine();
         let layout = &engine.particles;
@@ -72,12 +65,7 @@ impl Simulation {
         }))
     }
 
-    /// Returns how far the children reach from the origin of their parent, whatever their rotation, or
-    /// `None` for a tree that is animated, too deep, of an unknown class, or has a mesh with a modifier or
-    /// a value that is not finite.
-    ///
-    /// At depth 0 the children are the masters, whose own transforms do not count, because each particle
-    /// replaces them.
+    /// At depth 0 the children are the masters, whose own transforms each particle replaces.
     fn reach_of_children(
         game: GameMemory<'_>,
         children: &ChildArray,
@@ -105,7 +93,6 @@ impl Simulation {
         Ok(Some(max_reach))
     }
 
-    /// Returns how far a child and all below it reach from its own origin, or `None` if that is unknown.
     fn reach_of_child(
         game: GameMemory<'_>,
         child: *mut Node,

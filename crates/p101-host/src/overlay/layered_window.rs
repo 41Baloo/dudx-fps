@@ -16,7 +16,6 @@ pub struct LayeredWindow {
     canvas: Canvas,
     is_sprite: bool,
     sprite_area: Option<[IVec2; 3]>,
-    /// `None` until the canvas is shown for the first time.
     last_background_check: Option<Instant>,
 }
 
@@ -94,7 +93,6 @@ impl LayeredWindow {
         let _ = unsafe { ShowWindow(self.handle, SW_HIDE) };
     }
 
-    /// Calls `draw` only if the window has to be drawn again.
     pub fn show(
         &mut self,
         game_window: &GameWindow,
