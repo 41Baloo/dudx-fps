@@ -26,6 +26,7 @@ mod mesh;
 mod node;
 mod particles;
 mod presenter;
+mod preview;
 mod renderer;
 mod shading;
 mod symbols;
@@ -71,6 +72,7 @@ engine! {
         object_palette: ObjectPaletteLayout
     }
     presenter { presenter: PresenterLayout, view: ViewLayout, camera: CameraLayout }
+    preview { preview: PreviewLayout }
     renderer { renderer: RendererLayout, accumulator: AccumulatorLayout }
     shading { shading: ShadingLayout }
     node {
