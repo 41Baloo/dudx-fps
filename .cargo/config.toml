@@ -1,2 +1,10 @@
 [alias]
 xtask = "run --quiet --package xtask --"
+
+[target.x86_64-pc-windows-gnu]
+linker = "clang"
+rustflags = ["-Clink-args=--target=x86_64-w64-mingw32 -fuse-ld=lld"]
+
+[env]
+CC_x86_64_pc_windows_gnu = "clang"
+CFLAGS_x86_64_pc_windows_gnu = "-fms-extensions"
