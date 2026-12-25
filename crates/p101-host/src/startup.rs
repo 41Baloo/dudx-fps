@@ -48,9 +48,18 @@ impl Startup {
         let local = env::var_os("LOCALAPPDATA").map_or_else(env::temp_dir, PathBuf::from);
         let folder = local.join(PRODUCT);
         let (version, commit) = (env!("CARGO_PKG_VERSION"), env!("P101_COMMIT"));
-        session.open_log(&folder, commit);
+        let repository = env!("CARGO_PKG_REPOSITORY");
+        let platform = if LoadedModule::is_wine() {
+            ", under Wine"
+        } else {
+            ""
+        };
+        session.open_log(
+            &folder,
+            format_args!("start {commit}, {repository}{platform}"),
+        );
         let base = LoadedModule::own().base();
-        tracing::info!("start: {PRODUCT} {version}, commit {commit}, at {base}");
+        tracing::info!("start: {PRODUCT} {version}, commit {commit}{platform}, at {base}");
         folder
     }
 

@@ -1,5 +1,7 @@
 use super::canvas::{Canvas, CanvasStyle};
 use glam::Vec2;
+use p101_draw::SpriteSlot;
+use windows::Win32::Graphics::Gdi::FW_BLACK;
 
 pub struct Watermark;
 
@@ -8,6 +10,8 @@ impl Watermark {
         is_animated: false,
         size: Vec2::new(122.0, 21.0),
         font: "Arial Black",
+        font_weight: FW_BLACK,
+        slot: SpriteSlot::Watermark,
         text_size: 20.0,
         letter_spacing: 1.0,
     };

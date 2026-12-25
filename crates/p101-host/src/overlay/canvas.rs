@@ -1,5 +1,6 @@
 use super::black_pixels::BlackPixels;
 use glam::{IVec2, Vec2};
+use p101_draw::SpriteSlot;
 use std::ptr::{null_mut, slice_from_raw_parts_mut};
 use windows::{
     Win32::{
@@ -14,6 +15,8 @@ pub struct CanvasStyle {
     pub is_animated: bool,
     pub size: Vec2,
     pub font: &'static str,
+    pub font_weight: FONT_WEIGHT,
+    pub slot: SpriteSlot,
     pub text_size: f32,
     pub letter_spacing: f32,
 }
@@ -24,7 +27,7 @@ pub struct Canvas {
     bitmap: Bitmap,
     _font: Owned<HFONT>,
     scale: f32,
-    black_pixels: BlackPixels,
+    black_pixels: Option<BlackPixels>,
 }
 
 struct Bitmap {
@@ -66,10 +69,10 @@ impl Bitmap {
 }
 
 impl Canvas {
-    pub fn new(style: &CanvasStyle, scale: f32) -> Result<Self> {
+    pub fn new(style: &CanvasStyle, scale: f32, is_sprite: bool) -> Result<Self> {
         let bitmap = Bitmap::new((style.size * scale).round().as_ivec2())?;
         let to_pixels = |length: f32| (length * scale).round() as i32;
-        let font = Self::font(style.font, to_pixels(style.text_size));
+        let font = Self::font(style, to_pixels(style.text_size), is_sprite);
         let dc = unsafe { CreateCompatibleDC(None) };
         if dc.is_invalid() {
             return Err(Error::from_thread());
@@ -83,20 +86,24 @@ impl Canvas {
         }
         Ok(Self {
             dc,
-            black_pixels: BlackPixels::new(bitmap.size, scale),
+            black_pixels: (!is_sprite).then(|| BlackPixels::new(bitmap.size, scale)),
             bitmap,
             _font: font,
             scale,
         })
     }
 
-    fn font(name: &str, height: i32) -> Owned<HFONT> {
+    fn font(style: &CanvasStyle, height: i32, is_sprite: bool) -> Owned<HFONT> {
         let mut font = LOGFONTW {
             lfHeight: -height,
             lfQuality: ANTIALIASED_QUALITY,
             ..Default::default()
         };
-        for (target, unit) in font.lfFaceName.iter_mut().zip(name.encode_utf16()) {
+        if is_sprite {
+            font.lfWeight = style.font_weight.0 as i32;
+            font.lfPitchAndFamily = FF_SWISS.0;
+        }
+        for (target, unit) in font.lfFaceName.iter_mut().zip(style.font.encode_utf16()) {
             *target = unit;
         }
         unsafe { Owned::new(CreateFontIndirectW(&font)) }
@@ -115,23 +122,61 @@ impl Canvas {
         self.scale
     }
 
+    pub fn show_sprite(&mut self, slot: SpriteSlot, area: [f32; 4]) {
+        let width = self.size().x as u32;
+        slot.show(self.bitmap.pixels(), width, area);
+    }
+
     /// Returns whether the picture changes. Until the next [`Self::redraw`] the canvas holds a copy of the background.
     pub fn adapt_to_background(&mut self, background: HDC, corner: IVec2) -> bool {
         let [width, height] = self.size().to_array();
+        let Some(black_pixels) = &mut self.black_pixels else {
+            return false;
+        };
         let IVec2 { x, y } = corner;
         let source = Some(background);
         let copied = unsafe { BitBlt(self.dc, 0, 0, width, height, source, x, y, SRCCOPY) };
-        copied.is_ok() && self.black_pixels.update(self.bitmap.pixels())
+        copied.is_ok() && black_pixels.update(self.bitmap.pixels())
     }
 
     pub fn redraw(&mut self, draw: impl FnOnce(&mut Self)) {
         self.bitmap.pixels().fill(0);
         draw(self);
+        let Some(black_pixels) = &self.black_pixels else {
+            return self.add_edge();
+        };
         let pixels = self.bitmap.pixels().iter_mut();
-        for (pixel, &is_black) in pixels.zip(&self.black_pixels.is_black) {
+        for (pixel, &is_black) in pixels.zip(&black_pixels.is_black) {
             let [opacity, ..] = pixel.to_le_bytes();
             let color = if is_black { 0 } else { opacity };
             *pixel = u32::from_le_bytes([color, color, color, opacity]);
+        }
+    }
+
+    fn add_edge(&mut self) {
+        const EDGE_OPACITY: u32 = 190;
+        let [width, height] = self.size().to_array().map(|side| side as usize);
+        let radius = self.scale.round() as usize;
+        let pixels = self.bitmap.pixels();
+        for pixel in &mut *pixels {
+            *pixel = (*pixel & 255) * 0x0101_0101;
+        }
+        for index in 0..pixels.len() {
+            let white = pixels[index] & 255;
+            if white == 0 {
+                continue;
+            }
+            let edge = (white * EDGE_OPACITY / 255) << 24;
+            let (x, y) = (index % width, index / width);
+            let left = x.saturating_sub(radius);
+            let right = width.min(x + radius + 1);
+            for row in y.saturating_sub(radius)..height.min(y + radius + 1) {
+                for pixel in &mut pixels[row * width + left..row * width + right] {
+                    if *pixel < edge {
+                        *pixel = edge | (*pixel & 0x00ff_ffff);
+                    }
+                }
+            }
         }
     }
 
@@ -141,14 +186,12 @@ impl Canvas {
         let _ = unsafe { MoveToEx(self.dc, x, y, None) };
     }
 
-    /// Returns where the next text starts, on its baseline.
     pub fn position(&self) -> Vec2 {
         let mut position = POINT::default();
         let _ = unsafe { GetCurrentPositionEx(self.dc, &mut position) };
         IVec2::new(position.x, position.y).as_vec2() / self.scale
     }
 
-    /// Draws the text from the current position on, and moves to its end.
     pub fn draw_text(&mut self, text: &str, opacity: u8) {
         let gray = COLORREF(u32::from_le_bytes([opacity, opacity, opacity, 0]));
         let text: Vec<u16> = text.encode_utf16().collect();

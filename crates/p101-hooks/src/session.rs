@@ -6,6 +6,7 @@ pub use shutdown::Shutdown;
 
 use crate::{ClientChanges, Feature, Log};
 use std::{
+    fmt::Display,
     io,
     path::Path,
     sync::{
@@ -19,12 +20,11 @@ use std::{
     time::Duration,
 };
 
-/// Tells a thread of ours to end.
 #[derive(Clone, Default)]
 pub struct StopSignal(Arc<AtomicBool>);
 
 impl StopSignal {
-    /// Parks the thread until it is woken or the time is over, and returns whether it may go on.
+    /// Returns whether the thread may go on.
     pub fn sleep(&self, time: Duration) -> bool {
         if !self.0.load(Acquire) {
             thread::park_timeout(time);
@@ -33,21 +33,17 @@ impl StopSignal {
     }
 }
 
-/// One run of performance_101, from the start of our main thread to its end, with the steps of the
-/// shutdown.
 pub struct Session {
     shutdown_steps: Vec<Box<dyn FnOnce()>>,
 }
 
 impl Session {
-    /// Starts our main thread, which runs a session with this `setup`.
     pub fn start(setup: impl FnOnce(&mut Self) + Send + 'static) -> io::Result<()> {
         let builder = Self::thread("main");
         builder.spawn(|| Self::run(setup)).map(drop)
     }
 
-    /// Starts a thread that must end when its signal says so, and returns it, so that others can
-    /// wake it from [`StopSignal::sleep`]. A panic in it requests shutdown.
+    /// The thread must end when its signal says so. A panic in it requests shutdown.
     pub fn spawn(
         &mut self,
         name: &'static str,
@@ -72,15 +68,13 @@ impl Session {
         thread::Builder::new().name(format!("p101 {name}"))
     }
 
-    /// Registers a step of the shutdown, which may wait for a thread. The last one registered runs
-    /// first.
+    /// The last one registered runs first.
     pub fn on_shutdown(&mut self, step: impl FnOnce() + 'static) {
         self.shutdown_steps.push(Box::new(step))
     }
 
-    /// Opens the log. Call this before any step is registered, because the log has to close last. If
-    /// the folder cannot be written to, there is no log.
-    pub fn open_log(&mut self, folder: &Path, commit: &str) {
+    /// Call this before any step is registered, because the log has to close last.
+    pub fn open_log(&mut self, folder: &Path, release_start: impl Display) {
         let Ok(file) = Log::open_file(folder) else {
             return;
         };
@@ -89,8 +83,7 @@ impl Session {
             format!("shutdown ended, the game plays on: {reasons}")
         };
         if !Log::DETAILED {
-            let repository = env!("CARGO_PKG_REPOSITORY");
-            Log::write_now(format_args!("start {commit}, {repository}"));
+            Log::write_now(release_start);
             Log::install_release();
             self.on_shutdown(move || {
                 Log::write_now(last_line());
@@ -102,8 +95,6 @@ impl Session {
         }
     }
 
-    /// Publishes [`ClientChanges`] even if `setup` panics. Waits for shutdown only if there
-    /// are steps to run.
     fn run(setup: impl FnOnce(&mut Self)) {
         let mut session = Self {
             shutdown_steps: Vec::new(),
