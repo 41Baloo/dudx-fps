@@ -1,8 +1,7 @@
 use super::{DrawError, SPIN};
-use crate::{IS_LIMITED_TO_REFRESH_RATE, SharedDevice, device::SharedObject};
+use crate::{SharedDevice, device::SharedObject};
 use std::{
     ptr::null_mut,
-    sync::atomic::Ordering::Relaxed,
     thread,
     time::{Duration, Instant},
 };
@@ -18,7 +17,8 @@ use windows::{
 
 pub(super) struct GpuFence {
     query: SharedObject<IDirect3DQuery9>,
-    last_wait: Duration,
+    issued_at: Option<Instant>,
+    last_gpu_time: Option<Duration>,
 }
 
 impl GpuFence {
@@ -28,7 +28,8 @@ impl GpuFence {
         let query = unsafe { device.CreateQuery(D3DQUERYTYPE_EVENT) }?;
         Ok(Self {
             query: device.share(query),
-            last_wait: Duration::ZERO,
+            issued_at: None,
+            last_gpu_time: None,
         })
     }
 
@@ -41,21 +42,47 @@ impl GpuFence {
         }
     }
 
-    pub fn wait(&mut self) -> std::result::Result<(), DrawError> {
+    /// Returns the time at which the GPU finishes the picture, a guess if `can_start_next` ends the wait.
+    pub fn wait(
+        &mut self,
+        can_sleep: bool,
+        can_start_next: impl FnMut(Duration) -> bool,
+    ) -> std::result::Result<Instant, DrawError> {
+        if let Some(issued_at) = self.issued_at.take() {
+            self.wait_since(issued_at, can_sleep, |_| false)?;
+        }
         unsafe { self.query.Issue(D3DISSUE_END) }?;
-        let start = Instant::now();
+        self.wait_since(Instant::now(), can_sleep, can_start_next)
+    }
+
+    fn wait_since(
+        &mut self,
+        issued_at: Instant,
+        can_sleep: bool,
+        mut can_start_next: impl FnMut(Duration) -> bool,
+    ) -> std::result::Result<Instant, DrawError> {
         while self.is_pending()? {
-            let waited = start.elapsed();
-            if waited > Self::TIMEOUT {
+            let now = Instant::now();
+            if now - issued_at > Self::TIMEOUT {
                 return Err(DrawError::GpuTimeout);
             }
-            if IS_LIMITED_TO_REFRESH_RATE.load(Relaxed) && waited + SPIN < self.last_wait {
+            let left = self
+                .last_gpu_time
+                .map(|time| (issued_at + time).saturating_duration_since(now));
+            if let Some(left) = left
+                && can_start_next(left)
+            {
+                self.issued_at = Some(issued_at);
+                return Ok(now + left);
+            }
+            if can_sleep && left > Some(SPIN) {
                 thread::sleep(Duration::from_micros(500));
             } else {
                 thread::yield_now();
             }
         }
-        self.last_wait = start.elapsed();
-        Ok(())
+        let end = Instant::now();
+        self.last_gpu_time = Some(end - issued_at);
+        Ok(end)
     }
 }

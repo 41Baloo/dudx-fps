@@ -169,12 +169,11 @@ impl FramePacing {
         self.world_age.offset(age).min(Self::MAX_AHEAD)
     }
 
-    pub fn record_cost(&mut self, now: Instant) {
-        self.costs.record(now - self.draw_start);
+    pub fn record_cost(&mut self, ready: Instant) {
+        self.costs.record(ready - self.draw_start);
     }
 
-    /// Returns when the ready frame may be presented: once the compositor cannot show it a refresh too
-    /// early any more, at most a refresh from now, and at once if the draw thread is slower than the game.
+    /// Returns the time from which the compositor can no longer show the frame a refresh too early.
     pub fn earliest_present(&self, now: Instant) -> Instant {
         if !self.has_spare_time() {
             return now;
@@ -194,7 +193,7 @@ impl FramePacing {
     }
 
     /// Returns whether the draw thread is faster than the game, so that a wait holds up nothing.
-    fn has_spare_time(&self) -> bool {
+    pub fn has_spare_time(&self) -> bool {
         self.needed() <= self.game_intervals.median()
     }
 
