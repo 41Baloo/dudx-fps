@@ -16,7 +16,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The address of a list whose jobs were started, and the thread if it was walking.
 type StartedJobs = (usize, Option<ThreadId>);
 
 static STARTED_JOBS: LazyLock<Mutex<HashSet<StartedJobs>>> = LazyLock::new(Mutex::default);
@@ -43,7 +42,6 @@ struct Crowd {
 impl Crowd {
     const OBJECT_BYTES: usize = 0x1000;
 
-    /// Makes a world of figures, and after each a tree that is none.
     fn new(engine: Live<Engine>) -> Self {
         const FIGURE_COUNT: usize = 60;
         SkipGuard::create_vtable(engine).unwrap();

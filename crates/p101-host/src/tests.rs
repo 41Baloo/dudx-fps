@@ -12,8 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Compares the client's read-only memory, where its vtables lie, with the image that was saved of it. Returns
-/// each slot that differs, and what the image has in it.
+/// Maps the address of each changed slot of read-only memory to the value that the image has.
 fn changed_slots(saved: &Image) -> BTreeMap<usize, usize> {
     let mut changed = BTreeMap::new();
     for (rva, bytes) in saved.sections(SectionKind::ReadOnly) {
@@ -29,8 +28,6 @@ fn changed_slots(saved: &Image) -> BTreeMap<usize, usize> {
     changed
 }
 
-/// Starts and ends everything in a saved image of the client. The only warning may be that this process imports
-/// other functions than the client. Another add-on relies on the list of our changes.
 #[test]
 #[ignore = "run by `cargo xtask check-client FOLDER`"]
 fn all_parts_start_and_list_their_changes() {

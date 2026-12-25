@@ -1,6 +1,3 @@
-//! A new figure, and two of the hooks that let it wait in the [`Queue`]. The other one is
-//! `CollectOptions` in `gear_change`.
-
 use super::{
     CUT,
     pending_part::PendingPart,
@@ -18,13 +15,9 @@ hook_site!(
     game before NewFigure::before_callback_type
 );
 
-/// A figure without animations: it has just arrived, or its gear change has dropped them.
 pub(super) struct NewFigure;
 
 impl NewFigure {
-    /// Lets a new figure wait before the game loads its parts. The game puts that off for as long
-    /// as our part is pending. A figure that has no model yet, or already waits for parts, does not
-    /// wait here.
     fn before_load_parts(game: Game<'_>, body: *mut Body) -> Decision<(), ()> {
         CUT.run(|| {
             let engine = game.engine();
@@ -37,7 +30,6 @@ impl NewFigure {
         Decision::Forward(())
     }
 
-    /// Adds our part to a figure and queues it, if it is new and not the player's.
     pub fn delay_if_new(game: Game<'_>, body: *mut Body) -> Result<(), CutError> {
         if Self::behavior_if_new(game, body)?.is_some() {
             let part = PendingPart::add(game, body)?;
@@ -46,9 +38,7 @@ impl NewFigure {
         Ok(())
     }
 
-    /// Completes our part, so that the game goes on with the figure. If its owner or behavior is
-    /// gone or cannot be read, only takes the part off the count: the game would put the figure
-    /// into the scene at once, and nobody would take it out again.
+    /// Without an owner or behavior, completion could leave the figure in the scene forever.
     pub fn complete_part(game: Game<'_>, part: PendingPart) {
         let Some(part) = part.upgrade(game) else {
             return;
@@ -59,9 +49,8 @@ impl NewFigure {
         }
     }
 
-    /// Takes the behavior out of the callback if we initialize its animations, so that the game
-    /// does not. The callback asks for its own type right before it uses the behavior. The control
-    /// block stays, because the game still gives back its weak reference.
+    /// The callback asks for its type right before it uses the behavior. The control block stays:
+    /// the game still gives back its weak reference.
     fn before_callback_type(
         game: Game<'_>,
         callback: *mut LoadCallback,
@@ -80,12 +69,7 @@ impl NewFigure {
         Decision::Forward(())
     }
 
-    /// Returns whether the game must leave the animations to us, and queues their initialization.
-    /// We take only those that one of our steps has loaded for a new figure. A figure that is
-    /// paused in its initialization is rebuilt after it instead. While the file is still being
-    /// downloaded, the callback does nothing, and neither do we. If the file has failed, the game
-    /// initializes the default animations itself, because the file can still come late and then
-    /// needs the callback again.
+    /// Keep the callback for failed requests unless already paused. The file may still arrive.
     fn take_over(game: Game<'_>, behavior: WeakPtr<RenderBehavior>) -> Result<bool, CutError> {
         let engine = game.engine();
         let layout = &engine.figure_building;
@@ -112,8 +96,6 @@ impl NewFigure {
         Ok(can_wait)
     }
 
-    /// Returns the behavior that plays the animations of a new figure, or `None` if the figure
-    /// already has animations, is the player's, or its owner or behavior is gone.
     fn behavior_if_new(
         game: Game<'_>,
         body: *mut Body,
@@ -126,8 +108,6 @@ impl NewFigure {
         Ok(is_new.then_some(behavior))
     }
 
-    /// Returns the owner of a figure, which is the game's object that it shows, and the behavior
-    /// that plays its animations, or `None` if one of them is gone.
     fn owner_and_behavior(
         game: Game<'_>,
         body: *mut Body,

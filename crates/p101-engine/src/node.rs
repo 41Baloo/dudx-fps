@@ -7,8 +7,7 @@ const DETACH_CHILD_SLOT: u32 = 0x120;
 const DETACH_CHILD_AT_SLOT: u32 = 0x128;
 
 layout! {
-    /// A node of the scene's tree. Meshes and cameras have its fields up to and including
-    /// `collision`.
+    /// Meshes and cameras have its fields up to and including `collision`.
     NodeLayout(code) {
         let vtable = code.at(build_node::VTABLE).vtable()?.with_method_count(Node::METHOD_COUNT)?;
         let _ = vtable.function_at(DELETE_SLOT)?.skip(0, "48 85 C9 74 0B 48 8B 01")?;
@@ -17,7 +16,6 @@ layout! {
         let [switch, _] = switch_detach.vtables(DETACH_CHILD_SLOT)?;
 
         pub vtable: Global<Vtable<Node>> = vtable.address(),
-        /// The node is deleted when this reaches zero.
         pub reference_count: FieldOffset<Node, u32> = FieldOffset::new(0x8),
         pub name: FieldOffset<Node, *mut Name> = FieldOffset::new(0x10),
         pub first_controller: FieldOffset<Node, *mut Controller> = FieldOffset::new(0x18),
@@ -26,7 +24,7 @@ layout! {
         pub extra_count: FieldOffset<Node, u16> = FieldOffset::new(0x28),
         pub flags: FieldOffset<Node, u16> = FieldOffset::new(0x30),
         pub parent: FieldOffset<Node, *mut Node> = FieldOffset::new(0x38),
-        /// The world-space bounding sphere of this subtree, as `[x, y, z, radius]`.
+        /// Of this subtree, as `[x, y, z, radius]`.
         pub world_bound: FieldOffset<Node, [f32; 4]> = FieldOffset::new(0x40),
         pub local: FieldOffset<Node, Transform> = FieldOffset::new(0x50),
         pub world: FieldOffset<Node, Transform> = FieldOffset::new(0x84),
@@ -36,7 +34,7 @@ layout! {
         pub property_controller: FieldOffset<Property, *mut Controller> = FieldOffset::new(0x18),
         pub collision: FieldOffset<Node, *mut CollisionObject> = FieldOffset::new(0xd8),
         pub children: FieldOffset<Node, ChildArray> = FieldOffset::new(0xe8),
-        /// How a billboard faces the camera, in the low three bits.
+        /// In the low three bits.
         pub billboard_mode: FieldOffset<Node, u16> = FieldOffset::new(0x128),
 
         pub delete: MethodSlot<Node, SimpleMethod<Node>> = MethodSlot::new(DELETE_SLOT),
@@ -56,7 +54,6 @@ layout! {
             .skip(0x2c, "E8 ?? ?? ?? ?? 48 85 C0 75 ?? 0F B7 8F F2 00 00 00")?
             .call_target()?
             .address(),
-        /// Lists objects of a given class in this subtree.
         pub collect: Method<Node, CollectByClass> =
             vtable.method(0xa8, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57")?,
         /// Collects the effects of all nodes above, such as lights, and passes them to
@@ -73,7 +70,6 @@ layout! {
         /// Updates the whole subtree. This is the walk through the scene.
         pub update: Method<Node, UpdateNode> =
             vtable.method(0xc0, "48 89 5C 24 10 48 89 6C 24 18 57 48 83 EC 30")?,
-        /// Computes the world bound of the node, then that of every node above it.
         pub update_ancestor_bounds: Method<Node, SimpleMethod<Node>> =
             vtable.method(0x140, "40 53 48 83 EC 20 48 8B 01")?,
 
@@ -92,8 +88,7 @@ layout! {
         pub reserve_children: Method<Node, ReserveChildren, 10> =
             vtable.shared_method(0x138, "48 83 EC 28 0F B7 81")?,
 
-        /// The class of all nodes that can have children. The first instruction of [`Self::class_of`]
-        /// loads it.
+        /// The class of all nodes that can have children.
         pub class: Global<Rtti> =
             vtable.function_at(CLASS_OF_SLOT)?.skip(0, "48 8D 05 ?? ?? ?? ?? C3")?.global()?,
         /// The name of the extra data that keeps a node and all below it out of searches by name.

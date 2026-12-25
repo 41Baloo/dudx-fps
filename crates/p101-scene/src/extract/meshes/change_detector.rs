@@ -7,7 +7,6 @@ use std::{
     sync::atomic::{AtomicU64, Ordering::Acquire},
 };
 
-/// A piece of the game's memory, or one of our counters, with what it held when it was read.
 #[derive(Clone, Copy)]
 enum WatchedValue {
     OneByte(*const [u8; 1], [u8; 1]),
@@ -23,8 +22,6 @@ enum WatchedValue {
 }
 
 impl WatchedValue {
-    /// Returns a value for as many of the first bytes as one can hold, and the rest of them, or `None` if
-    /// there are none.
     fn split_first(address: *const u8, bytes: &[u8]) -> Option<(Self, &[u8])> {
         let (words, after_words) = bytes.as_chunks::<8>();
         if words.len() > 1 {
@@ -69,14 +66,10 @@ impl WatchedValue {
     }
 }
 
-/// Remembers what was read of the game's memory for a mesh or a shader, to tell later whether any
-/// of it changed.
 #[derive(Default)]
 pub(super) struct ChangeDetector(ArrayVec<WatchedValue, { Self::MAX_VALUES }>);
 
 impl ChangeDetector {
-    /// Every sent mesh has room for all of them, 12 KB. The limit also ends a loop over a count that comes
-    /// from the game's memory.
     const MAX_VALUES: usize = 512;
 
     pub fn clear(&mut self) {
@@ -87,7 +80,6 @@ impl ChangeDetector {
         self.0.clone_from(&other.0);
     }
 
-    /// Watches the known fields of `value`, which was read at `address`.
     pub fn watch<T: Plain>(&mut self, address: *const T, value: &T) -> Result<(), MeshFallback> {
         let bytes = Self::as_bytes(from_ref(value));
         for range in T::known_bytes() {
@@ -97,7 +89,7 @@ impl ChangeDetector {
         Ok(())
     }
 
-    /// Watches every byte of `values`, also those between the known fields.
+    /// Watches every byte, also those between the known fields.
     pub fn watch_slice<T: Plain>(
         &mut self,
         address: *const T,
@@ -118,8 +110,7 @@ impl ChangeDetector {
         unsafe { from_raw_parts(values.as_ptr().cast(), size_of_val(values)) }
     }
 
-    /// Returns whether everything watched is as it was; a failed read counts as a change. Reads in
-    /// the same order as before, so that a changed pointer is never followed.
+    /// Checks pointers before their targets and stops at the first mismatch or failed read.
     pub fn is_unchanged(&self, game: GameMemory<'_>) -> bool {
         let is_unchanged = game.batch(|game| {
             for value in &self.0 {

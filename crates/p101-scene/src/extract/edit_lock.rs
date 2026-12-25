@@ -6,18 +6,14 @@ use std::{
     thread,
 };
 
-/// How many edits run on other threads, or [`EditLock::READING`] while the game's thread reads the scene.
 static ACTIVE_EDITS: AtomicUsize = AtomicUsize::new(0);
 
-/// Keeps our reading of the scene and the edits of other threads apart. While a value lives, other
-/// threads wait before they edit.
 pub(crate) struct EditLock(());
 
 impl EditLock {
     const READING: usize = usize::MAX;
 
-    /// Runs `read` in one [`GameMemory::batch`] while no other thread can edit the scene. Fails during such
-    /// an edit, and once the hooks are closed, because they no longer count the edits then.
+    /// Fails during an edit on another thread, and once the hooks are closed.
     #[track_caller]
     pub fn read<T>(
         game: Game<'_>,
@@ -33,8 +29,7 @@ impl EditLock {
         game.batch(read)
     }
 
-    /// Waits until nothing is read and begins an edit, which [`Self::end_edit`] ends. Only for a thread that
-    /// the game's thread does not wait for.
+    /// Only for a thread that the game's thread does not wait for.
     pub fn begin_edit() {
         let add_edit = |edits| (edits != Self::READING).then(|| edits + 1);
         while ACTIVE_EDITS.try_update(SeqCst, SeqCst, add_edit).is_err() {

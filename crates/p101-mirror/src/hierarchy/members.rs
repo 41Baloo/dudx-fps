@@ -11,11 +11,9 @@ use std::{
 pub(super) struct GroupMember {
     pub id: NodeId,
     pub parent_entry: Option<usize>,
-    /// The entry of the outermost unit that contains this node, or its own.
     pub unit_entry: usize,
 }
 
-/// The ancestors of a group's first own node, then its own nodes in traversal order.
 pub(super) struct GroupMembers {
     pub key: NodeId,
     members: Vec<GroupMember>,
@@ -32,8 +30,6 @@ impl Deref for GroupMembers {
 }
 
 impl GroupMembers {
-    /// Lists these nodes after copies of all ancestors of the first. So the parent of each member is
-    /// the one before it or above that one.
     pub fn new(own_nodes: &[UngroupedNode], tree: &NodeTree) -> Self {
         let key = own_nodes[0].id;
         let mut ids: Vec<_> = tree.ancestors(key).collect();
@@ -69,12 +65,10 @@ impl GroupMembers {
         }
     }
 
-    /// Returns the entries of its own nodes.
     pub fn own_range(&self) -> Range<usize> {
         self.ancestor_count..self.members.len()
     }
 
-    /// Returns the entry of a node, or `None` if it is not in this group.
     pub fn find(&self, tree: &NodeTree, id: NodeId) -> Option<usize> {
         match tree.get(id)?.location {
             NodeLocation::Group { key, entry } if key == self.key => Some(entry),

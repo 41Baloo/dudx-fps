@@ -4,21 +4,19 @@ use hashbrown::HashMap;
 use p101_scene::stream::{self, NodeId};
 use std::array;
 
-/// Units per second. A draw faster than this both in the world and against the camera has jumped.
+/// In units per second.
 const MAX_SPEED: f32 = 2500.;
-/// Units per second. The camera is faster only when it jumps.
+/// In units per second.
 const MAX_CAMERA_SPEED: f32 = 10_000.;
-/// Units between two frames. The camera moves further only when it jumps.
+/// In units between two frames.
 const MAX_CAMERA_DISTANCE: f32 = 150.;
-/// Radians between two frames. The camera turns further only when it jumps.
+/// In radians between two frames.
 const MAX_CAMERA_TURN: f32 = 60_f32.to_radians();
-/// Seconds between two frames that follow each other.
+/// In seconds.
 const MAX_FRAME_TIME: f64 = 0.06;
-/// The change between two frames is repeated at most this often.
 const MAX_STEPS: f64 = 4.;
 
 impl Camera {
-    /// Returns the turn since the previous frame and its angle, or `None` after a jump.
     fn turn_since(&self, previous: &Self, frame_time: f32) -> Option<(Quat, f32)> {
         let turn = self.world.rotation * previous.world.rotation.transpose();
         let turn = Quat::from_mat3(&turn).normalize();
@@ -31,8 +29,6 @@ impl Camera {
         (!is_jump).then_some((turn, angle))
     }
 
-    /// Returns `None` if the result is not finite. A camera that has not turned keeps its exact
-    /// rotation, so that one that stands still stays equal to itself.
     fn extrapolate(&self, previous: &Self, turn: Quat, steps: f32) -> Option<Self> {
         let mut next = *self;
         next.world.translation += (self.world.translation - previous.world.translation) * steps;
@@ -45,11 +41,7 @@ impl Camera {
 }
 
 impl Draw {
-    /// Returns whether this is what the previous frame drew with the same ID, and has not jumped.
     /// `in_view` moves a place of the previous frame along with the camera.
-    ///
-    /// A particle whose age has not grown by about the time between the frames is a new one in the
-    /// place of the old.
     fn continues(&self, previous: &Self, in_view: impl Fn(Vec3) -> Vec3, frame_time: f32) -> bool {
         let before = previous.world.translation;
         let is_near = |place| self.world.translation.distance(place) <= MAX_SPEED * frame_time;
@@ -78,13 +70,8 @@ impl FramePlan {
             .turn_since(&previous.camera(), frame_time as f32)
     }
 
-    /// Returns this plan moved on by these seconds, or back, at most to the previous frame. The camera,
-    /// the places and times of the draws and the skin matrices go on as they changed since then. The
-    /// draws keep their order.
-    ///
-    /// Goes less far after a very short frame, or if the camera would turn out of the view that the
-    /// frame was planned for. Returns `None` if `previous` is not of the same world and shortly
-    /// before this plan, or if the camera has jumped.
+    /// `seconds` may be negative, back to the previous frame at most. Returns `None` if the camera
+    /// has jumped, or if `previous` is not of the same world and shortly before this plan.
     pub fn extrapolate(&self, previous: &Self, seconds: f64) -> Option<Self> {
         let (turn, angle) = self.camera_turn_since(previous)?;
         let frame_time = self.time - previous.time;

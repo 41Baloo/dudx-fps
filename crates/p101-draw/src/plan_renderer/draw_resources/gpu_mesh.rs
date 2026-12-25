@@ -7,7 +7,6 @@ use p101_mirror::plan::{PlannedDraw, SkinMatrix};
 use p101_scene::stream::NodeId;
 use std::range::Range;
 
-/// What a [`GpuMesh`] is made from: a version of a mesh, for a shader with room for so many bones.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MeshKey {
     pub mesh: NodeId,
@@ -15,17 +14,14 @@ pub struct MeshKey {
     pub max_bones: usize,
 }
 
-/// A mesh on the device and the commands that draw it.
 pub struct GpuMesh {
     draw_calls: Vec<DrawCall>,
     declaration: SetVertexDeclaration,
     vertices: SetStreamSource,
     indices: SetIndices,
-    /// Keeps the objects that the commands name.
     _resources: MeshResources,
 }
 
-/// The objects that a mesh is drawn from. Several meshes may share them.
 #[derive(Clone)]
 pub struct MeshResources {
     pub declaration: Resource,
@@ -33,7 +29,6 @@ pub struct MeshResources {
     pub indices: Resource,
 }
 
-/// A draw call for one submesh or several, and the bones of the mesh that it needs.
 pub struct DrawCall {
     pub bones: Range<usize>,
     pub command: DrawIndexedPrimitive,
@@ -69,8 +64,7 @@ impl GpuMesh {
         }
     }
 
-    /// Encodes the draw calls, each with its bones. [`bind`](GpuPipelineState::bind) and
-    /// [`bind_constants`](GpuPipelineState::bind_constants) must come first.
+    /// The pipeline state's `bind` and `bind_constants` must come first.
     pub fn draw(
         &self,
         pipeline_state: &GpuPipelineState,

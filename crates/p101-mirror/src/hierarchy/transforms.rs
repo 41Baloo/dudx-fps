@@ -2,8 +2,7 @@ use super::{members::GroupMembers, nodes::NodeTree, skins::Skins};
 use crate::transform::{BoundingSphere, Transform};
 use std::mem::take;
 
-/// The transforms and bounds of all members of a group, by their entries. The local transforms and the
-/// model bounds are copies of those of the nodes, so that an update reads memory in order.
+/// By entry. The local transforms and the model bounds are copies of the nodes'.
 pub(super) struct GroupTransforms {
     pub local_transforms: Vec<Transform>,
     model_bounds: Vec<BoundingSphere>,
@@ -34,7 +33,6 @@ impl GroupTransforms {
         self.is_stale = true;
     }
 
-    /// Computes all world transforms and bounds, if anything has changed.
     pub fn update(&mut self, members: &GroupMembers, skins: &Skins) {
         if !take(&mut self.is_stale) {
             return;

@@ -2,20 +2,16 @@ use super::{Draw, Quantity};
 use glam::Vec3;
 use p101_scene::stream::{Color, Light, LightKind, LightListId};
 
-/// The lights that are on, for the meshes that share the list.
 #[derive(Clone, Debug)]
 pub(crate) struct LightList {
     pub id: LightListId,
     pub ambient_sum: [f32; 4],
-    /// All but the ambient ones.
     lights: Vec<Light>,
 }
 
-/// One property of one light. Generated shaders count the lights of each kind, shaders from files
-/// count all but the ambient ones together.
+/// Generated shaders count the lights by kind, shaders from files all but the ambient together.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct LightConstant {
-    /// `None` if it counts all lights but the ambient ones.
     kind: Option<LightKind>,
     index: usize,
     property: LightProperty,
@@ -28,13 +24,13 @@ enum LightProperty {
     Specular,
     Position,
     Direction,
-    /// Direction from the light to the draw, in the space of the mesh.
+    /// From the light to the draw, in the space of the mesh.
     ModelDirection,
     Attenuation,
 }
 
 impl LightConstant {
-    /// The light that a name without a number means: the second one.
+    /// An unnumbered `Point` or `Dir` constant uses the second light of that kind.
     const UNNUMBERED_INDEX: usize = 1;
 
     pub fn from_name(name: &str) -> Option<Self> {
@@ -77,7 +73,6 @@ impl LightConstant {
         }
     }
 
-    /// Returns the value for a light that is not there.
     fn default_value(self) -> [f32; 4] {
         match self.property {
             LightProperty::Direction | LightProperty::ModelDirection => [1., 0., 0., 1.],
@@ -109,7 +104,6 @@ impl LightList {
         Vec3::new(red, green, blue) * light.dimmer
     }
 
-    /// Returns a value of a light, or the default if there is no such light.
     pub(super) fn value(&self, constant: LightConstant, draw: &Draw) -> [f32; 4] {
         let lights = self.lights.iter();
         let mut lights = lights.filter(|it| constant.kind.is_none_or(|kind| kind == it.kind));

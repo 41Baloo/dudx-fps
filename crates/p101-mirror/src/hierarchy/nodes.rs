@@ -17,11 +17,13 @@ use std::{
 #[derive(Clone, Copy)]
 pub(super) enum NodeLocation {
     Ungrouped {
-        /// Its index among the ungrouped nodes, valid only during a regroup.
+        /// Among the ungrouped nodes, valid only during a regroup.
         index: usize,
     },
-    /// The group that has it as one of its own nodes.
-    Group { key: NodeId, entry: usize },
+    Group {
+        key: NodeId,
+        entry: usize,
+    },
 }
 
 impl NodeLocation {
@@ -33,37 +35,31 @@ impl NodeLocation {
     }
 }
 
-/// A child or the parent of a node, with the slot that the child has among its siblings.
 #[derive(Clone, Copy)]
 struct Link {
     node: NodeId,
     child_slot: u16,
 }
 
-/// A node of the scene's tree. Its public fields change only through
-/// [`Hierarchy::edit_node`](super::Hierarchy::edit_node).
+/// Its public fields change only through [`Hierarchy::edit_node`](super::Hierarchy::edit_node).
 pub(crate) struct Node {
     pub(super) id: NodeId,
     pub(super) kind: NodeKind,
     pub(super) location: NodeLocation,
-    /// From its space to that of its parent. Its groups have copies, so it changes only through
-    /// [`Hierarchy::set_local_transform`](super::Hierarchy::set_local_transform).
+    /// Its groups have copies: change it only through `Hierarchy::set_local_transform`.
     pub(super) local_transform: Transform,
     /// Of the figure that begins here, [`FigureVisibility::Shown`] if none does.
     pub figure_visibility: FigureVisibility,
     pub is_hidden: bool,
-    /// How a billboard turns to the camera. `None` for other nodes, and for a mode that only the
-    /// game draws.
+    /// `None` for other nodes, and for a mode that only the game draws.
     pub billboard: Option<BillboardMode>,
     pub(super) mesh: Option<Box<Mesh>>,
-    /// In the order of their child slots.
     children: Vec<Link>,
     parent: Option<Link>,
 }
 
 impl Node {
-    /// For a mesh whose bound is not known, such as a skin that lacks a bone. It is always in view, so
-    /// that the game gets to draw it.
+    /// For a mesh of unknown bound: always in view, so that the game gets to draw it.
     const UNBOUNDED: BoundingSphere = BoundingSphere {
         center: Vec3::ZERO,
         radius: f32::MAX,
@@ -79,8 +75,7 @@ impl Node {
         Some(child.node)
     }
 
-    /// Returns why the game has to draw this node, in view or not. [`Mesh::drawable_state`] finds what
-    /// prevents the draw of a mesh. The node is inside a unit if the unit begins above it.
+    /// `is_inside_unit` is false for the node that the unit begins with.
     pub fn fallback_reasons(&self, is_inside_unit: bool) -> FallbackReasons {
         let mut reasons = match self.kind {
             NodeKind::Unsupported => FallbackReasons::UNSUPPORTED_NODE,
@@ -96,13 +91,10 @@ impl Node {
         reasons
     }
 
-    /// Returns whether the game draws neither this node nor any below it.
     pub fn is_hidden_or_faded(&self) -> bool {
         self.is_hidden || self.figure_visibility == FigureVisibility::Hidden
     }
 
-    /// Returns whether this node forms a unit together with all below it. Not so a mesh, which is a
-    /// unit alone.
     pub fn is_subtree_unit(&self) -> bool {
         matches!(
             self.kind,
@@ -114,7 +106,6 @@ impl Node {
         self.mesh.as_ref()?.binding.as_ref()
     }
 
-    /// Returns the nodes that move this skin, or none if it is no skin.
     pub fn bones_and_root(&self) -> impl Iterator<Item = NodeId> {
         let binding = self.binding().into_iter();
         binding.flat_map(|it| it.bones.iter().copied().chain([it.root]))
@@ -128,13 +119,10 @@ impl Node {
     }
 }
 
-/// The nodes of the scene by their IDs.
 #[derive(Default)]
 pub(super) struct NodeTree {
     slots: Vec<Option<Node>>,
-    /// The root of the world, and those of subtrees that are not attached yet.
     roots: BTreeSet<NodeId>,
-    /// The nodes that were created or attached since the last regroup. Some may be gone again.
     pub added: Vec<NodeId>,
 }
 
@@ -172,8 +160,7 @@ impl NodeTree {
         ancestors.any(|ancestor| self[ancestor].is_subtree_unit())
     }
 
-    /// Returns the first node in traversal order, which goes through all roots, because a skin may
-    /// have bones in a subtree that is not attached yet.
+    /// Traversal order goes through all roots: a skin may have bones in an unattached subtree.
     pub fn first(&self) -> Option<NodeId> {
         self.roots.first().copied()
     }
@@ -220,7 +207,6 @@ impl NodeTree {
         self.added.push(id);
     }
 
-    /// Removes a node that has no children left.
     pub fn destroy(&mut self, id: NodeId) -> Node {
         let node = self.slots[id.index()].take().unwrap();
         match node.parent {
@@ -232,7 +218,6 @@ impl NodeTree {
         node
     }
 
-    /// Attaches a node that has no parent yet.
     pub fn attach(&mut self, id: NodeId, parent: NodeId, child_slot: u16) {
         self.roots.remove(&id);
         self[id].parent = Some(Link {

@@ -45,7 +45,7 @@ struct Picture {
 }
 
 impl SpriteSlot {
-    /// Premultiplied ARGB pixels, with left, top, right and bottom as fractions of the frame.
+    /// Premultiplied ARGB; `area` is left, top, right and bottom as fractions of the frame.
     pub fn show(self, pixels: &[u32], width: u32, area: [f32; 4]) {
         let index = self as usize;
         let previous = Sprites::lock().slots[index]

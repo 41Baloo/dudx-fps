@@ -1,5 +1,4 @@
-//! The particles of a system: each is a quad, or a copy of one of the system's masters at a transform of its
-//! own.
+//! Each particle is a quad, or a copy of one of its system's masters at a transform of its own.
 
 mod meshes;
 mod reader;
@@ -26,19 +25,13 @@ struct ParticleSystem {
     state: SystemState,
 }
 
-/// How far a particle system is in this frame.
 enum SystemState {
-    /// The game has not been asked to finish the simulation, or there is none.
     Unfinished,
-    /// Finished, but not sent.
     Ready,
-    /// Sent, with the masters that the particles repeat. Quads repeat none.
     Sent(Masters),
 }
 
 impl ParticleSystem {
-    /// Returns whether the system was sent in this frame and each master that its particles repeat was
-    /// verified since the system last changed.
     fn can_be_ours(&self, tree: &SceneTree) -> bool {
         let SystemState::Sent(masters) = &self.state else {
             return false;
@@ -51,10 +44,8 @@ impl ParticleSystem {
     }
 }
 
-/// The particle systems of the scene and the game's meshes for their particles.
 pub(crate) struct ParticleSystems {
     systems: Vec<ParticleSystem>,
-    /// How many systems were already looked at in this frame for a simulation to finish.
     checked_count: usize,
     reader: ParticleReader,
     meshes: ParticleMeshes,
@@ -94,7 +85,6 @@ impl ParticleSystems {
         self.systems.is_empty()
     }
 
-    /// Adds a system, or leaves it to the game if there is no room.
     pub(super) fn add(&mut self, node: Index) {
         if self.systems.len() == Self::MAX_SYSTEMS {
             return;
@@ -128,8 +118,6 @@ impl ParticleSystems {
         system.is_some_and(|system| system.can_be_ours(tree))
     }
 
-    /// Sends the particles of a system and returns their masters, or `None` if only the game can
-    /// draw it.
     fn send_system(
         &mut self,
         tree: &mut SceneTree,
@@ -194,8 +182,6 @@ impl ParticleSystems {
 }
 
 impl SceneTracker {
-    /// Returns a simulation that the game still has to finish before the next system in view can be
-    /// read, or `None` once none is left or the time is up.
     pub fn next_simulation(
         &mut self,
         view: SceneView<'_>,
@@ -224,8 +210,6 @@ impl SceneTracker {
         Ok(None)
     }
 
-    /// Sends the particles of the systems in view. Gives those back to the game that are not finished, that
-    /// the mirror still takes for hidden, that we cannot draw or that have an unverified master.
     pub fn send_particles(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -260,7 +244,6 @@ impl SceneTracker {
 }
 
 impl SceneTree {
-    /// Returns whether all nodes of the subtree are read, and the engine's cull gets to its root.
     fn is_complete_and_in_view(
         &mut self,
         view: SceneView<'_>,
@@ -272,7 +255,6 @@ impl SceneTree {
             && self.is_reached_by_cull(view, root)?)
     }
 
-    /// Returns the masters that the particles repeat, or `None` if one is missing or there are too many.
     fn find_masters(&self, system: Index, particles: &[Particle]) -> Option<Masters> {
         let mut masters = Masters::new();
         for particle in particles {
@@ -292,7 +274,6 @@ impl SceneTree {
         self.nodes[index].class.kind == NodeKind::QuadParticleSystem
     }
 
-    /// Yields the nodes of the game from a mesh in a particle system up to the root of its master.
     pub fn nodes_up_to_master(&self, mesh: Index) -> impl Iterator<Item = *mut Node> {
         let nodes = self.with_ancestors(mesh).map(|node| &self.nodes[node]);
         let nodes = nodes.take_while(|node| node.class.kind != NodeKind::ParticleSystem);

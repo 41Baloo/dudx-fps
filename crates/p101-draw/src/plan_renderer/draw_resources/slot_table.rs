@@ -1,9 +1,7 @@
 use crate::plan_renderer::DrawFallback;
 
-/// What the device has for each slot of a plan, or why it has nothing. An entry counts only for the
-/// `S` that it was made from, because the slot may hold something else by now.
+/// An entry counts only for the `S` it was made from: the plan's slot may hold another by now.
 pub struct SlotTable<S, T> {
-    /// Boxed, because the table of meshes has a slot for each node, and most nodes are no meshes.
     entries: Vec<Option<Box<Entry<S, T>>>>,
 }
 
@@ -20,8 +18,6 @@ impl<S, T> Default for SlotTable<S, T> {
 }
 
 impl<S, T> SlotTable<S, T> {
-    /// Returns what was made for a slot, or the reason why nothing was: `NotCreatedYet` if the slot
-    /// is empty or was filled from another source.
     pub fn get(&self, slot: usize, is_source: impl Fn(&S) -> bool) -> Result<&T, DrawFallback> {
         match self.entries.get(slot) {
             Some(Some(entry)) if is_source(&entry.source) => {

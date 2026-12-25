@@ -6,10 +6,7 @@ use windows::Win32::System::{
 };
 
 impl<F: Copy> HookSite<F> {
-    /// Hooks a function that the client imports from a library.
-    ///
-    /// # Panics
-    /// If the site is already bound.
+    /// Panics if the site is already bound.
     pub fn hook_import(
         &'static self,
         function: F,

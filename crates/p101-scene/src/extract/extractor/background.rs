@@ -6,12 +6,10 @@ use crate::extract::{
 use p101_hooks::GameMemory;
 use std::time::Duration;
 
-/// A part of the update that is spread over several frames.
 #[derive(Clone, Copy)]
 pub(super) enum BackgroundTask {
     Nodes(fn(&mut SceneTracker, &mut ExtractContext<'_>) -> Result<(), Interrupt>),
-    /// Loses its turn if the game draws this frame, because the update may have ended before it read what the
-    /// task needs.
+    /// Loses its turn if the game draws this frame: the update may not have read what it needs.
     Meshes(
         fn(&mut MeshTracker, &mut ExtractContext<'_>, &mut SceneTracker) -> Result<(), Interrupt>,
     ),
@@ -29,13 +27,10 @@ impl BackgroundTask {
 }
 
 impl Extractor {
-    /// Time from the start of the update for the background tasks while many meshes wait.
+    /// From the start of the update.
     const LOADING_BUDGET: Duration = Duration::from_micros(1200);
-    /// Number of waiting meshes above which the tasks get [`Self::LOADING_BUDGET`].
     const LOADING_THRESHOLD: usize = 64;
 
-    /// Runs each background task once, in turn, until the time is up. A task that ran out of time has the first
-    /// turn in the next frame, unless it had it in this one.
     pub(super) fn run_background_tasks(
         &mut self,
         game: GameMemory<'_>,

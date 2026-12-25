@@ -30,7 +30,6 @@ layout! {
 }
 
 layout! {
-    /// The camera of the engine, which a camera of the game moves.
     CameraLayout(code) {
         pub engine_camera: FieldOffset<GameCamera, *mut Camera> =
             code.field(render::ENGINE_CAMERA)?,

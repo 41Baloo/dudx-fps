@@ -1,6 +1,4 @@
-//! Skeletons that the parts of an outfit bring along, hidden and used by nothing in their figure.
-//! The walks skip them until the game shows them, asks for one of their bones or edits their
-//! figure, or until the last scan is too old.
+//! Walks can skip hidden, unused skeletons while their figure's scan is current.
 
 mod skeleton_scan;
 mod skipped_skeletons;
@@ -44,13 +42,10 @@ hook_site!(
     walker before UnusedSkeletons::before_collect
 );
 
-/// The two vtables that mark nodes for this cut.
 struct SkeletonVtables {
-    /// For the root of a skipped skeleton. It stays when the skeleton is resumed, unless the game
-    /// has found the root itself by name.
+    /// Stays on the root when its skeleton is resumed, unless the game has found the root by name.
     skipped: &'static VtableCopy,
-    /// For nodes that the game has found by name in such a skeleton. They are never unused again,
-    /// and neither is what it finds below them.
+    /// For nodes the game found by name. They and what it finds below them are never unused again.
     requested: &'static VtableCopy,
 }
 
@@ -91,27 +86,21 @@ impl UnusedSkeletons {
         Ok(())
     }
 
-    /// Returns the vtable that the root of a skipped skeleton gets, or `None` before the start.
     pub fn skipped_vtable() -> Option<*mut Vtable<Node>> {
         VTABLES.get().map(|vtables| vtables.skipped.vtable())
     }
 
-    /// Returns whether the game's search by name comes to our hook at a node with this vtable. The
-    /// hook marks what the search finds there, the node itself or one below it.
     pub fn is_search_hooked(vtable: *mut Vtable<Node>) -> bool {
         VTABLES.get().is_some_and(|vtables| {
             vtable == vtables.skipped.vtable() || vtable == vtables.requested.vtable()
         })
     }
 
-    /// Returns whether a node with this vtable may be unused. One with
-    /// [`SkeletonVtables::requested`] may not.
     fn may_be_unused(game: Game<'_>, vtable: *mut Vtable<Node>) -> bool {
         vtable == game.engine().node.vtable.address() || Self::skipped_vtable() == Some(vtable)
     }
 
-    /// Scans at most one figure of the world, the next in turn, for unused skeletons. Called once
-    /// in each frame, before the scene's walk.
+    /// Call it once per frame, before the scene's walk.
     pub fn scan(game: Game<'_>, world_root: *mut Node) {
         let Some(vtables) = VTABLES.get() else {
             return;
@@ -130,8 +119,7 @@ impl UnusedSkeletons {
         Decision::skip_if(CUT.run(is_skipped))
     }
 
-    /// Resumes the skeletons of the figure that an edit changes: the one that holds the parent, or
-    /// the child itself if the parent is the world's root.
+    /// If the parent is the world's root, the child is the figure.
     fn before_edit(walker: Walker<'_>, parent: *mut Node, child: *mut Node) {
         let figure = EngineTree::top_level_ancestor(walker, parent).unwrap_or(child);
         SkippedSkeletons::lock().resume_skeletons_of(figure);
@@ -145,8 +133,7 @@ impl UnusedSkeletons {
         Decision::Forward(root)
     }
 
-    /// Resumes the skeleton and marks the node that was found, which can be its root, because the
-    /// game may keep a pointer to it.
+    /// The game may keep a pointer to the node it found, which can be the root.
     fn after_find(_: Walker<'_>, root: *mut Node, found: *mut Node) {
         if let Some(vtables) = VTABLES.get()
             && !CUT.feature.is_closed()
@@ -160,8 +147,7 @@ impl UnusedSkeletons {
         }
     }
 
-    /// Resumes the skeleton until the next scan. The one known caller uses the nodes at once and keeps
-    /// no pointer to them.
+    /// The next scan may skip these nodes again because the known caller keeps no pointers.
     fn before_collect(
         _: Walker<'_>,
         root: *mut Node,
@@ -173,7 +159,6 @@ impl UnusedSkeletons {
     }
 }
 
-/// Scans the figures one after the other.
 #[derive(Default)]
 struct FigureScanner {
     children: Vec<*mut Node>,
@@ -182,9 +167,7 @@ struct FigureScanner {
 }
 
 impl FigureScanner {
-    /// Scans the figure whose turn it is and skips only its unused skeletons. All its other nodes
-    /// are resumed, also those found before a scan fails, because one can have come from another
-    /// figure in an edit on another thread, which we are not told of.
+    /// Resumes the scanned nodes even after an error: another thread can have moved one in.
     fn scan_next(
         &mut self,
         game: Game<'_>,
@@ -206,8 +189,6 @@ impl FigureScanner {
         Ok(())
     }
 
-    /// Returns the next figure in turn, or `None` if there is none among the children that one
-    /// frame looks at.
     fn next_figure(
         &mut self,
         game: Game<'_>,

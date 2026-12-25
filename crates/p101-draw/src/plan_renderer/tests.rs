@@ -169,7 +169,6 @@ fn any_split_gives_the_same_frame() {
     }
 }
 
-/// Edits the blended quad or the figure, which are one unit, after the engine has drawn them.
 type SceneEdit = fn(&mut TestScene, NodeId, NodeId);
 
 const HARMLESS_EDITS: &[SceneEdit] = &[
@@ -201,7 +200,6 @@ const FAULTY_EDITS: &[SceneEdit] = &[
 
 #[test]
 fn verifies_only_units_that_look_the_same() {
-    /// We draw the submeshes of a list in one call, but those of a strip one by one, as the engine does.
     const SEPARATE_CALLS: Primitive = Primitive::TriangleStrip;
     for (edits, is_equal) in [(HARMLESS_EDITS, true), (FAULTY_EDITS, false)] {
         for (index, edit) in edits.iter().enumerate() {

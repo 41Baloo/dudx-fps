@@ -16,11 +16,8 @@ use p101_hooks::GameMemory;
 use thunderdome::Index;
 
 impl PipelineState {
-    /// Reads the pipeline state of a mesh in a master, the tree that a particle system repeats for each
-    /// particle. The engine never draws a master, so the shader and the lights come from a particle that it
+    /// The engine never draws a master, so the shader and the lights come from a particle that it
     /// has drawn. Fails if the particles may differ.
-    ///
-    /// Particles come and go, so only the master and the system are watched.
     pub fn read_master_mesh(
         reader: &mut WatchedReader<'_>,
         shaders: &mut ShaderCache,
@@ -63,8 +60,7 @@ impl PipelineState {
         Ok(state)
     }
 
-    /// Returns a particle's copy of the mesh for which the engine has picked a shader, with its draw state
-    /// and that shader. Fails with `NoActiveShader` if none of the first copies has one.
+    /// Fails with `NoActiveShader` if none of the first copies has a shader.
     fn find_drawn_particle(
         reader: &mut WatchedReader<'_>,
         scene: &SceneTracker,
@@ -84,8 +80,7 @@ impl PipelineState {
     }
 }
 
-/// The properties of a master's mesh and of the nodes above it up to the master, each with its class. The
-/// nearest comes first.
+/// The nearest comes first.
 struct MasterProperties(ArrayVec<(*mut Vtable<Property>, *mut Property), { Self::MAX }>);
 
 impl MasterProperties {
@@ -110,8 +105,7 @@ impl MasterProperties {
         Ok(Self(properties))
     }
 
-    /// Returns the properties that all particles share: the master's of each class, or else the
-    /// system's. Fails if this particle has one of its own.
+    /// Uses the nearest master property of each class, else requires the system's property.
     fn find_shared(
         &self,
         game: GameMemory<'_>,

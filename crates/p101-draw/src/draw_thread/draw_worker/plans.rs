@@ -6,7 +6,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Why a split frame has no plan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 pub(super) enum PlanError {
     #[error("the plan of a later frame came first")]
@@ -17,25 +16,19 @@ pub(super) enum PlanError {
     Stopped,
 }
 
-/// The mirror's frame plans as the draw thread takes them, in the order of the frames.
 pub(super) struct Plans {
-    /// `None` if there are no plans any more.
     queue: Option<PlanQueue>,
-    /// The first plan that no frame has asked for yet.
     next: Option<FramePlan>,
 }
 
 impl Plans {
-    /// How long a split frame waits for its plan.
     pub const TIMEOUT: Duration = Duration::from_millis(4);
-    /// How long all frames together wait for their plans once the loop has ended.
     pub const LAST_TIMEOUT: Duration = Duration::from_millis(50);
 
     pub fn new(queue: Option<PlanQueue>) -> Self {
         Self { queue, next: None }
     }
 
-    /// Takes no plan any more.
     pub fn stop(&mut self) {
         *self = Self::new(None);
     }
@@ -44,8 +37,6 @@ impl Plans {
         self.next.take().or_else(|| self.queue.as_ref()?.pop())
     }
 
-    /// Returns the plan of this frame, or the reason why there is none. Waits for it until
-    /// `deadline` and drops the plans of earlier frames.
     pub fn wait_for(&mut self, frame: FrameId, deadline: Instant) -> Result<FramePlan, PlanError> {
         loop {
             while let Some(plan) = self.pop() {
@@ -69,8 +60,6 @@ impl Plans {
         }
     }
 
-    /// Returns whether there is a plan of a frame that was sent at this time or later. That plan stays for
-    /// the next request, earlier ones are dropped.
     pub fn has_plan_since(&mut self, frame_start: Duration) -> bool {
         while let Some(plan) = self.pop() {
             if plan.timestamp >= frame_start {

@@ -3,7 +3,6 @@ use crate::abi::{Name, structs::structs};
 
 structs! {
     Shader {
-        /// Whether the properties of the mesh become render states.
         0x80 pub applies_properties: u8,
         0x82 pub takes_bones_as_colors: u8,
         0x88 pub states: *mut StateGroup,
@@ -28,14 +27,13 @@ structs! {
         0x30 pub code: *mut u8,
     }
 
-    /// The render states that a shader or a pass sets, in two lists. Later the engine puts back the
-    /// old values of the `temporary_states`, but not of the `states`.
+    /// Later the engine restores the old values of the `temporary_states`, but not of the `states`.
     StateGroup {
         0x08 pub states: *mut StateEntry,
         0x18 pub temporary_states: *mut StateEntry,
     }
 
-    /// A render state and its value, both with Direct3D's numbers.
+    /// Both with Direct3D's numbers.
     StateEntry {
         0x00 pub state: u32,
         0x04 pub value: u32,
@@ -55,8 +53,7 @@ structs! {
 
     D3dTextureStage {
         0x10 pub number: u32,
-        /// The kind of the map in the bits 20 to 27, and its number in the low 16. [`Self::map`] reads
-        /// it.
+        /// The kind of the map in bits 20 to 27, its number in the low 16.
         0x20 pub map_selector: u32,
         0x28 pub samplers: *mut SamplerGroup,
         /// Zero, or an effect map that the stage uses instead, its kind in the high byte.
@@ -64,8 +61,7 @@ structs! {
         0x82 pub is_transformed: u8,
     }
 
-    /// The sampler states that a texture stage sets, by number. Later the engine puts back the old
-    /// values of the `temporary` ones, but not of the `values`.
+    /// Later the engine restores the old values of `temporary`, but not of `values`.
     SamplerGroup {
         0x16c pub temporary: [u32; 14],
         0x1a4 pub is_temporary: [u8; 14],
@@ -77,17 +73,14 @@ structs! {
 }
 
 impl StateEntry {
-    /// `D3DRS_CULLMODE`.
     pub const CULLING: u32 = 22;
 }
 
 impl ConstantEntry {
-    /// The value comes from the mesh's extra data with the name of the entry, or else from
-    /// `default`.
+    /// The value is the mesh's extra data with the entry's name, or else `default`.
     pub const ATTRIBUTE: u32 = 3;
     const FLOAT: u32 = 4;
 
-    /// Returns where the value comes from, such as [`Self::ATTRIBUTE`].
     pub fn source(&self) -> u32 {
         self.flags >> 28
     }
@@ -97,8 +90,7 @@ impl ConstantEntry {
     }
 }
 
-/// Where a texture stage gets its texture from: a map of the [`TexturingProperty`] or of its
-/// [`ShaderMaps`], by index, or the environment map.
+/// `Common` is the index of a map of the [`TexturingProperty`], `Shader` one of its `ShaderMaps`.
 #[derive(Clone, Copy, Debug)]
 pub enum StageMap {
     Common(usize),
@@ -109,8 +101,7 @@ pub enum StageMap {
 impl D3dTextureStage {
     const ENVIRONMENT_MAP: u16 = 8;
 
-    /// Returns where the stage gets its texture from, or `None` if that is an effect other than the
-    /// environment map, or a kind of map that the engine does not know.
+    /// `None` for an effect that is not the environment map, or a kind unknown to the engine.
     pub fn map(&self) -> Option<StageMap> {
         if self.effect != 0 {
             let is_environment = self.effect >> 8 == Self::ENVIRONMENT_MAP;
@@ -126,8 +117,7 @@ impl D3dTextureStage {
     }
 }
 
-/// The sampler states that we can draw with, as indices into the arrays. They are numbered like
-/// `D3DSAMPLERSTATETYPE`, but from zero.
+/// Indices into the arrays, numbered like `D3DSAMPLERSTATETYPE` but from zero.
 impl SamplerGroup {
     pub const ADDRESS_U: usize = 0;
     pub const ADDRESS_V: usize = 1;

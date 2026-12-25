@@ -12,14 +12,12 @@ static HASHER: LazyLock<DefaultHashBuilder> = LazyLock::new(DefaultHashBuilder::
 static USED_BYTES: AtomicUsize = AtomicUsize::new(0);
 
 values! {
-    /// The id of a blob: the hash of its bytes, so that equal blobs have the same.
     #[derive(Eq, Hash)]
     pub struct BlobId {
         pub hash: u64,
     }
 }
 
-/// Buffer data or shader bytecode. It travels beside the records, which name it by its id.
 #[derive(Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Blob {
@@ -33,13 +31,11 @@ impl Blob {
         Self::with_id(BlobId { hash }, bytes)
     }
 
-    /// Makes a blob whose id is known already.
     pub fn with_id(id: BlobId, bytes: Vec<u8>) -> Arc<Self> {
         USED_BYTES.fetch_add(bytes.len(), Relaxed);
         Arc::new(Self { id, bytes })
     }
 
-    /// Returns how many bytes all blobs have together.
     pub(crate) fn used_bytes() -> usize {
         USED_BYTES.load(Relaxed)
     }

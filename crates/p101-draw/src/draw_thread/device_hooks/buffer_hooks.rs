@@ -42,8 +42,7 @@ static UNLOCK: ComMethodHook<Unlock, CLASSES> = unsafe {
     )
 };
 
-/// Hooks `Lock` and `Unlock` for all buffers of the same class. Vertex and index buffers have the two
-/// in the same slots, so the same hooks serve both.
+/// Index buffers have `Lock` and `Unlock` in the same slots as vertex buffers.
 ///
 /// # Safety
 /// The buffer must be live, and the library that its vtable lies in must stay loaded.
@@ -54,10 +53,6 @@ pub unsafe fn hook_buffer_class(buffer: *mut c_void) -> Result<(), HookError> {
     }
 }
 
-/// Gives the game memory to write to if the loop knows the buffer.
-///
-/// # Safety
-/// As for the original.
 unsafe extern "system-unwind" fn lock<const INDEX: usize>(
     buffer: *mut c_void,
     offset: u32,
@@ -81,10 +76,6 @@ unsafe extern "system-unwind" fn lock<const INDEX: usize>(
     })
 }
 
-/// Takes what the game has written if the loop has given it the memory.
-///
-/// # Safety
-/// As for the original.
 unsafe extern "system-unwind" fn unlock<const INDEX: usize>(buffer: *mut c_void) -> HRESULT {
     if unlock_in_loop(buffer) {
         return S_OK;
@@ -92,15 +83,11 @@ unsafe extern "system-unwind" fn unlock<const INDEX: usize>(buffer: *mut c_void)
     CallTarget::run_direct(|| unsafe { UNLOCK.original::<INDEX>()(buffer) })
 }
 
-/// The part of [`lock`] that is the same for every class. Written into `lock` and `unlock`, the work
-/// with the loop is compiled into each of their eight copies, and the DLL is 49 KB larger. Returns
-/// `None` if Direct3D has to lock the buffer.
 fn lock_in_loop(buffer: *mut c_void, range: LockRange) -> Option<*mut u8> {
     let lock = |draw_loop: &mut DrawLoop| Ok(draw_loop.encoder.lock(buffer, range)?);
     DrawLoop::with_loop(Subject::Buffer(buffer), "Lock", lock, || None)
 }
 
-/// The same for [`unlock`]. Returns whether the loop had locked the buffer.
 fn unlock_in_loop(buffer: *mut c_void) -> bool {
     let unlock = |draw_loop: &mut DrawLoop| Ok(draw_loop.encoder.unlock(buffer));
     DrawLoop::with_loop(Subject::Buffer(buffer), "Unlock", unlock, || false)

@@ -2,11 +2,7 @@ use super::{HookError, Patch, PointerSlot};
 use crate::{Address, FunctionAddress, GameMemory, LoadedModule};
 use std::{ffi::c_void, process::abort, sync::OnceLock};
 
-/// A hook on a method of a COM interface, in the vtable that all objects of a class share.
-///
-/// Each class may have a function of its own for the method, so there is a replacement for each of up
-/// to `N` originals. A replacement knows its index, not the vtable that it was called through, because
-/// another program may have copied that.
+/// Up to `N` distinct original functions can share this hook, each with its own replacement.
 pub struct ComMethodHook<F, const N: usize> {
     offset: usize,
     replacements: [F; N],
@@ -14,11 +10,11 @@ pub struct ComMethodHook<F, const N: usize> {
 }
 
 impl<F: Copy, const N: usize> ComMethodHook<F, N> {
-    /// Takes the offset of the method in the vtable.
+    /// `offset` is in bytes from the start of the vtable.
     ///
     /// # Safety
-    /// `F` must be the type of that method, as a `system-unwind` function. The replacement at each index
-    /// must work for every caller of the [`original`](Self::original) with the same index.
+    /// `F` must be the type of that method, as a `system-unwind` function. The replacement at each
+    /// index must work for every caller of the [`original`](Self::original) with the same index.
     pub const unsafe fn new(offset: usize, replacements: [F; N]) -> Self {
         Self {
             offset,
@@ -27,13 +23,8 @@ impl<F: Copy, const N: usize> ComMethodHook<F, N> {
         }
     }
 
-    /// Hooks the class of this object, unless it is hooked already.
-    ///
-    /// Fails if the vtable lies in no library, because another program's copy may go away at any time,
-    /// and if the method lies in another library than the vtable, because another program has hooked it.
-    ///
     /// # Safety
-    /// The object must be live, and its vtable must have the method at the offset of this hook. The
+    /// The object must be live, with the method at the offset of this hook in its vtable. The
     /// library that the vtable lies in must stay loaded.
     pub unsafe fn install(&self, object: *mut c_void) -> Result<(), HookError> {
         let memory = unsafe { GameMemory::assume_unchanged() };
@@ -58,8 +49,7 @@ impl<F: Copy, const N: usize> ComMethodHook<F, N> {
         unsafe { Patch::new(slot, found.as_ptr(), replacements[index].as_ptr()) }.install()
     }
 
-    /// Returns the method that the replacement at this index stands in for. Aborts the process if there
-    /// is none.
+    /// Aborts the process if there is no original at this index.
     pub fn original<const INDEX: usize>(&self) -> F {
         const { assert!(INDEX < N) }
         let original = self.originals[INDEX].get().unwrap_or_else(|| abort());

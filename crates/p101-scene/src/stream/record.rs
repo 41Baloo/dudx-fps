@@ -1,10 +1,7 @@
-//! The encoding of the records in the stream.
-
 use super::{Kind, Record};
 use std::mem::take;
 use zerocopy::{Immutable, IntoBytes, KnownLayout, TryFromBytes, Unaligned, little_endian::U16};
 
-/// A value stored in its in-memory layout.
 pub trait Value: TryFromBytes + IntoBytes + Immutable + KnownLayout + Copy + 'static {}
 
 impl Value for bool {}
@@ -15,11 +12,8 @@ impl Value for u64 {}
 impl Value for f64 {}
 impl Value for U16 {}
 
-/// A field of a record: a value, a list of values, an optional field or a struct of fields. For a record it
-/// stands for all of its fields, without the kind.
 pub trait Field<'a>: Sized {
     fn encode(&self, sink: &mut impl FnMut(&[u8]));
-    /// Takes the field from the front of the bytes. Returns `None` if they do not hold a valid one.
     fn decode(from: &mut &'a [u8]) -> Option<Self>;
 }
 
@@ -66,12 +60,9 @@ impl<'a, T: Value + Unaligned> Field<'a> for &'a [T] {
     }
 }
 
-/// A record that can be written to the stream.
 pub trait Encode {
-    /// Passes the kind and the fields to `sink` in several parts, to be written, counted or hashed.
     fn encode_with_kind(&self, sink: &mut impl FnMut(&[u8]));
 
-    /// Appends the record with its length before it.
     fn write(&self, to: &mut Vec<u8>) {
         let mut length = 0;
         self.encode_with_kind(&mut |part| length += part.len() as u32);
@@ -86,7 +77,7 @@ pub struct ParseError {
     pub offset: usize,
 }
 
-/// Iterates over the records in a slice and ends after the first error.
+/// Ends after the first error.
 pub struct RecordReader<'a> {
     bytes: &'a [u8],
     offset: usize,
@@ -97,7 +88,7 @@ impl<'a> RecordReader<'a> {
         Self { bytes, offset: 0 }
     }
 
-    /// Leaves out what follows the last whole frame. Without one, all records stay.
+    /// Without a whole frame, all records stay.
     pub fn up_to_last_frame(self) -> Self {
         let (mut rest, mut end) = (self.bytes, None);
         while let Some((record, after)) = Self::split_record(rest) {
@@ -112,7 +103,6 @@ impl<'a> RecordReader<'a> {
         }
     }
 
-    /// Returns the byte offset of the next record.
     pub fn offset(&self) -> usize {
         self.offset
     }
@@ -143,8 +133,7 @@ impl<'a> Iterator for RecordReader<'a> {
     }
 }
 
-/// Declares one type per record, their [`Kind`] and the [`Record`] that any of them is read as. A record is
-/// stored as its length, its kind and its fields in order.
+/// Declares one type per record, their [`Kind`] and the [`Record`] that any of them is read as.
 macro_rules! records {
     ($(
         $(#[$note:meta])*
@@ -174,7 +163,6 @@ macro_rules! records {
 
         impl $crate::stream::record::Value for Kind {}
 
-        /// A record as it is read from the stream.
         #[derive(Clone, Copy, Debug, PartialEq)]
         pub enum Record<'a> { $($name($name $(<$lifetime>)?),)+ }
 
@@ -190,7 +178,6 @@ macro_rules! records {
 }
 pub(super) use records;
 
-/// Declares a struct that is stored field by field.
 macro_rules! fields {
     (
         $(#[$note:meta])*
@@ -215,8 +202,7 @@ macro_rules! fields {
 }
 pub(super) use fields;
 
-/// Declares values that are stored as they are in memory. A struct is packed, so that it may lie at any
-/// address, and an enum can be made from its number.
+/// Declares values that are stored as they are in memory. A struct is packed.
 macro_rules! values {
     ($($(#[$note:meta])* pub $keyword:ident $name:ident $body:tt)+) => {$(
         $crate::stream::record::value! { $keyword $name:
@@ -232,14 +218,12 @@ macro_rules! values {
 }
 pub(super) use values;
 
-/// The part of [`values!`] in which a struct and an enum differ.
 macro_rules! value {
     (struct $name:ident: $($item:tt)+) => { #[repr(C, packed)] $($item)+ };
     (enum $name:ident: $($item:tt)+) => {
         #[repr(u8)] $($item)+
 
         impl $name {
-            /// Returns the variant with this number, or `None` if there is none.
             pub fn from_number(number: u32) -> Option<Self> {
                 let byte = u8::try_from(number).ok()?;
                 zerocopy::TryFromBytes::try_read_from_bytes(&[byte]).ok()

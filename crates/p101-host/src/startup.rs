@@ -75,7 +75,7 @@ impl Startup {
         folder
     }
 
-    /// The wait for the end of the draw loop must be registered last: a shutdown runs it first, before the mirror ends.
+    /// The wait for the draw loop's end is registered last, so that a shutdown runs it first.
     pub fn start_parts(
         engine: Live<Engine>,
         folder: &Path,

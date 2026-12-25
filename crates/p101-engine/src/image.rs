@@ -1,5 +1,3 @@
-//! The client image: its sections, and the functions to which its pointers lead.
-
 #[cfg(any(test, feature = "testing"))]
 mod saved;
 
@@ -53,8 +51,7 @@ impl Section {
     }
 }
 
-/// The bytes of a client as they lie in memory. An address relative to the start of the image is
-/// called RVA.
+/// The bytes of a client as they lie in memory.
 pub struct Image {
     bytes: Vec<u8>,
     base: u64,
@@ -64,8 +61,7 @@ pub struct Image {
 }
 
 impl Image {
-    /// Makes an image from the memory of the running client, which was loaded at `base`. We
-    /// do not rely on the base in the header, because we write to addresses that count from it.
+    /// `base` is where the running client was loaded, whatever its header says.
     pub fn from_memory(base: u64, bytes: Vec<u8>) -> Result<Self, ImageError> {
         Ok(Self {
             base,
@@ -99,12 +95,10 @@ impl Image {
         self.bytes.len() as u32
     }
 
-    /// Returns the bytes at an RVA, or `None` if a part of them is outside the image.
     pub fn read(&self, rva: u32, size: usize) -> Option<&[u8]> {
         self.bytes.get(rva as usize..)?.get(..size)
     }
 
-    /// Returns the RVA and the bytes of each section of this kind.
     pub fn sections(&self, kind: SectionKind) -> impl Iterator<Item = (u32, &[u8])> {
         let sections = self.sections.iter().filter(move |s| s.kind == kind);
         sections.map(|Section { rvas, .. }| {
@@ -118,7 +112,7 @@ impl Image {
         section.map(|section| section.kind)
     }
 
-    /// Returns the function whose address the image holds here, or `None` if it holds none.
+    /// `None` if the image holds no address of a function here.
     pub(crate) fn function_at(&self, rva: u32) -> Option<u32> {
         let address = self.read(rva, 8)?.try_into().ok()?;
         let function = self.rva(u64::from_le_bytes(address))?;
@@ -129,7 +123,6 @@ impl Image {
         self.base + u64::from(rva)
     }
 
-    /// Returns the RVA of an address, or `None` if it is outside the image.
     pub fn rva(&self, address: u64) -> Option<u32> {
         let rva = u32::try_from(address.checked_sub(self.base)?).ok()?;
         (rva < self.size()).then_some(rva)

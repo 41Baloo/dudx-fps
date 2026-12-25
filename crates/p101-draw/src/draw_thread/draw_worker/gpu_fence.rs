@@ -42,7 +42,7 @@ impl GpuFence {
         }
     }
 
-    /// Returns the time at which the GPU finishes the picture, a guess if `can_start_next` ends the wait.
+    /// Returns the time the GPU finished the picture, or a guess if `can_start_next` ends the wait.
     pub fn wait(
         &mut self,
         can_sleep: bool,

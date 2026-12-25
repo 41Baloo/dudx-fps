@@ -12,12 +12,9 @@ use windows::{
 };
 use zerocopy::FromBytes;
 
-/// An argument of a device call that a command keeps as `Field`: a number as it is, the struct behind a
-/// `*const` by its bytes, and the object behind a `*mut` by its address.
 pub(super) trait Argument<Field> {
     /// # Safety
-    /// A pointer must be null, or lead to a readable struct or a live object. As in Direct3D, nothing
-    /// catches the fault if it does not.
+    /// A pointer must be null, or lead to a readable struct or a live object.
     unsafe fn into_field(self, encoder: &mut CommandEncoder) -> Result<Field, EncodeError>;
 }
 

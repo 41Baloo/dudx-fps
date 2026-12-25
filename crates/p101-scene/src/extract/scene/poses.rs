@@ -1,5 +1,3 @@
-//! The poses of the figures that the game animates.
-
 mod targets;
 
 use super::{SceneTracker, SceneTree, TrackedNode, TransformBits};
@@ -18,43 +16,33 @@ use std::{hash::BuildHasher, ops::Range};
 use targets::{Target, Targets};
 use thunderdome::Index;
 
-/// The skeletons of all figures and the transforms that were last sent for them.
 pub(crate) struct PoseTracker {
     skeletons: RoundRobin<Skeleton>,
-    /// The nodes of all skeletons. Each skeleton has a range of them.
     nodes: Vec<PosedNode>,
     outside_targets: HashTable<OutsideTarget>,
-    /// Changes of one figure.
     changed: Vec<NodeTransform>,
-    /// How many skeletons were ever built. Spreads the checks of their targets over the updates.
     built_count: u32,
     hasher: DefaultHashBuilder,
 }
 
-/// The root of a figure, the nodes that the game animates in it if their transforms are needed, and
-/// those between them, parents first. What belongs to another figure below it is not in it.
+/// The figure root, needed bones and the nodes between them, parents first.
 struct Skeleton {
     figure: Index,
     node_range: Range<usize>,
-    /// `None` if the skeleton must be built anew.
     targets: Option<Targets>,
     target_hash: u64,
-    /// The update in which the targets were last due for a check, even if a late frame made it later. So
-    /// each skeleton keeps its turn, and not all are due at once.
     last_check_due: u32,
-    /// Whether [`PoseTracker::outside_targets`] has some of this figure.
     has_outside_targets: bool,
     fallback: Option<FigureFallback>,
 }
 
 impl Skeleton {
     const MAX_NODES: usize = 1 << 10;
-    /// Updates between two checks of the targets, which find changes in the list.
+    /// In updates.
     const CHECK_INTERVAL: u32 = 32;
 }
 
-/// A node that the animation of a figure moves, shows or hides although it is not in the figure. It
-/// need not be in the scene.
+/// A target that is not in its figure. It need not be in the scene.
 #[derive(PartialEq)]
 struct OutsideTarget {
     game_node: *mut Node,
@@ -104,7 +92,6 @@ impl PoseTracker {
             && self.nodes.len() + Skeleton::MAX_NODES <= Self::MAX_NODES
     }
 
-    /// Has the skeletons built anew that have the node or one above it.
     pub(super) fn invalidate_skeletons(&mut self, tree: &SceneTree, node: Index) {
         for ancestor in tree.with_ancestors(node) {
             if let Some(position) = tree.nodes[ancestor].skeleton_position {
@@ -128,7 +115,6 @@ impl PoseTracker {
         entry.or_insert(new);
     }
 
-    /// Returns whether the animation of a figure changes the node although it is not in that figure.
     fn is_outside_target(&self, tree: &SceneTree, index: Index) -> bool {
         let game_node = tree.nodes[index].game_node;
         let is_inside = |figure| tree.with_ancestors(index).any(|it| it == figure);
@@ -137,8 +123,6 @@ impl PoseTracker {
         self.outside_targets.find(hash, is_same).is_some()
     }
 
-    /// Sends the changed poses and goes on where the last update ended. Of a figure outside the view only
-    /// the root is read.
     pub fn update(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -164,8 +148,6 @@ impl PoseTracker {
         Ok(())
     }
 
-    /// Returns whether the figure may be in view. The bound is that of its previous pose, so it is
-    /// widened. A bound without a radius counts as in view.
     fn may_be_in_view(
         game: GameMemory<'_>,
         game_root: *mut Node,
@@ -177,7 +159,6 @@ impl PoseTracker {
         Ok(radius <= 0.0 || frustum.intersects([x, y, z, 2.0 * radius + MARGIN]))
     }
 
-    /// Reads the pose of one figure and sends the transforms that changed.
     fn send_pose(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -208,8 +189,6 @@ impl PoseTracker {
 }
 
 impl SceneTracker {
-    /// Keeps the skeleton of a figure up to date. Without targets it is the root alone. Returns the
-    /// reason if the game has to draw the figure.
     pub(super) fn update_skeleton(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -232,11 +211,6 @@ impl SceneTracker {
         Ok(fallback.or(self.add_skeleton(context, figure, targets)?))
     }
 
-    /// Returns whether the skeleton was built for this figure and these targets. Every few updates it
-    /// compares the targets one by one.
-    ///
-    /// The figure may still be in the skeleton of one above it, if that was built before the game had
-    /// an object for this one.
     fn check_skeleton(
         &mut self,
         game: GameMemory<'_>,
@@ -294,9 +268,6 @@ impl SceneTracker {
         Ok(fallback)
     }
 
-    /// Adds the node of a target to the new skeleton if it is a bone of the figure and its transform is
-    /// needed. A node outside the figure joins the moving nodes, now or once it is in the scene. So does
-    /// one that a controller shows and hides.
     fn track_target(
         &mut self,
         game: GameMemory<'_>,
@@ -322,16 +293,12 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Adds a node that has come into the scene to the moving nodes, if the animation of a figure beside
-    /// it moves, shows or hides it.
     pub(super) fn track_if_outside_target(&mut self, index: Index) {
         if self.poses.is_outside_target(&self.tree, index) {
             self.moving_nodes.add_permanently(&mut self.tree, index);
         }
     }
 
-    /// Adds the bone and all nodes between it and the new skeleton, or notes that there is no room for
-    /// them.
     fn add_bone(&mut self, skeleton: &mut Skeleton, bone: Index) {
         let (tree, nodes) = (&mut self.tree, &mut self.poses.nodes);
         let skeleton_position = tree.nodes[skeleton.figure].skeleton_position;
@@ -350,8 +317,6 @@ impl SceneTracker {
         skeleton.node_range.end = nodes.len();
     }
 
-    /// Removes a skeleton. Its nodes send their own transforms again. The moving ones are compared with
-    /// the pose that was last sent.
     pub(super) fn remove_skeleton(&mut self, skeleton_position: u16) {
         let (skeletons, nodes) = (&mut self.poses.skeletons, &mut self.poses.nodes);
         let position = usize::from(skeleton_position);
@@ -386,7 +351,6 @@ impl SceneTracker {
 }
 
 impl SceneTree {
-    /// Returns whether the node is in the skeleton of the figure, or below it and in no other figure.
     fn is_of_figure(&self, node: Index, figure: Index) -> bool {
         let mut path = self.with_ancestors(node).map(|index| &self.nodes[index]);
         let nearest = path.find(|it| it.skeleton_position.is_some() || it.figure.is_some());

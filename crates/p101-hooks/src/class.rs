@@ -16,7 +16,6 @@ pub enum ClassError {
     TooManyBases(Address),
 }
 
-/// The engine's runtime type information for a class.
 #[derive(Clone, Copy)]
 pub struct Class<'a> {
     game: GameMemory<'a>,
@@ -26,9 +25,7 @@ pub struct Class<'a> {
 impl<'a> Class<'a> {
     const MAX_BASES: usize = 16;
 
-    /// Returns the class that a vtable of the engine belongs to. One without type information of its
-    /// own counts as its base. The method that returns the class is in the same slot for all. Fails if
-    /// its code is not `lea rax, [class]` and `ret`.
+    /// A vtable without type information of its own counts as its base.
     pub fn from_vtable<T>(
         game: GameMemory<'a>,
         vtable: *mut Vtable<T>,
@@ -52,7 +49,6 @@ impl<'a> Class<'a> {
         Ok(ClassName(self.game.read(name.cast())?))
     }
 
-    /// Iterates from this class through its base classes.
     pub fn with_bases(self) -> impl Iterator<Item = Result<Self, ClassError>> {
         let mut bases = 0;
         std::iter::successors(Some(Ok(self)), move |class| {
@@ -65,7 +61,6 @@ impl<'a> Class<'a> {
         })
     }
 
-    /// Returns whether this is the class or one that derives from it.
     pub fn derives_from(self, class: &Global<Rtti>) -> Result<bool, ClassError> {
         for base in self.with_bases() {
             if base?.rtti == class.address() {
@@ -81,7 +76,6 @@ impl<'a> Class<'a> {
     }
 }
 
-/// The name of a class, cut off after 32 bytes, which still tell all classes apart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ClassName([u8; Self::MAX_LEN]);
 
@@ -100,7 +94,6 @@ impl Display for ClassName {
     }
 }
 
-/// What a caller has found out about each class, by its vtable. Starts over when it is full.
 pub struct ClassCache<V>(HashMap<usize, V>);
 
 impl<V> Default for ClassCache<V> {
@@ -114,7 +107,6 @@ impl<V: Copy> ClassCache<V> {
         self.0.clear();
     }
 
-    /// Returns what is known about the class, or else asks `classify` and keeps the answer.
     pub fn get_or_classify<'a, T, E: From<ClassError>>(
         &mut self,
         game: GameMemory<'a>,

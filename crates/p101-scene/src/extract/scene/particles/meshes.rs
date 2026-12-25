@@ -1,5 +1,3 @@
-//! The meshes that the game draws for particles, so that its draws can be compared with ours.
-
 use crate::{
     extract::scene::SceneTree,
     stream::{NodeId, NodeKind, Particle},
@@ -9,17 +7,15 @@ use p101_engine::abi::{ChildArray, Node};
 use p101_hooks::{GameMemory, MemoryError, VtableCopy};
 use thunderdome::Index;
 
-/// A mesh that the game draws for a particle.
 #[derive(Clone, Copy)]
 pub(crate) struct ParticleMesh {
     pub game_node: *mut Node,
     pub system: Index,
     particle: usize,
-    /// Our node that this one repeats: the master of the particle or one below it.
     pub original: Index,
 }
 
-/// The meshes of all systems in this frame, by address once [`Self::sort`] was called.
+/// By address once [`Self::sort`] was called.
 pub(super) struct ParticleMeshes {
     meshes: Vec<ParticleMesh>,
 }
@@ -52,8 +48,7 @@ impl ParticleMeshes {
         Some(DrawId::of_particle(system, mesh.particle, original))
     }
 
-    /// Adds the meshes of the game's copies, which are one for each particle and in their order. Returns
-    /// `false` and adds none if a copy differs from its master or there is no room.
+    /// Adds none and returns `false` on a tree or class mismatch or if there is no room.
     pub fn add_copies(
         &mut self,
         tree: &SceneTree,
@@ -84,8 +79,6 @@ impl ParticleMeshes {
         Ok(true)
     }
 
-    /// Adds the meshes at and below a copy. Returns `false` if it differs from its original or there is
-    /// no room.
     fn add(
         &mut self,
         tree: &SceneTree,

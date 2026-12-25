@@ -6,15 +6,10 @@ use crate::{
 };
 use std::sync::Arc;
 
-/// The part of a node that only a mesh has. The groups keep no copy of its public fields, so those may
-/// change at any time.
 pub(crate) struct Mesh {
-    /// The most bones that one of its submeshes needs, or why its geometry cannot be drawn.
     pub largest_palette: Result<usize, FallbackReasons>,
-    /// In model space. `None` if the bounds of its bones or particles count instead.
     pub(super) model_bound: Option<BoundingSphere>,
     pub(super) binding: Option<Arc<SkinBinding>>,
-    /// Its pipeline state, or why the game has to draw it.
     pub pipeline_state: Result<PipelineStateRef, FallbackReasons>,
     pub inputs: MeshInputs,
 }
@@ -30,7 +25,6 @@ impl Mesh {
         }
     }
 
-    /// Returns the state to draw it with, or returns the reasons why the game has to draw it.
     pub(super) fn drawable_state(
         &self,
         world_bound: BoundingSphere,

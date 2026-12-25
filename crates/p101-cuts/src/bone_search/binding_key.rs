@@ -4,7 +4,6 @@ use p101_engine::abi::{
 use p101_hooks::{Game, MemoryError};
 use std::ptr::null_mut;
 
-/// Identifies a binding. Its index is valid only while none of this changes.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(super) struct BindingKey {
     palette: *mut ObjectPalette,
@@ -18,8 +17,6 @@ pub(super) struct BindingKey {
 }
 
 impl BindingKey {
-    /// Returns the key of the current binding, or `None` if no animation is being bound or it has
-    /// all its targets.
     pub fn read(game: Game<'_>, palette: *mut ObjectPalette) -> Result<Option<Self>, MemoryError> {
         let engine = game.engine();
         let layout = &engine.controller_manager;
@@ -55,8 +52,6 @@ impl BindingKey {
         }))
     }
 
-    /// Returns the figure's controller that plays its animations through this palette, or `None` if
-    /// it has none.
     fn find_controller_manager(
         game: Game<'_>,
         palette: *mut ObjectPalette,

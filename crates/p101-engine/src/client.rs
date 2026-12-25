@@ -4,20 +4,18 @@ use std::ffi::c_void;
 const LIMIT_FRAME_RATE_SLOT: u32 = 0xc8;
 
 layout! {
-    /// The game's main object, of which there is one.
     ClientLayout(code) {
         let pre_render_slot = code.at(frame_steps::PRE_RENDER).displacement()?;
         let [vtable] = code.function(PRE_RENDER).vtables(pre_render_slot)?;
 
         pub instance: Global<*mut Client> = code.at(local_player::INSTANCE).global()?,
         pub timer: FieldOffset<Client, Timer> = code.field(update_root::TIMER)?,
-        /// Seconds that the frame took, part of the timer.
+        /// In seconds.
         pub frame_length: FieldOffset<Client, f32> = code.field(update_root::FRAME_LENGTH)?,
-        /// Seconds of all frames together, part of the timer.
+        /// In seconds.
         pub total_time: FieldOffset<Client, f64> = code.field(store_total_time::TOTAL_TIME)?,
         /// The total time as the engine reads it.
         pub global_time: Global<f32> = code.at(store_total_time::GLOBAL_TIME).global()?,
-        /// The object of the game that holds all others.
         pub root_object: FieldOffset<Client, *mut ClientObject> =
             code.field(update_root::ROOT_OBJECT)?,
         /// The [`ObjectLayout::id`] of the player's object.
@@ -31,7 +29,7 @@ layout! {
             code.field(render_camera::CAMERA_CONTROLLER)?,
         pub active_camera: FieldOffset<CameraController, *mut GameCamera> =
             code.field(render_camera::ACTIVE_CAMERA)?,
-        /// The `HWND` of the game.
+        /// An `HWND`.
         pub window: FieldOffset<Client, *mut c_void> = vtable
             .function_at(LIMIT_FRAME_RATE_SLOT)?
             .skip(0x13, "48 8B 89 ?? ?? ?? ?? 48 8D 54 24 20 C7 44 24 20 3C 00 00 00")?
@@ -39,8 +37,7 @@ layout! {
         /// Sleeps after a frame, for longer while the window is not active.
         pub limit_frame_rate: Method<Client, SimpleMethod<Client>> =
             vtable.method(LIMIT_FRAME_RATE_SLOT, "48 83 EC 78")?,
-        /// Rebuilds the figure of an object whose gear has changed. The game passes the pointer by
-        /// value, so this function releases it.
+        /// Rebuilds an object's figure. Takes the pointer by value, so it releases it.
         pub update_avatar: Method<Client, UpdateAvatar> =
             vtable.method_of(code.function(UPDATE_AVATAR))?,
     }

@@ -1,7 +1,6 @@
 use std::ops::{Deref, DerefMut};
 use thunderdome::{Arena, Index};
 
-/// A list that is visited in turn, a few entries in each update.
 pub(crate) struct RoundRobin<T> {
     entries: Vec<T>,
     next: usize,
@@ -24,7 +23,6 @@ impl<T> RoundRobin<T> {
         self.entries.push(entry);
     }
 
-    /// Returns the next index in turn, or `None` if the list is empty.
     pub fn next_index(&mut self) -> Option<usize> {
         if self.next >= self.entries.len() {
             self.next = 0;
@@ -34,8 +32,6 @@ impl<T> RoundRobin<T> {
         (index < self.entries.len()).then_some(index)
     }
 
-    /// Removes an entry and returns it. The last entry takes its place, and is next in turn if the removed one
-    /// was just visited.
     pub fn remove(&mut self, index: usize) -> T {
         if index + 1 == self.next {
             self.next = index;
@@ -58,10 +54,8 @@ impl<T> DerefMut for RoundRobin<T> {
     }
 }
 
-/// An arena whose slots are visited in turn like [`RoundRobin`].
 pub(crate) struct RoundRobinArena<T> {
     entries: Arena<T>,
-    /// How many slots have had an entry since [`Self::clear`].
     slot_count: u32,
     next: u32,
 }
@@ -75,7 +69,6 @@ impl<T> RoundRobinArena<T> {
         }
     }
 
-    /// Frees the slots so that the next entries take them from the first on.
     pub fn clear(&mut self) {
         for slot in (0..self.slot_count).rev() {
             self.entries.remove_by_slot(slot);
@@ -94,7 +87,6 @@ impl<T> RoundRobinArena<T> {
         index
     }
 
-    /// Returns the index of the next slot in turn, or `None` if the slot is vacant.
     pub fn next_index(&mut self) -> Option<Index> {
         if self.next >= self.slot_count {
             self.next = 0;

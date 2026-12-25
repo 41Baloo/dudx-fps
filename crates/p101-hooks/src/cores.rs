@@ -20,7 +20,6 @@ struct Core {
 }
 
 impl Core {
-    /// Returns the first logical processor of each core of the PC, or none if Windows does not tell.
     fn all() -> Vec<Self> {
         const SIZE: usize = size_of::<SYSTEM_CPU_SET_INFORMATION>();
         let mut length = 0;
@@ -61,15 +60,13 @@ impl Core {
     }
 }
 
-/// The processor cores for the mirror and the draw helpers, by the IDs of their CPU sets. The two
-/// best cores stay free for the game.
+/// The IDs of their CPU sets.
 pub struct WorkerCores(Vec<u32>);
 
 impl WorkerCores {
     const RESERVED_FOR_GAME: usize = 2;
     const MAX: usize = 6;
 
-    /// Returns the cores, which the first call chooses.
     pub fn get() -> &'static Self {
         static CORES: OnceLock<WorkerCores> = OnceLock::new();
         CORES.get_or_init(|| {
@@ -94,7 +91,6 @@ impl WorkerCores {
         self.0.len()
     }
 
-    /// Asks Windows to run the calling thread on these cores, if there are any.
     pub fn assign_current_thread(&self) {
         if self.0.is_empty() {
             return;

@@ -7,8 +7,7 @@ layout! {
         pub collide: Method<Space, CollideSpace> = code.function(COLLIDE).method(0x48)?,
         /// Updates the bounds of the changed shapes, which lead the list, and clears their marks.
         pub clean: Function<SimpleMethod<Space>> = code.function(CLEAN).address(),
-        /// Calls back if the bounds of two shapes meet and one of them collides with a category of
-        /// the other.
+        /// Calls back if two shapes' bounds meet and one collides with a category of the other.
         pub test_pair: Function<TestPair> = code
             .function(COLLIDE)
             .skip(0x9c, "E8 ?? ?? ?? ?? 48 8B 5B 38 48 85 DB 75")?

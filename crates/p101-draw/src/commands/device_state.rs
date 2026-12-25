@@ -7,9 +7,6 @@ use crate::commands::{
 use windows::Win32::Graphics::Direct3D9::D3DRS_SCISSORTESTENABLE;
 use zerocopy::{FromBytes, FromZeros, Immutable, IntoBytes, KnownLayout, Unaligned};
 
-/// The settings of a device that we track: the constants as the values of their registers, all else
-/// as the last command that set it. The index in a list is Direct3D's number of the state, stage,
-/// stream, light or register.
 #[derive(Clone, FromBytes, IntoBytes, KnownLayout, Immutable, Unaligned)]
 #[repr(C)]
 pub struct DeviceState {
@@ -23,8 +20,6 @@ pub struct DeviceState {
     pub draw_state: DrawState,
 }
 
-/// The settings that our draws may change: the bound objects, the constants, and the states of
-/// rendering and sampling.
 #[derive(Clone, FromBytes, IntoBytes, KnownLayout, Immutable, Unaligned)]
 #[repr(C)]
 pub struct DrawState {
@@ -33,8 +28,6 @@ pub struct DrawState {
     pub textures: [SetTexture; 16],
     pub vertex_shader: SetVertexShader,
     pub pixel_shader: SetPixelShader,
-    /// Setting a declaration unsets the vertex format, and changing the format unsets the
-    /// declaration.
     pub declaration: SetVertexDeclaration,
     pub fvf: SetFVF,
     pub vertex_streams: [SetStreamSource; 16],
@@ -50,11 +43,10 @@ pub enum ShaderStage {
     Pixel,
 }
 
-/// Lists the commands that set one slot of a state, as `Command = field[key]`.
 macro_rules! slots {
     ($state:ident { $($command:ident = $field:ident $([$key:ident])*;)+ }) => {
         impl $state {
-            /// Returns whether the command changed a slot, or `None` if it sets none of this list.
+            /// `None` if the command sets none of this list, otherwise whether it changed a slot.
             #[inline(always)]
             pub(crate) fn apply_to_slot(&mut self, command: &Command<'_>) -> Option<bool> {
                 match *command {
@@ -103,9 +95,7 @@ slots! {
 }
 
 impl DeviceState {
-    /// Returns a state of zeros, in which no object is bound. A slot of zeros differs from every
-    /// command that names a state, stage, stream or light above zero, so those settings count as
-    /// unknown, and the others as set to zeros.
+    /// Only slots with nonzero keys count as unknown. Shader constants start at zero.
     pub fn zeroed() -> Box<Self> {
         Self::new_box_zeroed().unwrap()
     }
@@ -114,20 +104,18 @@ impl DeviceState {
         self.as_mut_bytes().copy_from_slice(other.as_bytes());
     }
 
-    /// Returns whether the command changed a setting, or `None` if it sets none that is tracked.
+    /// `None` if the command sets nothing that is tracked, otherwise whether it changed a setting.
     #[inline(always)]
     pub fn apply(&mut self, command: &Command<'_>) -> Option<bool> {
         let is_changed = self.draw_state.apply(command);
         is_changed.or_else(|| self.apply_to_slot(command))
     }
 
-    /// Turns this state into `wanted` and visits the commands that this takes.
     pub fn change_to(&mut self, wanted: &Self, mut visit: impl FnMut(Command<'_>)) {
         self.change_slots_to(wanted, &mut visit);
         self.draw_state.change_to(&wanted.draw_state, visit);
     }
 
-    /// Returns whether the viewport covers a target of this size and scissoring is off.
     pub fn covers_target(&self, width: u32, height: u32) -> bool {
         let viewport = &self.viewport;
         let scissor_test = &self.draw_state.render_states[D3DRS_SCISSORTESTENABLE.0 as usize];
@@ -137,23 +125,19 @@ impl DeviceState {
 }
 
 impl DrawState {
-    /// Fills a setting that is unknown. No command has such a state, stage or object.
     const UNKNOWN: u8 = u8::MAX;
 
-    /// Returns a state in which nothing is known, so that [`apply`](Self::apply) finds every
-    /// setting changed.
     pub fn unknown() -> Box<Self> {
         let mut state = Self::new_box_zeroed().unwrap();
         state.forget();
         state
     }
 
-    /// Makes this state [`unknown`](Self::unknown).
     pub fn forget(&mut self) {
         self.as_mut_bytes().fill(Self::UNKNOWN);
     }
 
-    /// Returns whether the command changed a setting, or `None` if it sets none of these.
+    /// `None` if the command sets none of these, otherwise whether it changed a setting.
     #[inline(always)]
     pub fn apply(&mut self, command: &Command<'_>) -> Option<bool> {
         match *command {
@@ -178,7 +162,6 @@ impl DrawState {
         }
     }
 
-    /// Turns this state into `wanted` and visits the commands that this takes.
     pub fn change_to(&mut self, wanted: &Self, mut visit: impl FnMut(Command<'_>)) {
         self.change_slots_to(wanted, &mut visit);
         let is_changed = set_if_neq(&mut self.declaration, &wanted.declaration);
@@ -209,7 +192,6 @@ impl DrawState {
         Some(set_if_neq(registers.get_mut(..values.len())?, values))
     }
 
-    /// Copies the registers that differ and visits each run of them with its first register.
     fn change_constants_to(
         &mut self,
         wanted: &Self,
@@ -230,7 +212,7 @@ impl DrawState {
         }
     }
 
-    /// Returns the address of each bound object, and of none for what is not bound.
+    /// Yields `ObjectAddress::NONE` for what is not bound.
     #[inline]
     pub fn bound_objects(&self) -> impl Iterator<Item = ObjectAddress> {
         let textures = self.textures.iter().map(|set| set.texture);
@@ -259,7 +241,6 @@ impl DrawState {
     }
 }
 
-/// Returns whether the slot had another value.
 #[inline(always)]
 fn set_if_neq<T: FromBytes + IntoBytes + Immutable + ?Sized>(slot: &mut T, value: &T) -> bool {
     let is_changed = slot.as_bytes() != value.as_bytes();
@@ -269,8 +250,7 @@ fn set_if_neq<T: FromBytes + IntoBytes + Immutable + ?Sized>(slot: &mut T, value
     is_changed
 }
 
-/// Copies the commands that differ and visits them. `S` is one command `T` or an array of them,
-/// nested or not.
+/// `S` is one command `T` or an array of them, nested or not.
 fn change_slots<
     S: FromBytes + IntoBytes + Immutable,
     T: FromBytes + IntoBytes + Immutable + KnownLayout + Unaligned,

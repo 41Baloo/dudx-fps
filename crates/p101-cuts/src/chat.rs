@@ -1,5 +1,4 @@
-//! The logs of the chat's tabs. Before the game adds a line, all but the team's are shortened to
-//! the lines that the chat shows.
+//! Shortens the logs of the chat's tabs, all but the team's, to the lines that the chat shows.
 
 use crate::cut::{Cut, CutError};
 use p101_engine::abi::{ChatBox, ChatLine, CppString};
@@ -13,7 +12,7 @@ hook_site!(Show(chat: *mut ChatBox, line: *mut ChatLine) -> usize, game before C
 struct ChatLogs;
 
 impl ChatLogs {
-    /// UTF-16 units that the game shows of a log at most, in whole lines from its end.
+    /// In UTF-16 units.
     const MAX_SHOWN: usize = 0x4000;
 
     fn before(game: Game<'_>, chat: *mut ChatBox, _: *mut ChatLine) -> Decision<(), usize> {
@@ -36,9 +35,6 @@ impl ChatLogs {
             .try_for_each(|log| Self::shorten(game, log))
     }
 
-    /// Shortens a log to its newest whole lines that fit into [`Self::MAX_SHOWN`], or leaves it as
-    /// it is if none fits. Also reads the terminator, and the unit before those that fit, which may
-    /// be the line break before the first whole line.
     fn shorten(game: Game<'_>, log: *mut CppString<u16>) -> Result<(), CutError> {
         let text = game.read(log)?;
         if text.length <= Self::MAX_SHOWN {

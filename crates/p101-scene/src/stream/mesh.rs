@@ -11,7 +11,6 @@ values! {
         TriangleStrip = 5,
     }
 
-    /// The vertices, indices or palette entries that a submesh uses.
     pub struct SubmeshRange {
         pub start: u32,
         pub count: u32,
@@ -22,7 +21,6 @@ values! {
         pub stream: u8,
         pub semantic: Semantic,
         pub semantic_index: u8,
-        /// Whether it holds the value before skinning.
         pub is_bind_pose: bool,
         pub format: VertexFormat,
         pub offset: u16,
@@ -52,7 +50,6 @@ values! {
         UByte4 = 5,
     }
 
-    /// The node that the bones of a skin move relative to.
     pub struct SkinRoot {
         pub node: NodeId,
         pub root_to_skin: Transform,
@@ -63,16 +60,14 @@ values! {
         pub skin_to_bone: Transform,
     }
 
-    /// The bound of the vertices that a bone moves.
     pub struct BoneBound {
         pub sphere: BoundingSphere,
-        /// Whether it counts for the bound of the whole mesh.
         pub is_included: bool,
     }
 }
 
 impl VertexFormat {
-    /// Returns the size in bytes.
+    /// In bytes.
     pub const fn size(self) -> u32 {
         match self {
             Self::Float4 => 16,

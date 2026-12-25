@@ -1,5 +1,3 @@
-//! What the controller of a figure animates.
-
 use crate::extract::fallback::FigureFallback;
 use p101_engine::abi::{AnimationTarget, Controller, Node, PoseHandler};
 use p101_hooks::{GameMemory, MemoryError};
@@ -8,7 +6,6 @@ use std::{
     ptr::null_mut,
 };
 
-/// What one animation target of the engine moves or changes.
 #[derive(Clone, Copy, Hash)]
 pub(super) enum Target {
     Node(*mut Node),
@@ -16,7 +13,6 @@ pub(super) enum Target {
 }
 
 impl Target {
-    /// Returns the node that the target moves, shows or hides, or null if it does something else.
     pub fn node(self, game: GameMemory<'_>) -> Result<*mut Node, MemoryError> {
         let layout = &game.engine().controller;
         match self {
@@ -41,7 +37,6 @@ impl From<AnimationTarget> for Target {
     }
 }
 
-/// Where the engine's list of a figure's animation targets lies, and how long it is.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct Targets {
     controller: *mut Controller,
@@ -53,8 +48,6 @@ pub(super) struct Targets {
 impl Targets {
     const MAX_TARGETS: u32 = 1 << 12;
 
-    /// Returns the list of the controller. It is empty if nothing is animated and also, with the reason,
-    /// if the game has to draw the figure.
     pub fn find(
         game: GameMemory<'_>,
         controller: *mut Controller,

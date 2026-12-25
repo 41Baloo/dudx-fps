@@ -21,8 +21,7 @@ layout! {
             code.function(UNLOCK_STATIC).method(UNLOCK_SLOT)?,
         pub unlock_counted: Method<DataStream, UnlockStream> =
             code.function(UNLOCK_COUNTED).method(UNLOCK_SLOT)?,
-        /// Deletes a stream. The three kinds share the function with many other classes, so it does
-        /// not lead to their vtables.
+        /// The three kinds share it with many other classes, so it does not lead to their vtables.
         pub delete: Method<DataStream, SimpleMethod<DataStream>, 3> = VtableRef::method_in(
             [&mutable, &fixed, &counted],
             0x8,

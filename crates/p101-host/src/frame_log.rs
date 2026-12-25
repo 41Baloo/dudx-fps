@@ -1,5 +1,3 @@
-//! A line in the log for each minute, which tells a fault from a healthy run.
-
 use p101_draw::{DrawThread, PresentCounts};
 use p101_hooks::Game;
 use std::{
@@ -11,13 +9,10 @@ thread_local! {
     static MINUTE: RefCell<Option<FrameLog>> = const { RefCell::new(None) };
 }
 
-/// The current minute.
 pub struct FrameLog {
     start: Instant,
-    /// The frames presented and the comparisons failed before it.
     presented_before: u64,
     failed_before: u64,
-    /// Frames of the game, also those that are never presented.
     frames: usize,
     our_units: usize,
     game_units: usize,

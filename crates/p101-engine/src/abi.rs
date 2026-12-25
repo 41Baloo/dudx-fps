@@ -1,8 +1,4 @@
-//! The types of the engine and of the game itself as they lie in memory, and the types of their
-//! functions.
-//!
-//! A struct here holds fields that we use together. A class of which we use single fields is only a
-//! name here, and its layout, such as [`NodeLayout`](crate::NodeLayout), has their offsets.
+//! Structs for fields used together. Other classes are names only: a layout has their offsets.
 
 mod cpp;
 pub mod mesh;
@@ -18,11 +14,8 @@ use std::{
     ptr::NonNull,
 };
 
-/// The vtable of a class `T`, used only behind pointers.
 pub struct Vtable<T>(PhantomData<fn() -> T>);
 
-/// Declares types that we use only behind pointers, in groups with the same doc. A `FieldOffset`
-/// tells where a field of one lies.
 macro_rules! opaque_types {
     ($($doc:literal: $($name:ident),+;)+) => {$($(
         #[doc = $doc]
@@ -50,16 +43,11 @@ opaque_types! {
 }
 
 impl Node {
-    /// The number of methods in the vtable.
     pub const METHOD_COUNT: usize = 41;
-    /// Hides this node and its entire subtree.
     pub const HIDDEN: u16 = 1 << 0;
-    /// An update of selected nodes goes through this one. The bound of a skin includes only bones with
-    /// this flag, besides the first bone.
+    /// A selective update visits this node. A skin's bound takes only such bones and the first one.
     pub const SELECTIVE_UPDATE: u16 = 1 << 1;
-    /// How a billboard faces the camera, in flags of its own.
     pub const BILLBOARD_MODE: u16 = 0b111;
-    /// The name of a figure's root.
     pub const FIGURE_ROOT_NAME: &CStr = c"BodyNode";
 }
 
@@ -68,16 +56,12 @@ impl Mesh {
 }
 
 impl ParticleInput {
-    /// Bytes of the largest emitter, force or collider.
     pub const MAX_SIZE: usize = 0x120;
 }
 
 impl FileRequest {
-    /// The state of a request whose file is still being downloaded.
     pub const DOWNLOADING: u32 = 1;
-    /// The state of a request whose file is being loaded.
     pub const LOADING: u32 = 2;
-    /// The state of a request whose file cannot be loaded, so that the default file counts.
     pub const FAILED: u32 = 4;
 }
 
@@ -87,7 +71,7 @@ impl Controller {
 }
 
 dense_structs! {
-    /// The children of a node. Slots below `len` may be null.
+    /// Slots below `len` may be null.
     ChildArray {
         pub items: *mut *mut Node,
         pub capacity: u16,
@@ -96,7 +80,6 @@ dense_structs! {
         pub grow_by: u16,
     }
 
-    /// An array of pointers to objects without gaps, unlike [`ChildArray`].
     DenseArray<T> {
         pub items: *mut *mut T,
         pub capacity: u32,
@@ -105,47 +88,42 @@ dense_structs! {
 
     #[derive(Clone, Copy, PartialEq)]
     Transform {
-        /// The rotation matrix, row by row.
+        /// Row by row.
         pub rotation: [f32; 9],
         pub translation: [f32; 3],
         pub scale: f32,
     }
 
-    /// Where a body stands. Its update places the root of the model there.
     #[derive(Clone, Copy, PartialEq)]
     BodyPlacement {
         pub position: [f32; 3],
         /// Pitch, roll and yaw in radians.
         pub orientation: [f32; 3],
         pub scale: f32,
-        /// Added to `orientation` before the root is placed.
         pub added_orientation: [f32; 3],
         /// How far the root is above `position`, at a scale of 1.
         pub lift: f32,
     }
 
-    /// Identifies an animation target by name.
     TargetId {
         /// The first is the name of the node.
         pub names: [*const c_char; 5],
         pub unknown: [u32; 4],
     }
 
-    /// A cached name lookup.
     PaletteEntry {
         pub next: *mut PaletteEntry,
         pub name: *const c_char,
         pub object: *mut Node,
     }
 
-    /// The links at the start of an entry of an [`UploadList`]. The mesh or the texture is behind them.
+    /// Starts each entry of an [`UploadList`]. The mesh or the texture is behind it.
     UploadItem {
         pub next: *mut UploadItem,
         pub previous: *mut UploadItem,
     }
 
-    /// What a camera sees. `left` to `bottom` are distances from its axis, for a perspective camera at
-    /// a depth of 1 and not at the near plane.
+    /// `left` to `bottom` are distances from the axis, for a perspective camera at a depth of 1.
     CameraFrustum {
         pub left: f32,
         pub right: f32,
@@ -165,10 +143,7 @@ impl Transform {
 }
 
 structs! {
-    /// What the tick of the movement remembers. A comparison includes the bytes between the fields.
-    ///
-    /// The signature `STOP_MOVEMENT` contains the offsets of all known fields, so it no longer matches
-    /// when one of them moves.
+    /// A comparison includes the bytes between the fields.
     #[derive(PartialEq)]
     MovementState {
         /// Movement and turn directions, or zero when idle.
@@ -182,7 +157,6 @@ structs! {
         0x68 pub unknown: [u32; 6],
     }
 
-    /// What one value of an animation moves: a node, or something that a controller changes.
     AnimationTarget {
         /// [`Self::NODE`] if `object` is a node, not a controller.
         0x02 pub index: u16,
@@ -194,23 +168,19 @@ structs! {
         0x04 pub length: u16,
     }
 
-    /// The runtime type information of a class.
     Rtti {
         0x00 pub name: *mut u8,
         0x08 pub base: *mut Rtti,
     }
 
-    /// New meshes or new textures, which the graphics card does not have yet.
     UploadList {
         0x08 pub first: *mut UploadItem,
         0x10 pub last: *mut UploadItem,
         0x18 pub len: u32,
     }
 
-    /// The settings and the job list of one walk through the scene.
     #[derive(Default, PartialEq)]
     UpdateProcess {
-        /// Collects the jobs of the walk.
         0x10 pub jobs: *mut JobList,
         /// Seconds on the game's clock.
         0x18 pub time: f32,
@@ -220,18 +190,16 @@ structs! {
         0x20 pub unknown: u64,
     }
 
-    /// Jobs for skinning and particles that a walk has collected.
     #[derive(Default)]
     JobList {
         0x00 pub vtable: usize,
         0x08 pub bucket_count: u32,
-        /// Meaning unknown. A list of ours gets the value of the game's.
+        /// Meaning unknown.
         0x20 pub flag: u32,
         0x24 pub max_concurrent: u16,
     }
 
-    /// A shape of the collision world. The bounds are the least and the greatest x, then those of y
-    /// and z.
+    /// A shape of the collision world. The bounds are the least and the greatest x, then y, then z.
     Geom {
         0x0c pub flags: u32,
         0x38 pub next: Option<NonNull<Geom>>,
@@ -240,7 +208,7 @@ structs! {
         0x68 pub categories: [u32; 2],
     }
 
-    /// A set of shapes. A shape that is added or changes goes to the front of the list.
+    /// A shape that is added or changes goes to the front of the list.
     Space {
         0x70 pub count: u32,
         0x78 pub first: Option<NonNull<Geom>>,
@@ -248,7 +216,6 @@ structs! {
 }
 
 impl MovementState {
-    /// The mode of a body that keeps walking without new server messages.
     pub const CONTINUES_WITHOUT_SERVER: u32 = 1;
 }
 
@@ -261,11 +228,9 @@ impl Geom {
     pub const CHANGED: u32 = 1 << 0;
 }
 
-/// A method without arguments or a result.
 pub type SimpleMethod<T> = unsafe extern "system-unwind" fn(*mut T);
 
-/// Declares the types of the client's functions. An exception of the game may pass through them, hence
-/// `system-unwind`.
+/// An exception of the game may pass through the client's functions, hence `system-unwind`.
 macro_rules! fn_types {
     ($($name:ident = $parameters:tt $(-> $result:ty)?;)+) => {
         $(pub type $name = unsafe extern "system-unwind" fn $parameters $(-> $result)?;)+

@@ -19,7 +19,6 @@ use std::{
     sync::Arc,
 };
 
-/// The scene as the records describe it.
 #[derive(Default)]
 pub(crate) struct Scene {
     epoch: Epoch,
@@ -27,11 +26,8 @@ pub(crate) struct Scene {
     shaders: Shaders,
     resources: Resources,
     interner: PipelineStateInterner,
-    /// The version of the newest geometry of any mesh.
     geometry_version: u64,
-    /// Those that were sent for the next frame.
     particles: FrameParticles,
-    /// The newest frame, until it is planned.
     frame: Option<Frame>,
 }
 
@@ -98,7 +94,6 @@ impl Scene {
         }
     }
 
-    /// Plans the newest frame. Returns `None` if there is no new one.
     pub fn plan(&mut self, pool: &WorkerPool) -> Option<FramePlan> {
         let frame = self.frame.take()?;
         let lists = self

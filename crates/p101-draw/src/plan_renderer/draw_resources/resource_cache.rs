@@ -3,7 +3,6 @@ use crate::plan_renderer::DrawFallback;
 use hashbrown::{HashMap, hash_map::Entry};
 use std::hash::Hash;
 
-/// Resources by key, each created once and shared.
 pub struct ResourceCache<K>(HashMap<K, Resource>);
 
 impl<K> Default for ResourceCache<K> {
@@ -27,7 +26,6 @@ impl<K: Eq + Hash> ResourceCache<K> {
         }
     }
 
-    /// Drops the resources that nothing else uses.
     pub fn remove_unused(&mut self) {
         self.0.retain(|_, resource| !resource.is_last_clone());
     }

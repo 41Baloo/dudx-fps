@@ -9,15 +9,12 @@ use p101_mirror::plan::{FramePlan, PipelineState, PlannedDraw, Shader};
 use p101_scene::stream::BlobId;
 use std::sync::Arc;
 
-/// The pipeline states of the scene on the device, with their shaders and textures.
 #[derive(Default)]
 pub struct PipelineStateCache {
     shaders: ResourceCache<BlobId>,
-    /// Textures of the game by address, which no other object gets while we hold a reference.
+    /// By the address of the game's texture.
     textures: ResourceCache<u64>,
-    /// An error is kept until the next sweep, a missing texture only for this frame.
     states: SlotTable<Arc<PipelineState>, GpuPipelineState>,
-    /// The slots of the states that lack a texture in this frame.
     missing_textures: Vec<usize>,
 }
 
@@ -27,7 +24,6 @@ impl PipelineStateCache {
         self.states.get(draw.pipeline_state_slot, is_source)
     }
 
-    /// Creates the pipeline state of a draw in place of what its slot had before.
     pub fn create(
         &mut self,
         draw: &PlannedDraw<'_>,
@@ -71,15 +67,12 @@ impl PipelineStateCache {
         Ok(GpuPipelineState::new(source.clone(), shaders, textures))
     }
 
-    /// Forgets which states lacked a texture, because the game may have named it by now.
     pub fn forget_missing_textures(&mut self) {
         for slot in self.missing_textures.drain(..) {
             self.states.remove(slot);
         }
     }
 
-    /// Drops the states that the scene no longer has, what only they used, and errors, so that they
-    /// are tried again.
     pub fn sweep(&mut self, plan: &FramePlan) {
         self.states.retain(|slot, source, state| {
             let current = plan.pipeline_state(slot);

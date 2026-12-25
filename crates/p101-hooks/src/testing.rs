@@ -13,12 +13,10 @@ use windows::{
     core::PCSTR,
 };
 
-/// Runs the work as the game's thread, which this one is from now on.
 pub fn on_game_thread<R>(work: impl FnOnce(Game<'_>) -> R) -> R {
     unsafe { Game::run_as_game_thread(work) }
 }
 
-/// `replace` can put functions of the test in place of the client's.
 pub fn load_client(replace: impl FnOnce(&mut Engine)) -> (&'static Image, Live<Engine>) {
     let image = Image::newest().rebase_and_leak();
     let start = with_exposed_provenance(image.address(0) as usize);
@@ -36,7 +34,6 @@ pub fn fake_function<F: Copy>(function: F) -> Function<F> {
     unsafe { transmute_copy(&function) }
 }
 
-/// Makes an object of zeros with this vtable, which is never freed.
 pub fn new_object<T>(vtable: usize, bytes: usize) -> *mut T {
     let words = vec![0; bytes.div_ceil(size_of::<usize>())].leak();
     words[0] = vtable;

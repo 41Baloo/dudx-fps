@@ -1,5 +1,3 @@
-//! The figures of the scene: their roots, what the game's objects say of them and whether they show.
-
 use super::{SceneTracker, SceneTree};
 use crate::{
     extract::{
@@ -19,20 +17,15 @@ use p101_hooks::{Address, GameMemory, MemoryError};
 use std::ptr::null_mut;
 use thunderdome::Index;
 
-/// What is known of a figure, kept at its root.
 pub(super) struct FigureState {
     pub last_update: u32,
-    /// The figure has a game object or once had one.
     pub had_object: bool,
     pub fade: Fade,
-    /// As last sent.
     pub visibility: FigureVisibility,
 }
 
-/// How opaque a figure is, or why the game has to draw it.
 type Fade = Result<f32, FigureFallback>;
 
-/// Where the last update read a figure of a game object. The next one prefetches it.
 struct FigureAddresses {
     root: Index,
     behavior: *mut RenderBehavior,
@@ -54,19 +47,14 @@ impl FigureAddresses {
     }
 }
 
-/// Walks the game's objects in every update to find the figures and what animates them.
 pub(crate) struct FigureTracker {
-    /// All objects of the game, each before those below it.
     objects: Vec<*mut ClientObject>,
     last_read: Vec<FigureAddresses>,
     logged_fallbacks: LoggedKinds<FigureFallback>,
 }
 
 impl FigureTracker {
-    /// Figures of game objects after these are updated too, but not prefetched.
     const MAX_PREFETCHED: usize = 1 << 11;
-    /// Limits the objects of the game and also the slots of one object's list, of which many may be
-    /// empty.
     const MAX_OBJECTS: usize = 1 << 16;
     const PREFETCH_DISTANCE: usize = 8;
 
@@ -78,8 +66,6 @@ impl FigureTracker {
         }
     }
 
-    /// Updates the figures of the game's objects first and then those without one. A figure that the time
-    /// limit leaves out keeps its last state.
     pub fn update(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -153,7 +139,6 @@ impl FigureTracker {
         Ok(())
     }
 
-    /// Updates the figure that the behavior belongs to, once its root is in the tree.
     fn update_figure(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -204,7 +189,6 @@ impl FigureTracker {
         Ok(())
     }
 
-    /// Returns what plays the animations of the figure, or null if there is none.
     fn controller_manager(
         game: GameMemory<'_>,
         behavior: *mut RenderBehavior,
@@ -217,8 +201,6 @@ impl FigureTracker {
         game.read_field(&layout.controller_manager, actor_manager)
     }
 
-    /// Updates the figures without a game object, such as the rings round wading players, and those whose
-    /// object is gone.
     fn update_without_object(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -238,8 +220,6 @@ impl FigureTracker {
         Ok(())
     }
 
-    /// Ends the update of a figure. Its units go back to the game if its fade changed or if it shows up
-    /// again, because nodes move unread while they are hidden.
     fn finish_figure(
         &mut self,
         scene: &mut SceneTracker,
@@ -278,8 +258,6 @@ impl FigureTracker {
 }
 
 impl SceneTracker {
-    /// Updates a figure without a game object. It is opaque as a whole, since the game fades its meshes one
-    /// by one. A controller of its root would be a manager, which moves bones that we do not know.
     fn update_figure_without_object(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -303,7 +281,6 @@ impl SceneTracker {
 }
 
 impl SceneTree {
-    /// Adds a figure if the node has the name of a figure's root.
     pub(super) fn detect_figure(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -320,8 +297,6 @@ impl SceneTree {
         Ok(())
     }
 
-    /// Makes the node the root of a figure if it is not one yet. The figure is left to the game until
-    /// an update says otherwise.
     fn add_figure(&mut self, index: Index, stream: &mut StreamSender) -> &mut FigureState {
         self.nodes[index].figure.get_or_insert_with(|| {
             self.figures.push(index);
@@ -338,25 +313,21 @@ impl SceneTree {
         })
     }
 
-    /// Returns whether a complete figure still waits for this update.
     fn is_figure_pending(&self, figure: Index) -> bool {
         let node = &self.nodes[figure];
         let is_pending = |it: &FigureState| it.last_update != self.update_count;
         node.is_complete() && node.figure.as_ref().is_some_and(is_pending)
     }
 
-    /// Yields the figures that the node belongs to, from the inside out.
     fn enclosing_figures(&self, index: Index) -> impl Iterator<Item = &FigureState> {
         self.with_ancestors(index)
             .filter_map(|ancestor| self.nodes[ancestor].figure.as_ref())
     }
 
-    /// Returns whether a node belongs to a figure that never had a game object.
     pub fn is_in_figure_without_object(&self, index: Index) -> bool {
         self.contains(index) && self.enclosing_figures(index).any(|it| !it.had_object)
     }
 
-    /// Returns whether the node belongs to a figure that is left to the game.
     pub(super) fn has_figure_fallback(&self, index: Index) -> bool {
         self.enclosing_figures(index).any(|it| it.fade.is_err())
     }

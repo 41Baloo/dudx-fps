@@ -38,7 +38,7 @@ pub struct SceneNode {
     pub group: Option<*mut Node>,
 }
 
-/// Nodes by address in scene order, each before its children.
+/// In scene order, each node before its children.
 pub type SceneNodes = IndexMap<*mut Node, SceneNode>;
 
 /// All that it makes stays until the process ends.
@@ -49,14 +49,12 @@ pub struct TestGame {
     client: *mut Client,
     pub shader: Cell<*mut Shader>,
     names: RefCell<HashMap<String, *mut Name>>,
-    /// The bytes of each buffer as the game last wrote them.
     pub written_bytes: RefCell<HashMap<*mut DataStream, Vec<u8>>>,
 }
 
 static VTABLES: OnceLock<HashMap<String, usize>> = OnceLock::new();
 
 impl TestGame {
-    /// Enough for a node of any class.
     pub const NODE_BYTES: usize = 0x300;
     const HIDDEN: u16 = 1;
     pub const PARTICLE_SYSTEM: &str = "NiPSMeshParticleSystem";
@@ -108,7 +106,6 @@ impl TestGame {
         Box::leak(Box::new(game))
     }
 
-    /// Puts functions in place of those that need the client's renderer and memory.
     fn replace_buffer_methods(engine: &mut Engine) {
         unsafe extern "system-unwind" fn delete(_: *mut DataStream) {}
 
@@ -130,7 +127,6 @@ impl TestGame {
         }
     }
 
-    /// Returns the vtable of each class by its name. Finds it by the method that returns the class.
     fn find_vtables(image: &Image) -> HashMap<String, usize> {
         let game = unsafe { GameMemory::assume_unchanged() };
         let addresses = image.address(0)..image.address(image.size());
@@ -177,13 +173,10 @@ impl TestGame {
         Self::record(|copy| *copy = original.get())
     }
 
-    /// Overwrites a value as if other objects had got its memory.
     pub fn overwrite<T>(value: *mut T) {
         unsafe { value.cast::<u8>().write_bytes(0xdd, size_of::<T>()) };
     }
 
-    /// Copies the values to an address that is no multiple of 8, because those of the engine's arrays need not
-    /// be one either.
     pub fn leak_array<T: Copy>(values: &[T]) -> *mut T {
         let bytes = size_of_val(values);
         let array = new_object::<u8>(0, bytes + 8).wrapping_add(4);
@@ -191,7 +184,6 @@ impl TestGame {
         array.cast()
     }
 
-    /// The length of a name lies 4 bytes before its characters.
     pub fn intern(&self, text: &str) -> *mut Name {
         let mut names = self.names.borrow_mut();
         *names.entry(text.into()).or_insert_with(|| {
@@ -208,7 +200,6 @@ impl TestGame {
         Self::write_global(&layout.global_time, seconds as f32);
     }
 
-    /// Its object lists something that is no node too.
     pub fn object_of_figure(&self, root: *mut Node, bones: &[*mut Node]) -> *mut ClientObject {
         let engine = self.engine;
         let target = |(object, index)| {
@@ -261,7 +252,6 @@ impl TestGame {
     }
 
     pub fn init_node(&self, node: *mut Node, class: &str) {
-        /// The flags of a shown node that counts in the bounds of a skin.
         const SHOWN: u16 = 0b1110;
         const EVERYWHERE: [f32; 4] = [0., 0., 0., 1e9];
         const RIGID_SCREEN_ALIGNED: u16 = 2;
@@ -286,7 +276,6 @@ impl TestGame {
         node
     }
 
-    /// Makes an array of these children with room for more, since the client could not make a larger one.
     pub fn new_children(children: &[*mut Node]) -> ChildArray {
         const CAPACITY: usize = 1024;
         let len = children.len() as u16;
@@ -301,7 +290,6 @@ impl TestGame {
         }
     }
 
-    /// Overwrites the subtree as if other objects had got its memory.
     pub fn free(&self, root: *mut Node) {
         for node in self.subtree(root) {
             Self::overwrite(node.cast::<[u8; Self::NODE_BYTES]>());
@@ -327,7 +315,7 @@ impl TestGame {
         unsafe { set_child(parent, &mut null_mut(), slot as u32, child) };
     }
 
-    /// Returns the children, null for an empty slot.
+    /// Null for an empty slot.
     pub fn child_slots(&self, node: *mut Node) -> Vec<*mut Node> {
         if !self.has_child_list(node) {
             return vec![];
@@ -351,7 +339,7 @@ impl TestGame {
         parents.any(|parent| parent.address() == vtable)
     }
 
-    /// Moves the node, and turns and scales it by its new position.
+    /// Also turns and scales the node by its new position.
     pub fn move_node(&self, node: *mut Node, position: Vec3) {
         let rotation = Mat3::from_quat(Quat::from_scaled_axis(position / 7.)).transpose();
         let local = Transform {
@@ -405,7 +393,6 @@ impl TestGame {
         nodes
     }
 
-    /// Adds the node and all below it to `nodes`. `parent` is what the walk has found for the node above.
     pub fn walk_subtree(&self, node: *mut Node, parent: SceneNode, nodes: &mut SceneNodes) {
         let is_class = |class| node.cast::<usize>().get() == Self::vtable(class);
         let mut found = SceneNode {

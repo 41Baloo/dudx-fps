@@ -13,15 +13,10 @@ use std::sync::{
     },
 };
 
-/// What a [`VtableCopy`] holds in place of one method of the node class. The class's own vtable stays
-/// as it is.
 pub struct Override(Patch);
 
 impl Override {
-    /// Makes one that holds a hook, which forwards to what the class's own vtable holds at each call.
-    ///
-    /// # Panics
-    /// If the site is already bound.
+    /// Forwards to what the class's own vtable holds at each call. Panics if the site is bound.
     pub fn hook<F: Copy + 'static>(
         engine: Live<Engine>,
         select: impl FnOnce(&Engine) -> &Method<Node, F>,
@@ -33,8 +28,6 @@ impl Override {
         unsafe { Self::new(method, site.replacement) }
     }
 
-    /// Makes one that holds another function.
-    ///
     /// # Safety
     /// The function must work for every caller of the method.
     pub unsafe fn new<F: Copy>(
@@ -47,27 +40,18 @@ impl Override {
     }
 }
 
-/// All vtable copies. They lie in one array, so the address of a vtable tells whether it is a copy.
+/// All copies lie in this array, so the address of a vtable tells whether it is a copy.
 static COPIES: [OnceLock<VtableCopy>; 64] = [const { OnceLock::new() }; 64];
 
-/// A copy of the node class's vtable with some methods overridden, for any number of chosen nodes.
-/// What a [`HookSet`] hooks in the class's own vtable is hooked here too, except where a method is
-/// overridden. Another add-on has to do that itself, with the list in
-/// [`ClientChanges`](super::ClientChanges).
+/// A [`HookSet`] hooks a method of the class's own vtable in the copies too, unless overridden.
 pub struct VtableCopy {
     pub(super) class_vtable: Address,
-    /// The word before the vtable, where the compiler puts the class's type information, then the
-    /// methods.
+    /// The word before the vtable, which points to the class's type information, then the methods.
     words: [AtomicUsize; 1 + Node::METHOD_COUNT],
 }
 
 impl VtableCopy {
-    /// Copies the vtable of the node class for the life of the process, and puts the overrides into the
-    /// copy. Fails if an overridden method is hooked already, by another add-on or by a [`HookSet`]. The
-    /// class may still be hooked later.
-    ///
-    /// # Panics
-    /// If there is no room for another copy, or an override is for a method of another vtable.
+    /// Panics if there is no room for a copy or an override is for a method of another vtable.
     pub fn new<const N: usize>(
         engine: Live<Engine>,
         overrides: [Override; N],
@@ -76,8 +60,7 @@ impl VtableCopy {
     }
 
     /// # Safety
-    /// A vtable with as many methods as that of a node, and the word before it, must lie there and stay
-    /// mapped while this runs.
+    /// A vtable of a node's size and the word before it must lie there and stay mapped meanwhile.
     unsafe fn copy<const N: usize>(
         class_vtable: Address,
         overrides: [Override; N],
@@ -104,15 +87,11 @@ impl VtableCopy {
         Ok(free.get_or_init(|| copy))
     }
 
-    /// Returns this copy's entry for a slot of the class's vtable, or `None` if the slot lies outside of
-    /// that vtable.
     fn entry(&self, slot: Address) -> Option<&AtomicUsize> {
         let bytes = slot.raw().wrapping_sub(self.class_vtable.raw());
         self.words[1..].get(bytes / size_of::<usize>())
     }
 
-    /// Applies the patch of a class's vtable to all copies of that vtable too, except where a method is
-    /// overridden.
     pub(super) fn apply_to_all(patch: Patch) {
         let (original, replacement) = (patch.original.raw(), patch.replacement.raw());
         for copy in Self::all() {
@@ -138,7 +117,7 @@ impl VtableCopy {
         Address::from_ptr(self.words[1..].as_ptr()).as_mut_ptr()
     }
 
-    /// Gives the object this copy if it has the class's own vtable, and returns whether it had.
+    /// Only if the object has the class's own vtable. Returns whether it had.
     ///
     /// # Safety
     /// The object must be live.
@@ -146,7 +125,7 @@ impl VtableCopy {
         unsafe { Self::exchange(object, self.class_vtable, Address::from_ptr(self.vtable())) }
     }
 
-    /// Gives the object the class's own vtable back if it has this copy, and returns whether it had.
+    /// Only if the object has this copy. Returns whether it had.
     ///
     /// # Safety
     /// The object must be live.
@@ -154,8 +133,6 @@ impl VtableCopy {
         unsafe { Self::exchange(object, Address::from_ptr(self.vtable()), self.class_vtable) }
     }
 
-    /// Changes the vtable of the object only if it is `from`, and returns whether it was.
-    ///
     /// # Safety
     /// The object must be live, and `to` must fit it if it has `from`.
     unsafe fn exchange(object: *mut Node, from: Address, to: Address) -> bool {

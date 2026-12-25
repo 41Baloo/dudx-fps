@@ -5,7 +5,7 @@ use std::{
     panic::{AssertUnwindSafe, catch_unwind},
 };
 
-/// A named part of performance_101, such as a cut or a thread. A panic in it requests shutdown.
+/// A part such as a cut or a thread. A panic in it requests shutdown.
 pub struct Feature {
     pub name: &'static str,
     is_busy: fn() -> bool,
@@ -24,14 +24,11 @@ impl Feature {
         Self { is_busy, ..self }
     }
 
-    /// Returns whether a shutdown has closed this feature, which [`Self::open_while`] can delay. A hook
-    /// of [`hook_site!`](crate::hook_site) then runs only its `closed` step and the game's function.
     pub fn is_closed(&self) -> bool {
         Shutdown::is_requested() && !Self::catch_panic(self.is_busy).unwrap_or(false)
     }
 
-    /// Runs the work and returns its result, or requests shutdown and returns `None` if it panics. A
-    /// C++ exception of the game that reaches it ends the process.
+    /// A C++ exception of the game that reaches it ends the process.
     #[inline]
     pub fn run_guarded<R>(&self, work: impl FnOnce() -> R) -> Option<R> {
         let request_shutdown =
@@ -39,8 +36,6 @@ impl Feature {
         Self::catch_panic(work).inspect_err(request_shutdown).ok()
     }
 
-    /// Runs the work as [`Self::run_guarded`] does, but only on the game's thread and while the feature
-    /// is not closed. Returns `None` if it did not run or panicked.
     pub fn try_with_game<R>(&self, work: impl FnOnce(Game<'_>) -> R) -> Option<R> {
         if self.is_closed() {
             return None;
@@ -48,12 +43,7 @@ impl Feature {
         self.run_guarded(|| Game::try_with(work)).flatten()
     }
 
-    /// Runs one hooked call with the steps of [`hook_site!`](crate::hook_site). `before` returns
-    /// `None` on a thread that the hook is not for. `forward` calls the game's function, and gets
-    /// `None` if there is no value for `through`.
-    ///
-    /// The steps are `Copy`, so they own nothing that an exception of the game could leave
-    /// undropped.
+    /// `before` returns `None` on a thread that the hook is not for.
     #[doc(hidden)]
     pub fn run_hooked<S: Copy, R: Copy>(
         &self,
@@ -82,7 +72,6 @@ impl Feature {
         catch_unwind(AssertUnwindSafe(work)).map_err(Self::panic_message)
     }
 
-    /// Returns the text of a panic. What is no text is leaked, because its destructor may panic too.
     fn panic_message(panic: Box<dyn Any + Send>) -> String {
         let text = panic.downcast_ref::<String>().cloned();
         let text = text.or_else(|| panic.downcast_ref::<&str>().map(ToString::to_string));

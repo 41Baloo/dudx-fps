@@ -5,15 +5,11 @@ use zerocopy::{
     little_endian::{U16, U32},
 };
 
-/// The table of constants that the compiler of Direct3D writes into a comment of a shader.
 pub(super) struct ConstantTable<'a> {
     pub is_pixel: bool,
     pub has_preshader: bool,
-    /// Whether it has boolean or integer constants.
     pub has_other_constants: bool,
-    /// The name and the registers of each float constant.
     pub floats: Vec<(&'a str, Range<u32>)>,
-    /// The registers of the textures that the shader reads.
     pub samplers: Vec<u32>,
 }
 
@@ -23,7 +19,6 @@ impl<'a> ConstantTable<'a> {
     const FLOAT: u16 = 2;
     const SAMPLER: u16 = 3;
 
-    /// Returns `None` if this is no compiled shader or its table is missing or not valid.
     pub fn parse(bytes: &'a [u8]) -> Option<Self> {
         let words = <[U32]>::ref_from_bytes(bytes).ok()?;
         let (version, words) = words.split_first()?;
@@ -73,7 +68,6 @@ impl<'a> ConstantTable<'a> {
         })
     }
 
-    /// Finds the table in the comments at the start of the code, and whether there is a preshader.
     fn read_comments(mut words: &[U32]) -> Option<(&[u8], bool)> {
         let (mut table, mut has_preshader) = (None, false);
         while let Some((token, rest)) = words.split_first() {

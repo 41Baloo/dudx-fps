@@ -14,10 +14,7 @@ type GetDesc = unsafe extern "system-unwind" fn(*mut c_void, *mut D3DSURFACE_DES
 static GET_DESC: ComMethodHook<GetDesc, 1> =
     unsafe { ComMethodHook::new(offset_of!(IDirect3DSurface9_Vtbl, GetDesc), [get_desc]) };
 
-/// The back buffer that a loop draws into. It stays the same until a `Reset`, which ends the loop.
-///
-/// The game's interface asks for its size several times a frame. Direct3D answers only when the draw
-/// thread lets go of the device's lock, so the loop does it.
+/// The loop answers its `GetDesc`, for which Direct3D would wait for the device's lock.
 #[derive(Clone, Copy)]
 pub struct BackBuffer {
     address: usize,
@@ -25,7 +22,6 @@ pub struct BackBuffer {
 }
 
 impl BackBuffer {
-    /// Reads the description and hooks `GetDesc` for the class of the surface.
     pub fn new(surface: &IDirect3DSurface9) -> Result<Self> {
         let mut desc = D3DSURFACE_DESC::default();
         unsafe { surface.GetDesc(&mut desc) }?;
@@ -41,10 +37,6 @@ impl BackBuffer {
     }
 }
 
-/// Describes the back buffer of the loop to the game's thread without Direct3D.
-///
-/// # Safety
-/// As for the original.
 unsafe extern "system-unwind" fn get_desc(
     surface: *mut c_void,
     desc: *mut D3DSURFACE_DESC,

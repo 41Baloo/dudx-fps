@@ -1,8 +1,4 @@
-//! The `d3d9.dll` that the game loads. It hands Direct3D on to the system's library and raises the game's frame rate.
-//! The *client* is the game's program, and a *figure* is everything that the game animates.
-//!
-//! `DllMain` in `exports` runs `Startup::run`, which installs the hooks and starts the parts of the other crates.
-//! `frame_hooks` and `split_hooks` run in each frame of the game. `p101-hooks` explains what all hooks use.
+//! The game's `d3d9.dll` forwards Direct3D calls to the system library and runs the add-on.
 
 mod exports;
 mod frame_hooks;

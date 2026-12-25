@@ -4,7 +4,6 @@ use std::fmt;
 fields! {
     pub struct RenderState {
         pub alpha_blend: AlphaBlend,
-        /// `None` for an opaque mesh.
         pub sort_key: Option<SortKey>,
         pub alpha_test: Option<AlphaTest>,
         /// `None` if the mesh neither tests nor writes depth. One that only writes it has
@@ -48,7 +47,6 @@ values! {
         pub destination: BlendFactor,
     }
 
-    /// The place of a mesh in the order of the blended ones.
     #[derive(Eq)]
     pub struct SortKey {
         /// Meshes of a higher rank come first.
@@ -58,7 +56,7 @@ values! {
         pub adjust: u16,
     }
 
-    /// The depth of a mesh that the game sorts by, numbered as in the engine's sort key.
+    /// Numbered as in the engine's sort key.
     #[derive(Eq)]
     pub enum SortMode {
         Center = 0,
@@ -66,9 +64,7 @@ values! {
         Nearest = 2,
         /// As [`Self::Center`], but nearer by a distance of 1.
         Off = 3,
-        /// Before all others of its rank.
         First = 4,
-        /// After all others of its rank.
         Last = 5,
     }
 
@@ -146,19 +142,16 @@ values! {
         Linear = 2,
     }
 
-    /// A value that a shader takes from the mesh's extra data of this name, or its default if the mesh has none.
     pub struct ShaderAttribute {
         pub name: AttributeName,
         pub value: f32,
     }
 
-    /// A zero-padded ASCII name.
     #[derive(Eq)]
     pub struct AttributeName {
         bytes: [u8; 16],
     }
 
-    /// The rows of a matrix that turn a coordinate into the U and the V of a texture.
     #[derive(Default)]
     pub struct TextureTransform {
         pub u: [f32; 3],
@@ -167,7 +160,6 @@ values! {
 
     pub struct Light {
         pub kind: LightKind,
-        /// Factor for all its colors.
         pub dimmer: f32,
         pub ambient: Color,
         pub diffuse: Color,
@@ -195,8 +187,6 @@ impl TextureStage {
         }
     }
 
-    /// Returns whether the stage has no texture. The engine clears such a stage and leaves its sampler states
-    /// alone.
     pub fn is_empty(&self) -> bool {
         self.texture == 0
     }
@@ -209,7 +199,6 @@ impl From<[f32; 3]> for Color {
 }
 
 impl AttributeName {
-    /// Returns the name, or `None` if it is longer than 16 bytes.
     pub fn new(name: &[u8]) -> Option<Self> {
         let mut bytes = [0; _];
         bytes.get_mut(..name.len())?.copy_from_slice(name);

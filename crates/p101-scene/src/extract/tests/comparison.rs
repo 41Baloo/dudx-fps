@@ -6,8 +6,6 @@ use std::{collections::HashSet, fmt::Debug};
 
 #[derive(Debug)]
 pub enum Mismatch {
-    /// A mesh is not planned yet, is still planned although the game has to draw its group, or cannot be
-    /// compared yet.
     Waiting,
     Wrong(String),
 }
@@ -22,7 +20,6 @@ fn are_near(game: &[f32], plan: &[f32]) -> bool {
 }
 
 impl Fixture {
-    /// Computes the registers of the vertex shader, for at most one light of each kind.
     fn game_registers(&self, mesh: &TestMesh) -> [[f32; 4]; 15] {
         let (game, engine) = (self.game, self.game.engine);
         let properties = mesh.properties.get();
@@ -63,7 +60,6 @@ impl Fixture {
         registers
     }
 
-    /// Computes three rows for each bone of the palette. Returns `None` if a bone is not in the scene.
     fn game_bones(&self, mesh: &TestMesh, nodes: &SceneNodes) -> Option<Vec<f32>> {
         if mesh.modifier.is_null() {
             return Some(vec![]);
@@ -145,8 +141,7 @@ impl Fixture {
         })
     }
 
-    /// Returns each mesh of the scene and of the particles with its unit and the id of its draw. Adds
-    /// the nodes of the particles to the others.
+    /// Returns each mesh with its unit and its draw id. Adds the particles' nodes to `nodes`.
     fn scene_meshes(&self, nodes: &mut SceneNodes) -> Vec<(TestMesh, *mut Node, Option<DrawId>)> {
         let mut meshes = vec![];
         for (address, mesh) in &self.meshes {
@@ -172,8 +167,6 @@ impl Fixture {
         meshes
     }
 
-    /// Returns the groups that the game has to draw as a whole, because they show a skinned mesh or
-    /// something else that only the game can draw.
     fn game_groups(&self, nodes: &SceneNodes) -> HashSet<*mut Node> {
         let groups = nodes.iter().filter_map(|(address, node)| {
             let mesh = self.meshes.get(address);
@@ -234,8 +227,6 @@ impl Fixture {
         Ok(())
     }
 
-    /// Checks that each shown mesh and particle system is drawn once, by the game or by us, and that the
-    /// game's subtrees are in scene order.
     pub fn check_split(&self, split: &WorldSplit) {
         let nodes = self.game.walk();
         let is_shown = |node: &*mut Node| nodes.get(node).is_some_and(|node| node.is_shown);

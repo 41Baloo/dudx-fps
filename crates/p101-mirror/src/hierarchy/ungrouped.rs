@@ -8,29 +8,23 @@ use std::ops::Range;
 
 pub(super) struct UngroupedNode {
     pub id: NodeId,
-    /// Its work in a frame: one for the node and one for each bone matrix.
     cost: usize,
 }
 
-/// All nodes that are in no group, in traversal order.
 #[derive(Default)]
 pub(super) struct UngroupedNodes {
     pub nodes: Vec<UngroupedNode>,
     subtrees: Subtrees,
-    /// The ranges of `nodes` between the groups, one more than there are groups. Gap `i` lies before
-    /// group `i`.
+    /// The ranges of `nodes` between the groups, one more than there are groups.
     pub gaps: Vec<Range<usize>>,
 }
 
 impl UngroupedNodes {
-    /// Gaps and groups that cost less are small. A small gap merges with the small groups beside it.
     pub const SMALL_GROUP_COST: usize = 448;
-    /// A gap is cut where a part has reached this cost.
     const TARGET_GROUP_COST: usize = 512;
-    /// Subtrees of up to this many nodes are never cut.
+    /// In nodes.
     const MAX_WHOLE_SUBTREE: usize = 192;
 
-    /// Lists all ungrouped nodes with the gaps they lie in, and notes in each node its index here.
     pub fn new(tree: &mut NodeTree, groups: &[NodeGroup]) -> Self {
         let mut ungrouped = Self::default();
         let mut start = 0;
@@ -66,12 +60,10 @@ impl UngroupedNodes {
         self.nodes[part].iter().map(|node| node.cost).sum()
     }
 
-    /// Returns the index of the gap that holds this ungrouped node.
     pub fn gap_of(&self, index: usize) -> usize {
         self.gaps.partition_point(|gap| gap.end <= index)
     }
 
-    /// Cuts a gap into parts for new groups, but not between nodes that have to share one.
     pub fn split_gap(&self, gap: &Range<usize>, tree: &NodeTree) -> Vec<Range<usize>> {
         let mut parts = vec![];
         let (mut start, mut cost, mut earliest_cut) = (gap.start, 0, gap.start);
@@ -89,8 +81,8 @@ impl UngroupedNodes {
         parts
     }
 
-    /// Returns for each node of a gap the end of the longest run that begins with it and must not be
-    /// cut, or the start of the gap if none does.
+    /// Returns for each node of a gap the end of the longest run that begins with it and must not
+    /// be cut, or the start of the gap if none does.
     fn uncut_ends(&self, gap: &Range<usize>, tree: &NodeTree) -> Vec<usize> {
         let mut ends = vec![gap.start; gap.len()];
         for index in gap.clone() {
@@ -101,8 +93,7 @@ impl UngroupedNodes {
         ends
     }
 
-    /// Returns the nodes that have to share a group with this one: its subtree if that is small or
-    /// a unit, and all up to its bones in this gap, which may lie before it.
+    /// Covers small subtrees and units, extending to bones in the gap except ancestors.
     fn nodes_sharing_a_group(
         &self,
         index: usize,

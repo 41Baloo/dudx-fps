@@ -22,7 +22,6 @@ use p101_engine::abi::{
     mesh::{MaterialInstance, MeshDrawState, PropertyState, Shader},
 };
 
-/// How a mesh is drawn: its shader, textures and render state. Also where its inputs lie.
 pub(super) struct PipelineState {
     pub shader: ShaderIndex,
     texture_stages: ArrayVec<TextureStage, { ShaderInfo::MAX_STAGES }>,
@@ -80,7 +79,7 @@ impl PipelineState {
         self.render_state.alpha_blend.is_enabled || self.input_pointers.is_see_through
     }
 
-    /// Reads everything but the sort key. `pointers` has the effects and the path up to the properties.
+    /// `pointers` has the effects and the path up to the properties.
     fn read_with_properties(
         reader: &mut WatchedReader<'_>,
         shaders: &mut ShaderCache,
@@ -110,8 +109,8 @@ impl PipelineState {
         })
     }
 
-    /// Returns the shader that the engine has picked for the mesh. Fails with `NoActiveShader` if the
-    /// next draw has to pick one, as for a new mesh or after a change of its properties or lights.
+    /// Fails with `NoActiveShader` if the next draw has to pick one, as for a new mesh or after a
+    /// change of its properties or lights.
     fn read_active_shader(
         reader: &mut WatchedReader<'_>,
         draw_state: &MeshDrawState,
@@ -126,8 +125,6 @@ impl PipelineState {
         Ok(instance.shader)
     }
 
-    /// Returns the material instance that the engine draws the mesh with: the active one, or that of the
-    /// renderer's default material if none is active or the active one has no material.
     fn read_active_instance(
         reader: &mut WatchedReader<'_>,
         draw_state: &MeshDrawState,
@@ -151,7 +148,6 @@ impl PipelineState {
         Err(MeshFallback::NoActiveShader)
     }
 
-    /// Returns each wanted attribute with its value from the mesh's extra data, or else its default.
     fn read_attributes(
         reader: &mut WatchedReader<'_>,
         extras: &mut Extras,

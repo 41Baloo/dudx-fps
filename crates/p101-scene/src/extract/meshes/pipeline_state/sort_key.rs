@@ -10,13 +10,12 @@ impl SortKey {
     const EXTRA: &[u8] = b"A";
     /// Word in the user properties of a mesh that only a certain camera sees.
     const CAMERA_WORD: &[u8] = b"reqcam";
-    /// Word in the user properties that sets the rank.
     const RANK_WORD: &[u8] = b"sortgroup";
     /// Rank of meshes that write depth and are not additive, until the game lowers it for a fade.
     const DEPTH_WRITER_RANK: i8 = 1;
 
-    /// Reads the sort key of a blended mesh. Fails with `Unsorted` if the game has not set it yet, or
-    /// has not yet lowered the rank of a mesh that fades.
+    /// Fails with `Unsorted` if the game has not set the key yet, or has not yet lowered the rank
+    /// of a mesh that fades.
     pub(super) fn from_extras(
         reader: &mut WatchedReader<'_>,
         extras: &mut Extras,
@@ -40,8 +39,7 @@ impl SortKey {
         Ok(key)
     }
 
-    /// Reads the sort key that all particles of a master share, from one of them. Fails with
-    /// `UnsupportedSortMode` or `MixedSortRanks` if theirs may differ.
+    /// Fails with `UnsupportedSortMode` or `MixedSortRanks` if the particles' keys may differ.
     pub(super) fn from_particle(
         reader: &mut WatchedReader<'_>,
         particle: *mut Node,

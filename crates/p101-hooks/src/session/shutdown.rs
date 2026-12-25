@@ -4,7 +4,6 @@ use std::sync::{
     atomic::{AtomicBool, Ordering::SeqCst},
 };
 
-/// The gate that every hook passes.
 static IS_REQUESTED: AtomicBool = AtomicBool::new(false);
 static REASONS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static REASON_ADDED: Condvar = Condvar::new();
@@ -13,8 +12,6 @@ static REASON_ADDED: Condvar = Condvar::new();
 pub struct Shutdown;
 
 impl Shutdown {
-    /// Makes the hooks only call the game's functions, except those that still have to finish
-    /// something, and wakes our main thread, which stops our other threads.
     pub fn request(reason: impl Display) {
         IS_REQUESTED.store(true, SeqCst);
         tracing::error!("shutting down: {reason}");
@@ -30,7 +27,6 @@ impl Shutdown {
         let _reasons = REASON_ADDED.wait_while(Self::reasons(), |reasons| reasons.is_empty());
     }
 
-    /// Returns why performance_101 shuts down, the first reason first.
     pub(crate) fn reasons() -> MutexGuard<'static, Vec<String>> {
         REASONS.lock().unwrap_or_else(PoisonError::into_inner)
     }

@@ -11,9 +11,6 @@ macro_rules! packed_structs {
     )+};
 }
 
-/// Takes the name and the fields of each command, and after a `+` the name and the entries of a list
-/// that follows the fields and is as long as the rest of the command:
-/// `SetVertexShaderConstantF { start: u32 } + registers: [[F32; 4]];`.
 macro_rules! commands {
     (@item) => { () };
     (@item $item:ty) => { $item };
@@ -38,21 +35,18 @@ macro_rules! commands {
             type Item = commands!(@item $($item)?);
         })+
 
-        /// The kind of a command, as its header holds it.
         #[derive(Clone, Copy, TryFromBytes, IntoBytes, KnownLayout, Immutable, Unaligned)]
         #[repr(u8)]
         pub enum CommandKind {
             $($name),+
         }
 
-        /// A device call of a frame or a write into a buffer.
         #[derive(Clone, Copy, Debug, PartialEq)]
         pub enum Command<'a> {
             $($name(&'a $name $(, &'a [$item])?),)+
         }
 
         impl<'a> Command<'a> {
-            /// Returns the command with these bytes, or `None` if they are too many or too few.
             #[inline(always)]
             pub(super) fn decode(kind: CommandKind, body: &'a [u8]) -> Option<Self> {
                 match kind {
@@ -146,7 +140,6 @@ impl Command<'_> {
         matches!(self, Self::DrawIndexedPrimitive(_) | Self::DrawPrimitive(_))
     }
 
-    /// Returns the buffer and the `D3DLOCK_…` flags of a write that is not empty.
     pub fn buffer_write(&self) -> Option<(ObjectAddress, u32)> {
         match self {
             Self::VertexData(data, bytes) if !bytes.is_empty() => Some((data.buffer, data.flags)),

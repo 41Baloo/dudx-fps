@@ -1,10 +1,8 @@
 use super::{CommandBuffer, DrawWorker, FramePlan};
 
-/// A frame moved on to the refresh that shows it.
 pub(super) struct Prediction {
     pub(super) plan: FramePlan,
-    /// The calls that replace each of the engine's draws in the world's view, or none if the camera
-    /// stays.
+    /// Replacements for the engine's draws in the world's view. Empty if the camera stays.
     pub(super) engine_draws: Vec<Vec<u8>>,
 }
 

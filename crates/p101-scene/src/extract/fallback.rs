@@ -2,8 +2,7 @@ use crate::extract::{ExtractError, buffer_copies::MissingCopy, error::MAX_KINDS}
 use p101_hooks::{Address, ClassName};
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
-/// Declares reasons why the game draws something, each with its text for the log. The detail of a variant is
-/// the example in that text.
+/// Reasons why the game draws something, each with its text for the log.
 macro_rules! fallbacks {
     ($(
         $(#[$note:meta])*
@@ -32,7 +31,7 @@ macro_rules! fallbacks {
 }
 
 fallbacks! {
-    /// The reason why the game draws a mesh. `NoActiveShader` only makes it wait and is never logged.
+    /// `NoActiveShader` only makes the mesh wait and is never logged.
     MeshFallback "mesh left to the game:" {
         NoActiveShader: "no active shader",
         ShaderChangesPerDraw: "shader that may change at every draw",
@@ -103,7 +102,6 @@ fallbacks! {
         ReadFailed(cause: ExtractError): "read failed",
     }
 
-    /// The reason why the game draws a figure.
     FigureFallback "figure left to the game:" {
         UnknownBehavior(vtable: Address): "behavior with an unknown vtable",
         UnknownController: "unknown controller",

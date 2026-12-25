@@ -3,7 +3,6 @@ use crate::{abi::*, layout::*, symbols::*};
 const DRAW_MESH_SLOT: u32 = 0x2c8;
 
 layout! {
-    /// The engine's renderer, which draws through Direct3D 9.
     RendererLayout(code) {
         let [vtable] = code.function(DRAW_MESH).vtables(DRAW_MESH_SLOT)?;
 
@@ -35,8 +34,7 @@ layout! {
                 [14.29] "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20",
                 [14.20] "48 8B C4 57 41 54 41 55 41 56 41 57 48 81 EC B0 00",
             ))?,
-        /// The index in [`Self::sorted_depths`] of the mesh that [`Self::finish`] draws at the
-        /// moment.
+        /// The index in [`Self::sorted_depths`] of the mesh that [`Self::finish`] is drawing.
         pub sorted_index: FieldOffset<Accumulator, u32> = FieldOffset::new(0x50),
         /// The depths of the collected meshes, in ascending order once [`Self::finish`] has begun.
         pub sorted_depths: FieldOffset<Accumulator, *mut f32> = FieldOffset::new(0x48),

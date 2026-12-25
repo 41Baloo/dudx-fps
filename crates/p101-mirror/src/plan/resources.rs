@@ -3,10 +3,8 @@ use p101_scene::stream::LightListId;
 use rpds::VectorSync;
 use std::sync::Arc;
 
-/// What the draws of a plan refer to. Plans share what stays the same.
 #[derive(Clone, Debug, Default)]
 pub struct Resources {
-    /// Indexed by mesh.
     pub geometries: PersistentTable<Geometry>,
     pub pipeline_states: PersistentTable<Arc<PipelineState>>,
     pub(crate) light_lists: PersistentTable<LightList>,
@@ -19,7 +17,6 @@ impl Resources {
     }
 }
 
-/// A table by slot. Clones share the entries that did not change.
 #[derive(Clone, Debug)]
 pub struct PersistentTable<T>(VectorSync<Option<T>>);
 

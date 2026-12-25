@@ -3,18 +3,15 @@ use crate::{commands::DrawIndexedPrimitive, plan_renderer::DrawFallback};
 use p101_mirror::plan::{Geometry, Submesh};
 use p101_scene::stream::{Primitive, Semantic, VertexElement, VertexFormat};
 
-/// A mesh whose vertices and indices are in the lists of a batch.
 pub struct PackedMesh {
     pub elements: Vec<VertexElement>,
     pub stride: usize,
     pub draw_calls: Vec<DrawCall>,
 }
 
-/// Appends the interleaved vertices and the indices of a mesh to the lists of a batch.
 pub struct MeshPacker<'a> {
     geometry: &'a Geometry,
     max_bones: usize,
-    /// The elements of `geometry` that the packed vertices have.
     sources: Vec<VertexElement>,
     vertices: &'a mut Vec<u8>,
     indices: &'a mut Vec<u16>,
@@ -23,11 +20,9 @@ pub struct MeshPacker<'a> {
 
 impl<'a> MeshPacker<'a> {
     const MAX_BYTES: usize = 32 << 20;
-    /// The most that 16-bit indices can reach.
     const MAX_JOINED_VERTICES: u32 = 1 << 16;
 
-    /// Packs a mesh for a shader with room for `max_bones`. After an error the lists may hold a
-    /// part of it.
+    /// After an error the lists may hold a part of the mesh.
     pub fn pack(
         geometry: &'a Geometry,
         max_bones: usize,
@@ -79,7 +74,6 @@ impl<'a> MeshPacker<'a> {
         Ok(packer.mesh)
     }
 
-    /// Returns one element for each semantic, the one of the bind pose if there are two.
     fn choose_elements(elements: &[VertexElement]) -> Vec<VertexElement> {
         let mut chosen: Vec<VertexElement> = Vec::new();
         let semantic = |element: &VertexElement| (element.semantic, element.semantic_index);
@@ -117,14 +111,11 @@ impl<'a> MeshPacker<'a> {
         }
     }
 
-    /// Lets the next vertex begin at a multiple of the stride, because `base_vertex` counts in
-    /// strides from the start of the buffer.
     fn align_vertices(&mut self) {
         let aligned = self.vertices.len().next_multiple_of(self.mesh.stride);
         self.vertices.resize(aligned, 0);
     }
 
-    /// Appends a submesh to the last draw call if there is room, or else as a draw call of its own.
     fn append_submesh(&mut self, submesh: &Submesh) -> Result<(), DrawFallback> {
         let bones = submesh.matrix_range;
         if bones.iter().len() > self.max_bones {
@@ -153,8 +144,6 @@ impl<'a> MeshPacker<'a> {
         self.append_indices(submesh, first_vertex)
     }
 
-    /// Returns whether a submesh can join a draw call: both are triangle lists, its bones follow
-    /// and fit into the same palette, and 16-bit indices reach its vertices.
     fn can_join(submesh: &Submesh, draw_call: &DrawCall, max_bones: usize) -> bool {
         let (bones, command) = (submesh.matrix_range, &draw_call.command);
         command.primitive_type == Primitive::TriangleList as u32

@@ -50,7 +50,6 @@ pub enum ResolveError {
     },
 }
 
-/// Keeps the line of the layout that asked.
 impl From<CodeError> for ResolveError {
     #[track_caller]
     fn from(cause: CodeError) -> Self {
@@ -87,11 +86,9 @@ pub enum CodeError {
     },
 }
 
-/// A client image, searched for signatures and for the entries of its vtables.
 pub(crate) struct Code<'a> {
     image: &'a Image,
     pub compiler: Compiler,
-    /// Where each signature matches.
     signatures: HashMap<Signature, u32>,
     /// Where the read-only sections hold the address of a function, by the function.
     vtable_entries: HashMap<u32, Vec<u32>>,
@@ -190,8 +187,7 @@ impl<'a> Code<'a> {
         }
     }
 
-    /// Returns the function that begins with this signature. Panics if [`Self::scan`] did not look
-    /// for it.
+    /// Panics if [`Self::scan`] did not look for the signature.
     pub fn function(&self, signature: Signature) -> FunctionRef<'_> {
         FunctionRef {
             code: self,
@@ -199,7 +195,6 @@ impl<'a> Code<'a> {
         }
     }
 
-    /// Returns the instruction at a mark in a signature, which can begin anywhere in a function.
     pub fn at(&self, mark: Mark) -> InstructionRef<'_> {
         InstructionRef {
             code: self,
@@ -207,12 +202,11 @@ impl<'a> Code<'a> {
         }
     }
 
-    /// Returns the field that the instruction with this mark reads or writes.
     pub fn field<T, V>(&self, mark: Mark) -> Result<FieldOffset<T, V>, CodeError> {
         self.at(mark).field_offset()
     }
 
-    /// Returns the array of which the instructions with these marks use one element after the other.
+    /// The array whose elements the instructions at these marks use, one after the other.
     pub fn array<T, V, const N: usize>(
         &self,
         marks: [Mark; N],
@@ -228,7 +222,6 @@ impl<'a> Code<'a> {
     }
 }
 
-/// A function of the client.
 #[derive(Clone, Copy)]
 pub(crate) struct FunctionRef<'a> {
     code: &'a Code<'a>,
@@ -240,7 +233,7 @@ impl<'a> FunctionRef<'a> {
         Function::new(self.code.image.address(self.rva))
     }
 
-    /// Returns the method with this function. Exactly `N` vtables must hold it.
+    /// Exactly `N` vtables must hold the function.
     pub fn method<T, F, const N: usize>(self, slot: u32) -> Result<Method<T, F, N>, CodeError> {
         Ok(Method {
             vtables: self.vtables(slot)?.map(|vtable| vtable.address()),
@@ -258,7 +251,6 @@ impl<'a> FunctionRef<'a> {
         Ok(entries.map(|entry| VtableRef::new(self.code, entry - slot)))
     }
 
-    /// Returns where in the vtables this function is. Fails unless there are exactly `N` places.
     fn vtable_entries<const N: usize>(self) -> Result<[u32; N], CodeError> {
         let entries = self.code.vtable_entries.get(&self.rva);
         let entries = entries.map_or(&[][..], Vec::as_slice);
@@ -269,7 +261,6 @@ impl<'a> FunctionRef<'a> {
         })
     }
 
-    /// Where a signature reaches, a mark in it is better.
     pub fn skip(self, distance: u32, expected: &str) -> Result<InstructionRef<'a>, CodeError> {
         let (code, rva) = (self.code, self.rva + distance);
         let pattern = Pattern::parse(expected);
@@ -286,7 +277,6 @@ impl<'a> FunctionRef<'a> {
     }
 }
 
-/// An instruction of the client.
 #[derive(Clone, Copy)]
 pub(crate) struct InstructionRef<'a> {
     code: &'a Code<'a>,
@@ -298,8 +288,7 @@ impl<'a> InstructionRef<'a> {
         self.displacement().map(FieldOffset::new)
     }
 
-    /// Returns the offset of a field that begins with two pointers, of which this instruction uses
-    /// the first and the other one the second.
+    /// The offset of a field of two pointers: this instruction uses the first, `other` the second.
     pub fn pair_offset<T, V>(self, other: Self) -> Result<FieldOffset<T, V>, CodeError> {
         let first = self.displacement()?;
         if other.displacement()? != first + size_of::<usize>() as u32 {
@@ -308,8 +297,6 @@ impl<'a> InstructionRef<'a> {
         Ok(FieldOffset::new(first))
     }
 
-    /// Returns how far from the address in its base register the instruction reads, writes or
-    /// calls.
     pub fn displacement(self) -> Result<u32, CodeError> {
         self.decode(|instruction| match instruction.memory_base() {
             Register::None | Register::RIP => None,
@@ -325,7 +312,6 @@ impl<'a> InstructionRef<'a> {
         Ok(VtableRef::new(self.code, self.data_rva()?))
     }
 
-    /// Returns the function that the instruction calls or jumps to.
     pub fn call_target(self) -> Result<FunctionRef<'a>, CodeError> {
         let code = self.code;
         self.decode(|instruction| match instruction.code() {
@@ -338,7 +324,6 @@ impl<'a> InstructionRef<'a> {
         })
     }
 
-    /// Returns the RVA of the data that the instruction uses.
     fn data_rva(self) -> Result<u32, CodeError> {
         self.decode(|instruction| {
             if !instruction.is_ip_rel_memory_operand() {
@@ -350,8 +335,6 @@ impl<'a> InstructionRef<'a> {
         })
     }
 
-    /// Returns what `read` finds in the instruction. Fails if that is nothing, or if there is
-    /// no valid instruction.
     fn decode<T>(self, read: impl FnOnce(Instruction) -> Option<T>) -> Result<T, CodeError> {
         const MAX_INSTRUCTION_LEN: usize = 15;
         let bytes = self.code.image.read(self.rva, MAX_INSTRUCTION_LEN);
@@ -364,7 +347,7 @@ impl<'a> InstructionRef<'a> {
     }
 }
 
-/// A vtable of the client. Its methods take a slot in bytes from the start, not as a number.
+/// Its methods take a slot in bytes from the start, not as a number.
 pub(crate) struct VtableRef<'a, T> {
     code: &'a Code<'a>,
     rva: u32,
@@ -407,7 +390,6 @@ impl<'a, T> VtableRef<'a, T> {
             .ok_or(CodeError::EmptySlot(entry))
     }
 
-    /// For this vtable alone, unlike [`Self::shared_method`].
     pub fn method<F>(&self, slot: u32, beginning: &str) -> Result<Method<T, F>, CodeError> {
         Self::method_in([self], slot, beginning)
     }

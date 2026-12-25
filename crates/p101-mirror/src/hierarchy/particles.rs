@@ -9,15 +9,11 @@ use p101_scene::{stream::Particle, world_split::DrawId};
 
 #[derive(Clone, Copy)]
 struct ParticleTransforms {
-    /// Before billboards turn to the camera, for culling and sorting.
     unoriented: Transform,
-    /// After that, for drawing.
     oriented: Transform,
 }
 
 impl ParticleSystem {
-    /// Returns the transform that a particle gives its master: its own place and scale, and its own
-    /// rotation if the particles have one.
     fn local_transform(&self, particle: &Particle, master_rotation: Mat3) -> Transform {
         let rotation = if self.has_rotations {
             Mat3::from_axis_angle(particle.axis.into(), -particle.angle)
@@ -47,8 +43,7 @@ impl Culler<'_> {
         }
     }
 
-    /// Adds a copy of its master for each particle in our view. One outside does not make the system
-    /// partly visible, unlike a mesh below a billboard.
+    /// Unlike a mesh below a billboard, a particle out of our view does not make it partly visible.
     pub(super) fn add_particle_system(
         &mut self,
         system_entry: usize,
@@ -77,8 +72,6 @@ impl Culler<'_> {
         Ok(())
     }
 
-    /// Adds the draw of a node in a particle's copy of its master, if it is a mesh in our view. One
-    /// that we cannot draw leaves the system to the game even out of view.
     fn add_particle_mesh(
         &mut self,
         id: DrawId,
@@ -114,9 +107,8 @@ impl Culler<'_> {
         Ok(())
     }
 
-    /// Returns the transforms of a node in a particle's copy of its master, or `None` if it or a node
-    /// above it is hidden or faded, which does not count for the master itself. `placed` holds those of
-    /// the nodes before it.
+    /// `None` if the node or one above it is hidden or faded, which does not count for the master
+    /// itself. `placed` holds the transforms of the nodes before it.
     fn place_in_copy(
         &self,
         entry: usize,

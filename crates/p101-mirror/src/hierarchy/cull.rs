@@ -26,8 +26,7 @@ impl DrawLists {
         self.partly_visible.clear();
     }
 
-    /// Joins the lists of all groups: the opaque draws, then the blended ones from the highest depth to
-    /// the lowest. Opaque draws, and those of equal depth, stay in the order of the groups.
+    /// Puts blended draws last, from far to near. Ties keep the order of the groups.
     pub(super) fn merge(groups: &[NodeGroup]) -> Self {
         let parts = groups.iter().map(|group| &group.draw_lists);
         let draw_count = parts.clone().map(|part| part.draws.len()).sum();
@@ -63,8 +62,6 @@ pub(super) struct CullContext<'a> {
     pub frame: &'a Frame,
 }
 
-/// Lists the draws of a group. Each `add_` function returns the reasons if the game has to draw the
-/// unit.
 pub(super) struct Culler<'a> {
     pub context: &'a CullContext<'a>,
     pub members: &'a GroupMembers,
@@ -74,8 +71,6 @@ pub(super) struct Culler<'a> {
 }
 
 impl Culler<'_> {
-    /// Adds the draws of what is shown of a unit, or leaves the whole unit to the game. Then its entry
-    /// in `partly_visible` may stay, because nobody asks for a unit without draws.
     pub fn cull_unit(&mut self, shown: &[ShownNode]) {
         let (draw_count, matrix_count) = (self.lists.draws.len(), self.lists.skin_matrices.len());
         let mut reasons = FallbackReasons::empty();
@@ -110,11 +105,6 @@ impl Culler<'_> {
         }
     }
 
-    /// Adds the draw of a mesh if its world bound is in our view and its scale is not 0. Calls
-    /// `world_transform` only for a mesh in view.
-    ///
-    /// The unit counts as partly visible if the engine leaves out this mesh, unless the mesh is the
-    /// whole unit and we leave it out too.
     pub(super) fn add_mesh(
         &mut self,
         entry: usize,
@@ -144,8 +134,6 @@ impl Culler<'_> {
         Ok(())
     }
 
-    /// Returns the draw of a mesh and lists the matrices of its bones, or returns the reasons why the
-    /// game has to draw it.
     pub(super) fn new_draw(
         &mut self,
         id: DrawId,
@@ -180,9 +168,7 @@ impl Culler<'_> {
         })
     }
 
-    /// Returns the world transform that a node has once the billboards from the top of its unit down to
-    /// it have turned to the camera. Bounds stay as they were before the turn, because the engine culls
-    /// and sorts by those too.
+    /// Bounds stay as they were before the turn, because the engine culls and sorts by those too.
     fn oriented_world_transform(&self, entry: usize) -> Transform {
         let member = &self.members[entry];
         let node = &self.context.tree[member.id];

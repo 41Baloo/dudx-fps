@@ -3,22 +3,18 @@ use arrayvec::ArrayVec;
 use p101_scene::stream::{AttributeName, Color, TextureTransform};
 use std::{fmt, ops::Range};
 
-/// A constant of a shader that [`PlannedDraw::constant_values`] can compute.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShaderConstant {
     pub registers: Range<u32>,
     source: ConstantSource,
 }
 
-/// What one component measures, which says how exactly it can be compared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quantity {
-    /// A part of a rotation, a scale or a direction.
     Rotation,
     Position,
-    /// Seconds.
+    /// In seconds.
     Time,
-    /// A color, a strength or a distance.
     Amount,
 }
 
@@ -53,7 +49,6 @@ enum ConstantSource {
     Attribute(AttributeName),
 }
 
-/// Shows what the constant holds, such as `Attribute Inner_Opacity`.
 impl fmt::Display for ShaderConstant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.source {
@@ -64,8 +59,6 @@ impl fmt::Display for ShaderConstant {
 }
 
 impl ShaderConstant {
-    /// Finds the engine constant of this name, or takes it for an attribute of the mesh. Returns
-    /// `None` if the name is too long for an attribute, or if the number of registers is wrong.
     pub(super) fn from_name(name: &str, registers: Range<u32>) -> Option<Self> {
         let attribute = || AttributeName::new(name.as_bytes()).map(ConstantSource::Attribute);
         let source = ConstantSource::from_name(name).or_else(attribute)?;
@@ -85,7 +78,6 @@ impl ShaderConstant {
         }
     }
 
-    /// Returns the inputs that this constant needs, each as the reason that its absence gives.
     pub(crate) fn required_inputs(&self) -> FallbackReasons {
         match self.source {
             ConstantSource::AmbientSum | ConstantSource::Light(_) => {
@@ -97,8 +89,7 @@ impl ShaderConstant {
         }
     }
 
-    /// Returns what a component of a register measures. `register` counts from the first of the
-    /// constant.
+    /// `register` counts from the first of the constant.
     pub fn quantity(&self, register: usize, component: usize) -> Quantity {
         match self.source {
             ConstantSource::Camera(CameraConstant::Matrix { is_transposed, .. }) => {
@@ -119,7 +110,6 @@ impl ShaderConstant {
         }
     }
 
-    /// Returns the mesh attribute that this constant takes its value from, if it is one.
     pub(crate) fn attribute(&self) -> Option<AttributeName> {
         match self.source {
             ConstantSource::Attribute(name) => Some(name),
@@ -158,11 +148,7 @@ impl ConstantSource {
 }
 
 impl PlannedDraw<'_> {
-    /// Computes the values of a constant for this draw, one for each register.
-    ///
-    /// # Panics
-    ///
-    /// May panic if the constant belongs to neither of its shaders.
+    /// One value for each register. May panic if the constant is of neither of the draw's shaders.
     pub fn constant_values(&self, constant: &ShaderConstant) -> ArrayVec<[f32; 4], 4> {
         let (resources, material) = (&self.plan.resources, &self.draw.inputs.material);
         let color = |Color { red, green, blue }: Color, alpha| [red, green, blue, alpha];

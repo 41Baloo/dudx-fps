@@ -12,14 +12,12 @@ use windows::{
     core::{HRESULT, IUnknown, Interface, Result},
 };
 
-/// An object on the device that our calls name. Dropping the last clone releases it.
 #[derive(Clone)]
 pub struct Resource(Arc<SharedObject<IUnknown>>);
 
 impl Resource {
     const WRITE_ONLY: u32 = D3DUSAGE_WRITEONLY as u32;
 
-    /// Takes an object of this device.
     pub fn new(device: &SharedDevice, object: impl Into<IUnknown>) -> Self {
         Self(Arc::new(device.share(object.into())))
     }
@@ -28,7 +26,7 @@ impl Resource {
         ObjectAddress::of(&self.0)
     }
 
-    /// Writes from the start of a buffer, and fails if it is not a `B`. `flags` are `D3DLOCK_…`.
+    /// `flags` are `D3DLOCK_…`.
     pub fn write<B: Interface + Buffer>(&self, flags: i32, bytes: &[u8]) -> Result<()> {
         self.0.cast::<B>()?.write(0, flags as u32, bytes)
     }
@@ -72,8 +70,6 @@ impl Resource {
         })
     }
 
-    /// Creates a write-only vertex buffer with these bytes in the default pool. `usage` are further
-    /// `D3DUSAGE_…`.
     pub fn create_vertex_buffer(device: &SharedDevice, bytes: &[u8], usage: i32) -> Result<Self> {
         let (length, usage) = (bytes.len() as u32, Self::WRITE_ONLY | usage as u32);
         let (pool, shared) = (D3DPOOL_DEFAULT, null_mut());
@@ -84,7 +80,6 @@ impl Resource {
         Ok(buffer)
     }
 
-    /// Creates a write-only buffer of 16-bit indices with these bytes in the default pool.
     pub fn create_index_buffer(device: &SharedDevice, bytes: &[u8]) -> Result<Self> {
         let (length, usage, format) = (bytes.len() as u32, Self::WRITE_ONLY, D3DFMT_INDEX16);
         let (pool, shared) = (D3DPOOL_DEFAULT, null_mut());

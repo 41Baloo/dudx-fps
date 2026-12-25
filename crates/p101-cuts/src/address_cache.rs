@@ -1,9 +1,7 @@
 use hashbrown::HashMap;
 use std::mem::swap;
 
-/// What a cut remembers about objects of the game, by their address. The game does not tell us when
-/// it deletes one, so an entry can be that of an earlier object at the same address. It is dropped
-/// once many others have been used since.
+/// An entry can belong to an earlier object at the same address: the game reports no deletion.
 pub(crate) struct AddressCache<T, V> {
     recent: HashMap<*mut T, V>,
     older: HashMap<*mut T, V>,

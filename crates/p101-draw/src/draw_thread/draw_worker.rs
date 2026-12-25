@@ -64,7 +64,6 @@ pub(super) struct DrawWorker {
     /// When all waiting for plans is over. `None` while the loop runs.
     final_deadline: Option<Instant>,
     logged_errors: HashSet<PlanError>,
-    /// The units of the last split frame that was played. Its extra frames draw them too.
     our_units: HashSet<NodeId>,
     last_frame: LastFrame,
     /// Oldest first, back to the newest one that is a refresh old.
@@ -87,7 +86,6 @@ struct DrawnFrame {
 }
 
 impl DrawWorker {
-    /// Time per frame to prepare resources for units the game still draws.
     const CREATION_BUDGET: Duration = Duration::from_millis(2);
 
     pub fn new(
@@ -174,7 +172,7 @@ impl DrawWorker {
         unsafe { present(device, null(), null(), HWND::default(), null()) }.ok()
     }
 
-    /// After a panic the frame is tried once more without plans, so that no write into a buffer is lost.
+    /// After a panic the frame is tried again without plans, so that no buffer write is lost.
     fn play_frame(&mut self, mut commands: CommandBuffer) -> (bool, Reply, CommandBuffer) {
         for object in &self.last_frame.commands.unused_objects {
             self.camera_encoder.remove_object(*object);
@@ -239,7 +237,7 @@ impl DrawWorker {
         }
     }
 
-    /// After the end of the loop the frame is drawn, because the game goes on drawing into this picture.
+    /// After the end of the loop the frame is drawn, because the game goes on drawing into it.
     fn draw_or_skip_without_plan(
         &mut self,
         commands: &CommandBuffer,
@@ -268,7 +266,7 @@ impl DrawWorker {
         }
     }
 
-    /// An extra frame needs a clear at the start, because the back buffer still holds the last picture.
+    /// An extra frame must clear the target before drawing.
     fn draw_split(
         &mut self,
         commands: &CommandBuffer,
@@ -290,7 +288,7 @@ impl DrawWorker {
         }
     }
 
-    /// Returns nothing at the end of the loop, whose last frame may lack a part of the engine's draws.
+    /// `None` at the end of the loop, whose last frame may lack a part of the engine's draws.
     fn play_split(
         &mut self,
         commands: &CommandBuffer,
@@ -326,7 +324,7 @@ impl DrawWorker {
         (!changes.is_empty()).then_some(OwnershipChanges { frame, changes })
     }
 
-    /// Returns how many calls have failed.
+    /// Returns the number of calls that failed.
     pub fn finish(mut self, mut encoder: CommandEncoder) -> u32 {
         self.frames
             .push(encoder.finish_frame(CommandBuffer::default()));

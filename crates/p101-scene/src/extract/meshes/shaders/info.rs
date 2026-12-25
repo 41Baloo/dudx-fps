@@ -16,7 +16,6 @@ use p101_engine::abi::{
 };
 use std::sync::Arc;
 
-/// What a shader says about one texture stage.
 pub(in crate::extract::meshes) struct StageInfo {
     pub number: u32,
     /// `None` for a kind of map that the engine does not know. It leaves such a stage empty.
@@ -24,8 +23,7 @@ pub(in crate::extract::meshes) struct StageInfo {
     pub sampler: ShaderSampler,
 }
 
-/// The sampler states that a shader sets for a stage, in Direct3D's numbers. `None` for one that comes from
-/// the map of each mesh.
+/// In Direct3D's numbers. `None` for a state that comes from the map of each mesh.
 #[derive(Default)]
 pub(in crate::extract::meshes) struct ShaderSampler {
     pub address_u: Option<u32>,
@@ -35,7 +33,6 @@ pub(in crate::extract::meshes) struct ShaderSampler {
     pub mip: Option<u32>,
 }
 
-/// A value that the shader takes from the extra data of each mesh.
 #[derive(Clone, Copy)]
 pub(in crate::extract::meshes) struct WantedAttribute {
     pub interned_name: *mut Name,
@@ -43,13 +40,10 @@ pub(in crate::extract::meshes) struct WantedAttribute {
     pub default: ShaderAttribute,
 }
 
-/// What we read of one of the engine's shaders, the same for every mesh that uses it.
 pub(in crate::extract::meshes) struct ShaderInfo {
     pub address: *mut Shader,
-    /// The vertex shader, then the pixel shader.
     pub programs: [Arc<Blob>; 2],
     pub takes_bones_as_colors: bool,
-    /// `None` if the culling mode of the mesh counts.
     pub culling: Option<CullMode>,
     pub attributes: ArrayVec<WantedAttribute, { Self::MAX_ATTRIBUTES }>,
     pub stages: ArrayVec<StageInfo, { Self::MAX_STAGES }>,
@@ -60,8 +54,6 @@ impl ShaderInfo {
     pub const MAX_ATTRIBUTES: usize = 16;
     const MAX_PROGRAM_BYTES: u32 = 16 << 10;
 
-    /// Reads a shader of the engine, whether it was loaded from a file or generated. Only one from a file
-    /// has attributes and sampler states of its own.
     pub fn read(
         reader: &mut WatchedReader<'_>,
         address: *mut Shader,
@@ -132,8 +124,6 @@ impl ShaderInfo {
         Ok([first, second].map(|code| Blob::new(code.to_vec())))
     }
 
-    /// Returns the culling mode that the state group sets, if any. Fails if it sets any other render
-    /// state.
     fn read_culling(
         reader: &mut WatchedReader<'_>,
         group: *mut StateGroup,
@@ -155,7 +145,6 @@ impl ShaderInfo {
         Ok(culling)
     }
 
-    /// Adds the attributes among the constants of a program.
     fn read_attributes(
         reader: &mut WatchedReader<'_>,
         constants: *mut ConstantMap,
@@ -226,8 +215,8 @@ impl ShaderInfo {
 }
 
 impl ShaderSampler {
-    /// Reads the sampler states of a stage. The value of one that comes from the map is not watched,
-    /// because the engine leaves there what the last mesh had.
+    /// The value of a state that comes from the map is not watched, because the engine leaves there
+    /// what the last mesh had.
     fn read(
         reader: &mut WatchedReader<'_>,
         group: *mut SamplerGroup,

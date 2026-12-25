@@ -5,21 +5,15 @@ use crate::commands::{
 use std::{mem::take, ops::Range};
 use zerocopy::IntoBytes;
 
-/// Encodes draws of ours, leaving out settings that are set already.
 pub struct DrawEncoder {
     draw_state: Box<DrawState>,
-    /// The registers that changed last and are not written yet, so that neighbors take one call.
     pending_constants: Option<(ShaderStage, Range<usize>)>,
     calls: Vec<u8>,
 }
 
 impl DrawEncoder {
-    /// Two ranges of changed constants with at most this many others between them take one call.
-    /// The others are sent with the values that they have here, even if those are unknown: no draw
-    /// reads a constant that was not set for it.
     const MAX_CONSTANT_GAP: usize = 8;
 
-    /// Leaves out nothing at first, as the settings of the device are unknown.
     pub fn new() -> Self {
         Self {
             draw_state: DrawState::unknown(),
@@ -78,8 +72,7 @@ impl DrawEncoder {
         draw.write(&[], &mut self.calls);
     }
 
-    /// Returns the calls so far, the last of which must be a draw, and forgets the settings, so
-    /// that the calls that follow do not rely on them.
+    /// The last call must be a draw.
     pub fn take_calls(&mut self) -> Vec<u8> {
         self.draw_state.forget();
         take(&mut self.calls)

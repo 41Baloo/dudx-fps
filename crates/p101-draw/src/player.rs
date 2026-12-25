@@ -14,7 +14,6 @@ use windows::{
     core::{Error, Interface, Result},
 };
 
-/// Plays calls on the device and logs each error of a call once.
 pub struct CommandPlayer {
     device: SharedDevice,
     failure_count: u32,
@@ -36,7 +35,6 @@ impl CommandPlayer {
         self.failure_count
     }
 
-    /// Returns whether a call has failed within the last second.
     pub fn has_failed_recently(&self) -> bool {
         self.last_failure
             .is_some_and(|failure| failure.elapsed() < Duration::from_secs(1))
@@ -58,7 +56,6 @@ impl CommandPlayer {
         }
     }
 
-    /// Gives the device all settings of `state`, whatever it has now.
     pub fn set_state(&mut self, state: &DeviceState) {
         if let Err(error) = self.device.set_state(state) {
             self.record_failure("restoring the settings", error);
@@ -66,14 +63,12 @@ impl CommandPlayer {
     }
 }
 
-/// Returns the address of a command's value as Direct3D's type for it, which has the same fields.
 fn as_direct3d<T, D>(value: *const T) -> *const D {
     const { assert!(size_of::<T>() == size_of::<D>()) };
     value.cast()
 }
 
 impl SharedDevice {
-    /// Makes the call of a command, or writes into its buffer.
     #[inline]
     pub fn play(&self, command: &Command<'_>) -> Result<()> {
         let (methods, device) = (self.methods(), self.as_raw());
@@ -188,8 +183,7 @@ impl SharedDevice {
         result.ok()
     }
 
-    /// Reads the device's settings, and sets what differs from `state`. Sets nothing if they cannot
-    /// be read. Goes on after a setting that fails, and returns the first error.
+    /// Sets nothing if the settings cannot be read. Goes on after a failure, returns the first one.
     pub(crate) fn set_state(&self, state: &DeviceState) -> Result<()> {
         let mut current = SavedState::read::<Error>(self)?;
         let mut result = Ok(());

@@ -34,55 +34,41 @@ use std::{
 };
 use verifier::{EngineDraw, Verifier};
 
-/// How often the engine has drawn a unit in another way than our plan.
 pub(crate) static FAILED_COMPARISONS: AtomicU64 = AtomicU64::new(0);
 
-/// A frame plan and the units of it that are ours.
 pub struct SplitPlan<'a> {
     pub plan: &'a FramePlan,
     pub our_units: &'a HashSet<NodeId>,
 }
 
 impl<'a> SplitPlan<'a> {
-    /// Returns the draws of our units in order.
     pub fn our_draws(&self) -> impl Iterator<Item = PlannedDraw<'a>> {
         let draws = self.plan.draws();
         draws.filter(|draw| self.our_units.contains(&draw.id.unit))
     }
 }
 
-/// A draw that [`PlanRenderer::prepare`] has to look at: the device lacks something for it, or its
-/// unit is still the game's and may be compared.
+/// Waits for its resources or, if its unit is still the game's, to be compared.
 pub struct PendingDraw<'a> {
     draw: PlannedDraw<'a>,
-    /// Position of the draw in the plan.
     index: usize,
     is_ours: bool,
-    /// Whether the device had all that the draw needs before this frame.
     is_ready: bool,
 }
 
-/// Draws our units of a frame plan, and compares the engine's draws of the other units with the
-/// plan until they can be ours as well.
-///
-/// A frame takes one call each of [`prepare`](Self::prepare), [`play`](Self::play) and
-/// [`take_ownership_changes`](Self::take_ownership_changes). An extra frame only plays again.
+/// Call `prepare`, then `play`, then `take_ownership_changes` if the loop continues.
+/// Extra frames only repeat `play`.
 pub struct PlanRenderer {
     resources: DrawResources,
     epoch: Option<Epoch>,
     verifier: Verifier,
-    /// What the last plan left to the game, or nothing after a sweep, so that only new ones are
-    /// reported.
     plan_fallbacks: HashSet<NodeId>,
     fallback_log: FallbackLog,
     last_sweep: Instant,
-    /// Threads that help to check the draws of a plan and to encode ours.
     helpers: WorkerPool,
 }
 
 impl PlanRenderer {
-    /// Time after which unused objects go, what failed in Direct3D is tried again, and units are
-    /// compared again.
     const SWEEP_INTERVAL: Duration = Duration::from_secs(1);
     const MAX_HELPERS: usize = 2;
 
@@ -98,12 +84,8 @@ impl PlanRenderer {
         }
     }
 
-    /// Creates what the draws of a frame need, and queues those of the game's units for comparison
-    /// with the engine's. Returns the units with a mesh that we cannot draw in this frame, each
-    /// with the first reason.
-    ///
-    /// `creation_budget` is the time for what the game's units need. What ours need is always
-    /// created. `game_objects` has the game's textures.
+    /// Returns the units that we cannot draw in this frame, each with the first reason.
+    /// `creation_budget` limits only what the game's units need.
     pub fn prepare(
         &mut self,
         split: &SplitPlan<'_>,
@@ -132,7 +114,6 @@ impl PlanRenderer {
         fallbacks
     }
 
-    /// Returns the pending draws, those of our units first, and otherwise in the order of the plan.
     fn find_pending_draws<'a>(&self, split: &SplitPlan<'a>) -> Vec<PendingDraw<'a>> {
         const CHUNK: usize = 128;
         let count = split.plan.draws().len();
@@ -163,7 +144,6 @@ impl PlanRenderer {
         pending_draws
     }
 
-    /// Returns what [`prepare`](Self::prepare) returns, and logs each reason once.
     fn find_fallbacks(
         &mut self,
         pending_draws: &[PendingDraw<'_>],
@@ -178,8 +158,6 @@ impl PlanRenderer {
         fallbacks
     }
 
-    /// Queues the units of the game that we could draw as well, except for those that the engine
-    /// draws only in part.
     fn queue_verification(
         &mut self,
         split: &SplitPlan<'_>,
@@ -194,13 +172,8 @@ impl PlanRenderer {
         }
     }
 
-    /// Plays the game's calls of a frame with our draws at their places among them. `parts` are
-    /// those calls, cut at the markers, each with the marker before it.
-    ///
-    /// `engine_plan` is the plan of the frame that the engine drew, to compare its draws with, or
-    /// `None` to compare nothing. The plan of `split` may be the same one moved to another time.
-    /// `camera_draws` has the calls that replace each of the engine's draws in the world's view, in
-    /// order, or nothing if the camera stays.
+    /// `engine_plan` is the plan of the frame that the engine drew, or `None` to compare nothing.
+    /// `camera_draws` replace the engine's draws in the world's view, in order; empty if it stays.
     pub fn play<'c>(
         &mut self,
         split: &SplitPlan<'_>,
@@ -244,12 +217,7 @@ impl PlanRenderer {
         );
     }
 
-    /// Ends the comparison of a frame that was played, and returns what has changed about who draws
-    /// which unit. `fallbacks` are those of [`prepare`](Self::prepare).
-    ///
-    /// First come the verified meshes, then the verified units, then what the game has to draw from
-    /// now on: our units with a fallback, and the plan's own fallbacks that the last frame did not
-    /// have, or all of them after a sweep.
+    /// `fallbacks` are those that [`prepare`](Self::prepare) returned.
     pub fn take_ownership_changes(
         &mut self,
         split: &SplitPlan<'_>,

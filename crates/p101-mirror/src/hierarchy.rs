@@ -1,20 +1,12 @@
-//! The tree of the scene, cut into groups that threads update and cull independently. For each frame
-//! [`Hierarchy::update_and_cull`] brings the groups up to date and lists the draws.
+//! The tree of the scene, cut into groups that threads update and cull independently. A group
+//! holds every bone of its skins and never cuts a unit, which we draw whole or leave to the game.
 //!
-//! A *unit* is what we draw whole or leave to the game: a mesh, or a billboard, a sort-adjusting node
-//! or a particle system with all below it.
-//!
-//! A group is a run of nodes in traversal order, its *own* nodes, with copies of the ancestors above
-//! it. Traversal order has each node before its children, and siblings by their child slots. A
-//! group holds every bone of its skins and never cuts a unit.
-//!
-//! An *entry* is the index of a node in its group. The *key* of a group is its first own node, which
-//! stays the same while other groups come and go, unlike the index in [`Hierarchy::groups`].
-//!
-//! An edit of the tree or of a skin's bones dissolves the groups it touches. Their nodes and all new
-//! ones then lie in the gaps between the groups that remain, and [`Hierarchy::regroup`] cuts each gap
-//! into new groups. Gap `i` lies before group `i`, the last one after all groups. A node that moves,
-//! or is shown or hidden, only makes its groups compute again.
+//! - *Traversal order*: each node before its children, siblings by their child slots.
+//! - *Unit*: a mesh, or the subtree of a billboard, sort-adjusting node or particle system.
+//! - *Group*: a run of nodes in traversal order, its *own* nodes, with copies of their ancestors.
+//! - *Entry*: the index of a node in its group.
+//! - *Key*: the first own node of a group.
+//! - *Gap*: the ungrouped nodes before group `i`. The last gap lies after all groups.
 
 mod billboard;
 mod cull;
@@ -48,9 +40,7 @@ use std::{mem::replace, sync::Arc};
 #[derive(Default)]
 pub(crate) struct Hierarchy {
     tree: NodeTree,
-    /// In traversal order.
     groups: Vec<NodeGroup>,
-    /// The index in `groups` of each group, by the slot of its key.
     index_by_key: Vec<usize>,
 }
 
@@ -59,15 +49,13 @@ impl Hierarchy {
         self.tree.create(id, kind);
     }
 
-    /// Removes a node that has no children left. Returns the pipeline state of its mesh, or `None` if
-    /// it has none.
+    /// The node must have no children left.
     pub fn destroy(&mut self, id: NodeId) -> Option<PipelineStateRef> {
         self.dissolve_groups_with(id);
         self.tree.destroy(id).mesh?.pipeline_state.ok()
     }
 
-    /// Attaches a node that has no parent yet. If it becomes a part of a unit, the group with the unit
-    /// dissolves too, so that one group gets all of it.
+    /// The node must have no parent yet.
     pub fn attach(&mut self, id: NodeId, parent: NodeId, child_slot: u16) {
         self.dissolve_groups_with(id);
         self.tree.attach(id, parent, child_slot);
@@ -83,8 +71,6 @@ impl Hierarchy {
         }
     }
 
-    /// Returns a node whose public fields the caller may change. Its groups then list anew what they
-    /// show.
     pub fn edit_node(&mut self, id: NodeId) -> &mut Node {
         for (group, _) in self.groups_with(id) {
             group.visibility.invalidate();
@@ -100,8 +86,6 @@ impl Hierarchy {
         &mut self.mesh_mut(mesh).inputs
     }
 
-    /// Sets the bound of a mesh and, for a skin, its bones. The group of a skin dissolves, because the
-    /// new one has to hold all bones.
     pub fn bind_mesh(
         &mut self,
         id: NodeId,
@@ -121,8 +105,6 @@ impl Hierarchy {
         }
     }
 
-    /// Returns each group that holds the node, with its entry there: the one that has it as its own,
-    /// and directly after it those that have a copy.
     fn groups_with(&mut self, id: NodeId) -> impl Iterator<Item = (&mut NodeGroup, usize)> {
         let tree = &self.tree;
         let first = match tree[id].location {
@@ -142,7 +124,6 @@ impl Hierarchy {
         }
     }
 
-    /// Returns what there is to draw in a frame.
     pub fn update_and_cull(
         &mut self,
         frame: &Frame,

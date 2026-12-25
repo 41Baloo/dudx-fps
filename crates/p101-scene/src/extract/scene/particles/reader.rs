@@ -1,10 +1,7 @@
-//! The particles of one system, read from the arrays of the engine.
-
 use crate::stream::{Particle, QuadParticle};
 use p101_engine::abi::{Plain, mesh::ParticleArrays};
 use p101_hooks::{GameMemory, MemoryError};
 
-/// Reads the particles of a system into memory that it keeps.
 pub(super) struct ParticleReader {
     particles: Vec<Particle>,
     quads: Vec<QuadParticle>,
@@ -20,7 +17,6 @@ impl ParticleReader {
         }
     }
 
-    /// Returns the quads, or `None` if they have no positions.
     pub fn read_quads(
         &mut self,
         game: GameMemory<'_>,
@@ -48,8 +44,6 @@ impl ParticleReader {
         Ok(Some(quads))
     }
 
-    /// Returns the particles, or `None` if one of their arrays is missing. `master_slots` is the length of
-    /// the system's list of masters. A number past its end means the last one.
     pub fn read_particles(
         &mut self,
         game: GameMemory<'_>,
@@ -96,7 +90,6 @@ impl ParticleReader {
         Ok(Some(particles))
     }
 
-    /// Sets one value of every particle, or none if the system has no such array.
     fn read_array<T: Plain + Copy + Default, P>(
         game: GameMemory<'_>,
         mut array: *mut T,

@@ -3,8 +3,8 @@ use crate::{abi::mesh::ParticleArrays, abi::*, layout::*, symbols::*};
 const UPDATE_SLOT: u32 = 0x160;
 
 layout! {
-    /// A particle system is a mesh with more fields. A mesh particle system has a node tree for each
-    /// particle, a quad system draws a quad for each.
+    /// A mesh with more fields. A mesh particle system has a node tree for each particle, a quad
+    /// system draws a quad for each.
     ParticleLayout(code) {
         let [vtable] = code.function(UPDATE_TREES).vtables(UPDATE_SLOT)?;
         let [quad_generator] = code.function(MAKE_QUADS).vtables(0xc0)?;
@@ -25,7 +25,7 @@ layout! {
         /// The update of a mesh particle system.
         pub update_trees: Method<Node, UpdateNode> =
             code.function(UPDATE_TREES).method(UPDATE_SLOT)?,
-        /// The update of a quad system, which stores the time. [`Self::update_trees`] begins with it.
+        /// A quad system's update, which stores the time. [`Self::update_trees`] begins with it.
         pub store_time: Function<UpdateNode> =
             code.at(update_trees::STORE_TIME).call_target()?.address(),
         /// Collects the system and those of its trees that the camera can see. One cull of the

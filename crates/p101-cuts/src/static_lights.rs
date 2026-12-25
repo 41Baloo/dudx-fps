@@ -15,15 +15,12 @@ hook_site!(
 struct StaticLights;
 
 impl StaticLights {
-    /// Leaves three of four updates to the base class, which neither looks up the lights nor runs
-    /// the controllers of the nodes. The scene's walk runs the same controllers.
+    /// The base update skips light lookup and controllers. The scene walk runs the controllers.
     fn before(game: Game<'_>, body: *mut Body, _: f64, _: u8) -> Decision<Option<BodyUpdate>, ()> {
         let base = game.engine().map(|e| &e.body.update.target);
         Decision::Forward((!FrameCounter::is_due(body)).then(|| base.function()))
     }
 
-    /// # Safety
-    /// Only [`UpdateStatic`] may call this, with the game's own arguments.
     unsafe fn update(
         base: Option<BodyUpdate>,
         original: BodyUpdate,

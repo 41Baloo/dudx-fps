@@ -17,7 +17,6 @@ use windows::Win32::System::Memory::{
     PAGE_EXECUTE, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY, PAGE_READWRITE,
 };
 
-/// A place that holds a pointer of type `P`: a method in a vtable, or the vtable of an object.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct PointerSlot<P> {
     address: Address,
@@ -25,11 +24,9 @@ pub(super) struct PointerSlot<P> {
 }
 
 impl<P: Copy> PointerSlot<P> {
-    /// Returns the slot at this address, or an error if that is null or not aligned.
-    ///
     /// # Safety
-    /// Any other address must hold a `P`, stay mapped and permit atomic accesses for as long as the
-    /// slot or a copy of it is used.
+    /// An address that is not null must hold a `P`, stay mapped and permit atomic accesses for as
+    /// long as the slot or a copy of it is used.
     pub unsafe fn new(address: Address) -> Result<Self, HookError> {
         const { assert!(size_of::<P>() == size_of::<usize>()) }
         if address.is_null() || !address.raw().is_multiple_of(align_of::<usize>()) {
@@ -45,8 +42,7 @@ impl<P: Copy> PointerSlot<P> {
         self.address
     }
 
-    /// Returns the pointer, and sees what was written before it was put there. That takes a fence,
-    /// because a read-only page permits only a relaxed load.
+    /// Use a relaxed load on read-only pages and acquire with the fence.
     pub fn load(self) -> P {
         let slot = unsafe { &*self.address.as_ptr::<AtomicPtr<()>>() };
         let pointer = slot.load(Relaxed);
@@ -54,8 +50,6 @@ impl<P: Copy> PointerSlot<P> {
         unsafe { transmute_copy(&pointer) }
     }
 
-    /// Replaces the pointer. Fails if it is not the expected one, or if the page is write-protected.
-    ///
     /// # Safety
     /// The replacement must work for everybody who uses the slot.
     pub unsafe fn compare_exchange(
@@ -78,7 +72,6 @@ impl<P: Copy> PointerSlot<P> {
 }
 
 impl<O, F: Copy, const N: usize> Live<Method<O, F, N>> {
-    /// Returns the slot of the method in each of its vtables.
     pub(super) fn slots(self) -> Result<Vec<PointerSlot<F>>, HookError> {
         let slots = self.vtables.iter().map(|vtable| {
             let slot = self.slot.address_in(vtable.address()).unwrap_or_default();
@@ -92,7 +85,6 @@ impl<O, F: Copy, const N: usize> Live<Method<O, F, N>> {
     }
 }
 
-/// The change of one slot from the original function to ours.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Patch {
     pub slot: PointerSlot<*const ()>,
@@ -114,12 +106,10 @@ impl Patch {
         }
     }
 
-    /// Returns what the slot holds now.
     fn current(self) -> Address {
         Address::from_ptr(self.slot.load())
     }
 
-    /// Checks that the slot holds the original or, if the hook is in already, the replacement.
     pub fn check(self) -> Result<(), HookError> {
         let found = self.current();
         if [self.original, self.replacement].contains(&found) {
@@ -132,11 +122,8 @@ impl Patch {
         })
     }
 
-    /// Changes the slot, also on a write-protected page. If the page holds code too, it stays
-    /// executable meanwhile. Does nothing if the replacement is there already.
     pub fn install(self) -> Result<(), HookError> {
-        /// Keeps two hooks on one page from taking the write access from each other. Those on Direct3D
-        /// come here without the lock of the installed ones.
+        /// Keeps two hooks on one page from taking the write access from each other.
         static PROTECTION_LOCK: Mutex<()> = Mutex::new(());
         const EXECUTABLE: u32 = PAGE_EXECUTE.0
             | PAGE_EXECUTE_READ.0
@@ -164,7 +151,6 @@ impl Patch {
         exchanged
     }
 
-    /// Returns what the slot holds instead of the replacement, or `None` if that is in place.
     pub fn foreign_function(self) -> Option<FunctionAddress> {
         let found = self.current();
         (found != self.replacement).then_some(FunctionAddress(found))

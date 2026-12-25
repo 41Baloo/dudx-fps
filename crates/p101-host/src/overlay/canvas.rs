@@ -21,7 +21,7 @@ pub struct CanvasStyle {
     pub letter_spacing: f32,
 }
 
-/// What is drawn on it is given in pixels at a scale of one.
+/// Drawing coordinates are in pixels at scale one.
 pub struct Canvas {
     dc: HDC,
     bitmap: Bitmap,
@@ -32,7 +32,7 @@ pub struct Canvas {
 
 struct Bitmap {
     handle: Owned<HBITMAP>,
-    /// Memory of the bitmap, freed with it.
+    /// Freed with the bitmap.
     pixels: *mut [u32],
     size: IVec2,
 }
@@ -113,7 +113,7 @@ impl Canvas {
         self.dc
     }
 
-    /// The scaled size, in pixels of the screen.
+    /// In pixels of the screen.
     pub fn size(&self) -> IVec2 {
         self.bitmap.size
     }
@@ -127,7 +127,7 @@ impl Canvas {
         slot.show(self.bitmap.pixels(), width, area);
     }
 
-    /// Returns whether the picture changes. Until the next [`Self::redraw`] the canvas holds a copy of the background.
+    /// Returns whether any pixel switched color. A copied background stays until [`Self::redraw`].
     pub fn adapt_to_background(&mut self, background: HDC, corner: IVec2) -> bool {
         let [width, height] = self.size().to_array();
         let Some(black_pixels) = &mut self.black_pixels else {
@@ -180,7 +180,6 @@ impl Canvas {
         }
     }
 
-    /// Starts the next text here, on its baseline.
     pub fn move_to(&mut self, start: Vec2) {
         let IVec2 { x, y } = (start * self.scale).round().as_ivec2();
         let _ = unsafe { MoveToEx(self.dc, x, y, None) };

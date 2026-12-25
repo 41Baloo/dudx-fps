@@ -1,9 +1,6 @@
-//! The root of the world's scene. It gets a vtable of ours, which hands the scene's walk to
-//! `parallel_walk`. The vtable also skips the update of the root's bound after each walk that
-//! begins below the root, such as the own walk of a body, because the scene's walk computes the
-//! bound anew. While the game updates the world, two more walks through the scene are skipped: one
-//! runs the controllers a second time, the other works out flags that only the update of selected
-//! nodes and the bound of a skin read.
+//! The root of the world's scene. While the game updates the world, two walks through it are
+//! skipped: one runs the controllers a second time, the other sets flags that only the update of
+//! selected nodes and the bound of a skin read.
 
 use super::{FrameFigures, ParallelWalk, UnusedSkeletons};
 use crate::cut::{Cut, CutError};
@@ -23,11 +20,9 @@ use std::{
 pub(super) static CUT: Cut = Cut::new("world root")
     .with_hooks(|hooks| hooks.add(|e| &e.presenter.update, UpdatePresenter::site()));
 
-/// The vtable of the world's root. A former root keeps it.
+/// A former root keeps it.
 static VTABLE: OnceLock<&'static VtableCopy> = OnceLock::new();
-/// The world's root, null if the last update was that of another scene or could not be prepared.
 static WORLD_ROOT: AtomicPtr<Node> = AtomicPtr::new(null_mut());
-/// Whether the game is updating the world.
 static IS_UPDATING: AtomicBool = AtomicBool::new(false);
 
 hook_site!(
@@ -85,7 +80,6 @@ impl WorldRoot {
         Decision::skip_if(Self::is_updating(node))
     }
 
-    /// Always skips the world's root, not only while the game updates the world.
     fn before_update_ancestor_bounds(node: *mut Node) -> Decision<(), ()> {
         Decision::skip_if(Self::is_world_root(node))
     }
@@ -94,7 +88,6 @@ impl WorldRoot {
         WORLD_ROOT.load(Relaxed) == root
     }
 
-    /// Returns whether this is the world's root and the game is updating the world.
     pub fn is_updating(root: *mut Node) -> bool {
         IS_UPDATING.load(Relaxed) && Self::is_world_root(root)
     }
@@ -109,10 +102,7 @@ impl WorldRoot {
         Decision::Forward(())
     }
 
-    /// Prepares the update of the world, or does nothing if the presenter updates another scene.
-    /// Each body that is updated from now on in this frame has to do its own walk, also if a later
-    /// step fails. Then at most one figure is scanned for unused skeletons, and the world's root
-    /// gets our vtable.
+    /// Require own walks before reading the root. Later bodies need them even if setup fails.
     fn prepare(
         game: Game<'_>,
         presenter: *mut Presenter,
@@ -142,7 +132,6 @@ impl WorldRoot {
         Self::end_update();
     }
 
-    /// Notes that the game is updating the world below this root, until [`Self::end_update`].
     pub fn begin_update(root: *mut Node) {
         WORLD_ROOT.store(root, Relaxed);
         IS_UPDATING.store(true, Relaxed);
@@ -152,8 +141,6 @@ impl WorldRoot {
         IS_UPDATING.store(false, Relaxed);
     }
 
-    /// Returns whether this is the update of the world, that of the client's own presenter with the
-    /// client's own timer.
     fn is_world_update(
         game: Game<'_>,
         presenter: *mut Presenter,

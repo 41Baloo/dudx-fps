@@ -2,11 +2,6 @@ use super::device_vtable::{DeviceVtable, METHOD_NAMES};
 use crate::draw_thread::{call_target::CallTarget, draw_loop::DrawLoop};
 use std::ffi::c_void;
 
-/// Implemented for the type of each method that only hands its call on to Direct3D, so that the
-/// compiler writes a function for each slot of the vtable.
-///
-/// If `ENDS_LOOP`, the call depends on what the draw thread still has to play, so it ends the loop
-/// first. Each function asks of its caller what Direct3D's does.
 pub trait Forward<const SLOT: usize, const ENDS_LOOP: bool>: Sized {
     const METHOD: Self;
 }

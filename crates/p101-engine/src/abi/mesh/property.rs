@@ -2,7 +2,6 @@ use super::TexturingProperty;
 use crate::abi::structs::structs;
 
 structs! {
-    /// The material, the texture, the fog and the other properties that a mesh is drawn with.
     PropertyState {
         0x10 pub alpha: *mut AlphaProperty,
         0x20 pub fog: *mut FogProperty,
@@ -18,28 +17,24 @@ structs! {
         0x30 pub flags: u16,
     }
 
-    /// How a mesh is blended, and which pixels its alpha leaves out. The factors and the comparison
-    /// have numbers of the engine, not Direct3D's.
+    /// The factors and the comparison have numbers of the engine, not Direct3D's.
     AlphaProperty {
         0x30 pub flags: u16,
         0x32 pub reference: u8,
     }
 
-    /// Whether a mesh is tested against the depth buffer and written to it. The comparison has a
-    /// number of the engine, not Direct3D's.
+    /// The comparison has a number of the engine, not Direct3D's.
     DepthProperty {
         0x30 pub flags: u16,
     }
 
-    /// The stencil test, and which sides of the triangles are left out.
     StencilProperty {
         0x30 pub flags: u16,
     }
 
     FogProperty {
         0x30 pub flags: u16,
-        /// Share of the distance between the near and the far plane that the fog covers, counted
-        /// from the far plane.
+        /// The share of the near-to-far distance that the fog covers, from the far plane.
         0x34 pub depth: f32,
         0x38 pub color: [f32; 3],
     }
@@ -121,8 +116,7 @@ impl FogProperty {
 }
 
 impl MaterialProperty {
-    /// Returns whether the engine draws the mesh with the blended ones, whatever its alpha property
-    /// says.
+    /// The engine then draws the mesh with the blended ones, whatever its alpha property says.
     pub fn is_see_through(&self) -> bool {
         self.alpha < 1.
     }

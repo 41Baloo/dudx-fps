@@ -81,8 +81,6 @@ impl TestParticleSystem {
         TestGame::leak_array(&[T::default(); Self::MAX_PARTICLES])
     }
 
-    /// Moves the material and the textures from the draw state to the list of the node, where a
-    /// mesh that is never drawn has them.
     fn list_properties(game: &TestGame, mesh: &TestMesh) {
         let layout = &game.engine.node;
         let properties = mesh.properties.get();
@@ -113,8 +111,6 @@ impl TestParticleSystem {
         }
     }
 
-    /// Lets some particles die, starts new ones and moves all, as the engine does when it completes a
-    /// simulation.
     pub fn complete_simulation(&mut self, is_changing: bool) {
         let game = self.game;
         if is_changing || self.particles.is_empty() {

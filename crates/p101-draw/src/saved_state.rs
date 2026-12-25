@@ -12,13 +12,11 @@ use zerocopy::{FromBytes, FromZeros};
 
 type ObjectGetter = unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> HRESULT;
 
-/// Returns the place of a setting for a getter of Direct3D, which has a type of its own for it.
 fn place_of<T: FromBytes, U>(setting: *mut T) -> *mut U {
     const { assert!(size_of::<T>() == size_of::<U>()) }
     setting.cast()
 }
 
-/// The device's settings at one moment, with the objects that they bind.
 pub struct SavedState {
     pub state: Box<DeviceState>,
     pub objects: Vec<Arc<SharedObject<IUnknown>>>,
@@ -57,7 +55,6 @@ impl SavedState {
         Self::WORLD.0..=Self::WORLD.0,
     ];
 
-    /// Reads all settings from the device. An `EncodeError` names the getter that failed.
     pub fn read<E: From<Error>>(device: &SharedDevice) -> Result<Self, E> {
         let mut saved = Self {
             state: DeviceState::zeroed(),
@@ -68,7 +65,6 @@ impl SavedState {
         Ok(saved)
     }
 
-    /// Reads all settings but the bound objects.
     fn read_values<E: From<Error>>(&mut self, device: &SharedDevice) -> Result<(), E> {
         let (methods, device) = (device.methods(), device.as_raw());
         let settings = &mut *self.state;

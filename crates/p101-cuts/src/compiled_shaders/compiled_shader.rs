@@ -5,11 +5,9 @@ use std::{
     path::Path,
 };
 
-/// A hash of all that the code of a shader depends on.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub struct ShaderKey(pub u64);
 
-/// The code of a shader, saved in a file that has the key as its name and begins with a checksum.
 #[derive(Debug, PartialEq)]
 pub struct CompiledShader {
     pub key: ShaderKey,
@@ -17,7 +15,6 @@ pub struct CompiledShader {
 }
 
 impl CompiledShader {
-    /// Reads a file. Returns `None` if [`Self::save`] has not written it, or not to its end.
     pub fn read(path: &Path) -> Option<Self> {
         let name = path.file_name()?.to_str()?;
         let key = ShaderKey(u64::from_str_radix(name, 16).ok()?);

@@ -11,7 +11,6 @@ struct Extra {
     data: *mut ExtraData,
 }
 
-/// The extra data of a node, by name. Read when it is first asked for.
 pub(super) struct Extras {
     game_node: *mut Node,
     list: Option<ArrayVec<Extra, { Self::MAX }>>,
@@ -75,8 +74,7 @@ impl Extras {
         Ok(None)
     }
 
-    /// Returns whether the user properties of this node, or else of its parent, contain `word`. Text
-    /// that is too long to read counts as a match.
+    /// Looks at this node, or else at its parent. Text that is too long to read counts as a match.
     pub fn has_user_property(
         &mut self,
         reader: &mut WatchedReader<'_>,

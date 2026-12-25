@@ -33,7 +33,6 @@ use Change::*;
 
 /// The very next frame has to show these.
 const IMMEDIATE: &[Change] = &[Animate, PoseFigure, Detach, Attach, Reattach, MoveCamera];
-/// These may take several frames to arrive.
 #[rustfmt::skip]
 const DELAYED: &[Change] = &[
     HideNode, MoveNode, Material, Vertices, Texture, FreeSystemCopies, Lights, AddMesh, EditLight,
@@ -46,12 +45,10 @@ struct RandomScene {
     random: Rng,
     animated_nodes: Vec<*mut Node>,
     figures: [TestFigure; 3],
-    /// They never change, and are so many that the mirror puts its nodes into several groups.
     idle_nodes: HashSet<*mut Node>,
     lights: [*mut Light; 3],
     detached: Vec<*mut Node>,
     reports: Vec<OwnershipChanges>,
-    /// The meshes that were compared with the draws of the current draw loop.
     compared_meshes: HashSet<NodeId>,
     was_ever_ours: bool,
 }
@@ -111,7 +108,6 @@ impl RandomScene {
         self.random.choice(nodes)
     }
 
-    /// Chooses neither the root nor a bone.
     fn random_node(&mut self) -> Option<*mut Node> {
         self.random_node_of(|scene, node| {
             let is_bone = |figure: &TestFigure| figure.bones.contains(&node);
@@ -130,7 +126,6 @@ impl RandomScene {
         self.fixture.particle_systems.get(&node)
     }
 
-    /// Chooses a mesh of the scene or of a master, never a particle's copy of one.
     fn random_original(&mut self) -> Option<TestMesh> {
         if self.random.bool() {
             return self.random_mesh();
@@ -139,8 +134,6 @@ impl RandomScene {
         self.random.choice(masters).map(|master| master.mesh)
     }
 
-    /// Attaches a skinned mesh to its figure, which it never leaves in the game, and any other subtree
-    /// to a random node.
     fn attach(&mut self, subtree: *mut Node) {
         let mut figures = self.figures.iter();
         let parent = if let Some(figure) = figures.find(|it| it.mesh.node == subtree) {
@@ -290,7 +283,6 @@ impl RandomScene {
         Some(())
     }
 
-    /// Makes a new node in the memory of a detached one.
     fn reuse_memory(&mut self) -> Option<()> {
         let game = self.game;
         let subtree = self.random.choice(self.detached.clone())?;
@@ -314,7 +306,6 @@ impl RandomScene {
         Some(())
     }
 
-    /// Makes changes in frames of any speed, with a mirror that is often late.
     fn run(&mut self) {
         self.fixture.are_particles_changing = true;
         for _ in 0..self.random.usize(5..40) {
@@ -344,7 +335,6 @@ impl RandomScene {
         }
     }
 
-    /// Checks that a frame that is not late shows a change at once, except for meshes that are not sent yet.
     fn check_change(&mut self) {
         let is_fast = self.random.bool();
         let step = if is_fast { 2 } else { 40 };
@@ -384,8 +374,6 @@ impl RandomScene {
         }
     }
 
-    /// Reports each unit of the frame as right or wrong at random, and checks that all meshes of ours
-    /// were compared before.
     fn compare_draws(&mut self, split: &WorldSplit) -> OwnershipChanges {
         let (mut changes, mut units) = (vec![], IndexMap::new());
         for (id, draw) in self.fixture.planned_draws() {
@@ -410,7 +398,6 @@ impl RandomScene {
         OwnershipChanges { frame, changes }
     }
 
-    /// Changes the world while the nodes of the old one are still being removed.
     fn change_world(mut self) {
         const STOPS_REMOVAL_HALFWAY: Duration = Duration::from_micros(200);
         const SHADER_AND_LAST_MESH: usize = 2000;

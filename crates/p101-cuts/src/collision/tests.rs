@@ -9,7 +9,6 @@ thread_local! {
     static FOUND: RefCell<Vec<*mut Geom>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Returns where the test keeps the bounds that a shape gets at its next update: right behind the shape.
 fn next_bounds(geom: *mut Geom) -> *mut [f32; 6] {
     geom.wrapping_add(1).cast()
 }
@@ -34,7 +33,6 @@ fn new_shape() -> *mut Geom {
     geom
 }
 
-/// The game's functions for a space, but for our hook at the end.
 #[repr(C)]
 struct SpaceVtable {
     _geom: [usize; 4],

@@ -6,7 +6,6 @@ use std::{
     time::Instant,
 };
 
-/// The frames that the game has submitted and the draw thread has not begun.
 pub(super) struct FrameQueue {
     submitted: Receiver<CommandBuffer>,
     received: VecDeque<CommandBuffer>,
@@ -20,8 +19,6 @@ impl FrameQueue {
         }
     }
 
-    /// Waits for the next frame and takes it. Returns `None` once the loop has ended and no frame is
-    /// left.
     pub fn next(&mut self) -> Option<CommandBuffer> {
         if self.received.is_empty() {
             self.receive();
@@ -31,7 +28,7 @@ impl FrameQueue {
             .or_else(|| self.submitted.recv().ok())
     }
 
-    /// Returns the frame that follows if it was received already.
+    /// `None` also if the next frame is submitted but not received yet.
     pub fn front(&self) -> Option<&CommandBuffer> {
         self.received.front()
     }
@@ -41,13 +38,11 @@ impl FrameQueue {
         !self.received.is_empty()
     }
 
-    /// Adds a frame after all that were submitted.
     pub fn push(&mut self, frame: CommandBuffer) {
         self.receive();
         self.received.push_back(frame);
     }
 
-    /// Waits until this time and returns `true`, or `false` as soon as a frame comes or the loop ends.
     pub fn stays_empty_until(&mut self, until: Instant) -> bool {
         while self.received.is_empty() {
             let left = until.saturating_duration_since(Instant::now());
@@ -61,7 +56,6 @@ impl FrameQueue {
         false
     }
 
-    /// Takes what the game has submitted by now.
     pub fn receive(&mut self) {
         self.received.extend(self.submitted.try_iter());
     }

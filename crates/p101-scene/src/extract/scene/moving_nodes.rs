@@ -1,5 +1,3 @@
-//! The nodes that every update reads, since nothing announces that they move.
-
 use super::{NodeValues, SceneTracker, SceneTree, TrackedNode};
 use crate::{
     extract::{ExtractError, context::ExtractContext, error::Interrupt},
@@ -9,11 +7,8 @@ use p101_engine::abi::{Controller, Node};
 use p101_hooks::{GameMemory, MemoryError};
 use thunderdome::Index;
 
-/// The root of the world, the billboards, the nodes that a controller or the animation of another figure
-/// changes, and those that are new or changed not long ago.
 pub(super) struct MovingNodes {
     nodes: Vec<MovingNode>,
-    /// A node had no room.
     is_overfull: bool,
 }
 
@@ -21,18 +16,14 @@ struct MovingNode {
     index: Index,
     game_node: *mut Node,
     kind: NodeKind,
-    /// What the next read is compared with, kept here to find idle nodes without a look at the tree.
     values: NodeValues,
     idle_updates: u8,
-    /// Stays in the list however long it is idle.
     is_permanent: bool,
 }
 
 #[derive(Default)]
 pub(super) struct ControllerEffects {
-    /// A controller that no manager updates moves the node.
     pub moves: bool,
-    /// One shows and hides the node, or it has too many to tell.
     pub changes_visibility: bool,
 }
 
@@ -75,20 +66,16 @@ impl MovingNodes {
         self.is_overfull = false;
     }
 
-    /// Has every update read the node until it was idle for long, and compare it with what was last
-    /// sent. A node in a skeleton is left to the poses.
     pub(super) fn add(&mut self, tree: &mut SceneTree, index: Index) {
         if tree.nodes[index].skeleton_position.is_none() {
             self.insert(tree, index, false);
         }
     }
 
-    /// Has every update read the node from now on, also in a skeleton.
     pub(super) fn add_permanently(&mut self, tree: &mut SceneTree, index: Index) {
         self.insert(tree, index, true);
     }
 
-    /// Has the next update compare the node with what was last sent, if it is in the list.
     pub(super) fn compare_anew(&mut self, node: &TrackedNode) {
         if let Some(position) = node.moving_position {
             self.nodes[usize::from(position)].values = node.values;
@@ -127,8 +114,6 @@ impl MovingNodes {
 }
 
 impl SceneTracker {
-    /// Reads the nodes that can move and sends what has changed. Fails if one of them has no place in
-    /// the list.
     pub fn update_moving_nodes(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -155,9 +140,7 @@ impl SceneTracker {
         Ok(())
     }
 
-    /// Reads a node and sends what has changed. Returns whether it stays in the list, as a permanent one
-    /// always does. Another leaves if it was idle for long, unless a controller moves it and its transform
-    /// is needed, or if it changes while it is in a skeleton.
+    /// Returns whether the node stays in the list.
     fn update_moving_node(
         &mut self,
         context: &mut ExtractContext<'_>,

@@ -9,7 +9,6 @@ use windows::{
     core::{Error, Result as WindowsResult},
 };
 
-/// An address in the game's process. It need not be readable.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[repr(transparent)]
 pub struct Address(usize);
@@ -28,8 +27,6 @@ impl Address {
         Self::from_ptr(unsafe { transmute_copy::<F, *const ()>(&function) })
     }
 
-    /// # Safety
-    /// `F` must be the type of the function at this address.
     pub(crate) unsafe fn to_function<F: Copy>(self) -> F {
         const { assert!(size_of::<F>() == size_of::<usize>()) }
         unsafe { transmute_copy(&self.as_ptr::<()>()) }
@@ -51,8 +48,6 @@ impl Address {
         std::ptr::with_exposed_provenance_mut(self.0)
     }
 
-    /// Returns the allocation, type and protection of the page that this address lies in, and how far
-    /// the pages from there on have the same.
     pub(crate) fn query_region(self) -> WindowsResult<MEMORY_BASIC_INFORMATION> {
         let mut region = MEMORY_BASIC_INFORMATION::default();
         let length = size_of_val(&region);
@@ -62,11 +57,6 @@ impl Address {
         Ok(region)
     }
 
-    /// Changes the protection of the pages that these bytes lie in. Returns the old one of the first
-    /// page.
-    ///
-    /// # Safety
-    /// Whoever uses the pages meanwhile must get along with the new protection.
     pub(crate) unsafe fn protect(
         self,
         byte_count: usize,

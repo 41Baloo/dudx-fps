@@ -2,7 +2,7 @@ use super::Transform;
 use glam::{Mat3, Mat4, Vec3, camera::lh::proj::directx};
 use p101_scene::stream::{self, Frustum};
 
-/// The camera that shows the world. Its x-axis points forward, y up and z to the right.
+/// Its x-axis points forward, y up and z to the right.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Camera {
     pub world: Transform,
@@ -11,7 +11,6 @@ pub struct Camera {
 }
 
 impl Camera {
-    /// Returns the forward, up and right axes of the camera.
     pub(crate) fn axes(&self) -> [Vec3; 3] {
         let rotation = self.world.rotation;
         [rotation.x_axis, rotation.y_axis, rotation.z_axis]
@@ -23,8 +22,7 @@ impl Camera {
         Mat4::from_mat3_translation(rotation, rotation * -self.world.translation)
     }
 
-    /// The perspective matrix is written out, because that of `glam` rounds otherwise than the
-    /// engine's, and the comparison with its registers would notice.
+    /// Written out, because the perspective matrix of `glam` rounds otherwise than the engine's.
     fn projection(&self) -> Mat4 {
         let sides = self.frustum;
         let [left, right, top, bottom] = [sides.left, sides.right, sides.top, sides.bottom];
@@ -54,7 +52,6 @@ impl From<stream::Camera> for Camera {
     }
 }
 
-/// A shader constant that is computed from the camera, the world transform of a draw or both.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum CameraConstant {
     /// Register `i` holds row `i` of the matrix, or its column `i` if it is transposed.
@@ -101,7 +98,6 @@ impl CameraConstant {
         })
     }
 
-    /// Returns the values of up to four registers. The eye has only the first.
     pub fn rows(self, matrices: &CameraMatrices, world: impl FnOnce() -> Mat4) -> [[f32; 4]; 4] {
         let camera = &matrices.camera;
         let eye = |value: Vec3, w| [value.extend(w).into(), [0.; 4], [0.; 4], [0.; 4]];
@@ -126,7 +122,6 @@ impl CameraConstant {
     }
 }
 
-/// A camera with the matrices that shaders get.
 #[derive(Clone, Copy, Debug)]
 pub struct CameraMatrices {
     pub(super) camera: Camera,

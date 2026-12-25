@@ -1,9 +1,3 @@
-//! What stands between the game and Direct3D: our vtable of the device, state blocks of ours, and
-//! hooks on the buffers and on the back buffer.
-//!
-//! `device_creation` gives the game's device our vtable. `device_vtable` lists every method of the device
-//! and what becomes of a call. `device_methods` has those that do more than hand their call on.
-
 mod arguments;
 mod back_buffer;
 mod buffer_hooks;

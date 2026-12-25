@@ -5,15 +5,13 @@ use p101_engine::abi::{Name, Node, Vtable};
 use p101_hooks::{Address, Game, MemoryError};
 use std::{ffi::c_char, ptr::null_mut};
 
-/// The bone that the game would find for each name that an animation requests, null if there is
-/// none. Names are compared by address, because the engine keeps equal ones only once.
+/// Names are compared by address, because the engine keeps equal ones only once.
 #[derive(Default)]
 pub(super) struct BoneIndex(HashMap<*const c_char, *mut Node>);
 
 impl BoneIndex {
     const MAX_NODES: usize = 1 << 16;
 
-    /// Searches a figure once, in the game's order, for all names that the animation requests.
     pub fn build(game: Game<'_>, key: &BindingKey) -> Result<Self, CutError> {
         let layout = &game.engine().controller_manager;
         let count = game.read_field(&layout.target_id_count, key.pose_binding)?;
@@ -27,15 +25,11 @@ impl BoneIndex {
         Ok(index)
     }
 
-    /// Returns the bone, null if the figure has none of this name, or `None` if the game has to
-    /// search itself: for a name that the animation does not request, and for a bone at or below a
-    /// node with a hooked search, because only that hook can mark it.
+    /// `Some(null)` means no match. Hooked searches need `None` so the hook can mark the bone.
     pub fn find(&self, name: *const c_char) -> Option<*mut Node> {
         self.0.get(&name).copied()
     }
 
-    /// Finds the first bone of each name, and removes a name whose first bone is one with a hooked
-    /// search or lies below one.
     fn collect_bones(&mut self, game: Game<'_>, search_root: *mut Node) -> Result<(), CutError> {
         let layout = &game.engine().node;
         let unsearchable_name = game.read_global(&layout.unsearchable_name)?;
@@ -72,8 +66,6 @@ impl BoneIndex {
         Ok(())
     }
 
-    /// Returns whether the game's search goes on to the children of an object with this vtable.
-    /// Fails for one whose search we do not know, such as our hook.
     fn searches_children(game: Game<'_>, vtable: *mut Vtable<Node>) -> Result<bool, CutError> {
         let layout = &game.engine().node;
         let find = game.read_method(&layout.find_by_name.slot, vtable)?;
@@ -86,7 +78,6 @@ impl BoneIndex {
         }
     }
 
-    /// Returns whether the game's search skips a node and all below it.
     fn is_unsearchable(
         game: Game<'_>,
         node: *mut Node,

@@ -1,23 +1,6 @@
-//! The meshes of the scene: each is sent whole once, then only what changes.
-//!
-//! What notices a change of a sent mesh:
-//!
-//! | What changed | Noticed by | When | Then |
-//! |---|---|---|---|
-//! | an [input](inputs): material, lights, texture transform, environment projection | [`SentInputs`] | at once if animated, else in turn | the inputs are sent |
-//! | a pointer to an input, or an alpha that the pipeline state depends on | [`InputPointers`](inputs::InputPointers) | at once if animated, else in turn | the mesh is read again |
-//! | what the shader holds | the detector in the [`ShaderCache`](shaders::ShaderCache) | in turn | the mesh is read again |
-//! | what a buffer holds, or a bone of the skin | the [`ChangeDetector`], by a counter of the hooks or of the [`SceneTree`] | in turn | the mesh is read again |
-//! | anything else that is watched | the [`ChangeDetector`], by the value | in turn | the mesh is read again |
-//!
-//! A mesh is *animated* if the game may change its inputs in every update; moving bones do not count.
-//! One whose [`path`](inputs::InputPointers::path) to the inputs is unknown is compared whole each time.
-//! *In turn* is within [`MeshTracker::UPDATES_PER_SWEEP`] updates, if the time suffices. A mesh is *read
-//! again* once it is visible and the stream has room, and its geometry and its pipeline state are sent if
-//! they differ in the [`MeshVersion`]. From the update that notices the change until then the game draws it.
-//!
-//! What the engine writes only once is not watched: the transforms and spheres of a skin, the code of a
-//! program, names and the tables of sampler states.
+//! A mesh is animated if its inputs need checking each update or it is outdated.
+//! Bone motion alone does not count. We assume skin transforms and bounds, program code,
+//! names and sampler tables stay fixed.
 
 mod buffer;
 mod change_detector;
@@ -45,15 +28,11 @@ use shaders::ShaderIndex;
 use std::{collections::VecDeque, mem::offset_of};
 use thunderdome::Index;
 
-/// A mesh as the mirror has it, and what it was read from.
-///
 /// What is read in every update comes first, to lie in few cache lines.
 #[repr(C)]
 struct SentMesh {
     node: Index,
-    /// Whether [`MeshTracker::animated`] has it.
     is_in_animated: bool,
-    /// Whether it changed in more than its inputs and could not be read again yet.
     is_outdated: bool,
     inputs: SentInputs,
     version: MeshVersion,
@@ -76,27 +55,22 @@ impl SentMesh {
         }
     }
 
-    /// Returns whether every update has to look at the mesh: because it is outdated, or because the game may
-    /// change its inputs at any time. The fade of a figure without a game object shows only in the materials
-    /// of its meshes.
+    /// The fade of a figure without a game object shows only in the materials of its meshes.
     fn is_animated(&self, tree: &SceneTree) -> bool {
         self.is_outdated || self.inputs.is_animated() || tree.is_in_figure_without_object(self.node)
     }
 }
 
-/// The index of a mesh in [`MeshTracker::sent`]. That of its node in the [`SceneTree`] is another.
+/// Index in [`MeshTracker::sent`], not that of the node in the [`SceneTree`].
 #[derive(Clone, Copy)]
 struct MeshIndex(Index);
 
-/// Sends the meshes to the mirror and keeps them current. A particle system of quads counts as a mesh.
-///
-/// A mesh that is neither sent nor left to the game waits in [`SceneTracker::waiting_meshes`] to be read,
-/// or in the [`SceneTree`] until the engine has picked a shader for it.
+/// A particle system of quads counts as a mesh.
 pub(crate) struct MeshTracker {
     sent: RoundRobinArena<SentMesh>,
-    /// The animated and the outdated meshes among the sent ones. The addresses are only prefetched.
+    /// The pointers are only prefetched.
     animated: Vec<(MeshIndex, *const SentMesh)>,
-    /// The nodes of the meshes left to the game, with the one to try again next in front.
+    /// The one to try again next is in front.
     fallbacks: VecDeque<(Index, MeshFallback)>,
     logged_fallbacks: LoggedKinds<MeshFallback>,
     reader: MeshReader,
@@ -105,7 +79,6 @@ pub(crate) struct MeshTracker {
 
 impl MeshTracker {
     const MAX_SENT: usize = 1 << 13;
-    /// Updates until each sent mesh is compared and each fallback tried again.
     const UPDATES_PER_SWEEP: u32 = 20;
     const MIN_COMPARED: u32 = 128;
     const MIN_RETRIED: usize = 8;
@@ -130,15 +103,11 @@ impl MeshTracker {
         self.lights.clear();
     }
 
-    /// Starts a new update. Call it before any other method.
     pub fn begin_update(&mut self) {
         self.lights.begin_update();
         self.reader.shaders.begin_update();
     }
 
-    /// Sends the changed inputs of every animated mesh that is not hidden. A visible one that changed in
-    /// more than its inputs is read again while `reread_budget` lasts and the stream has room, else its
-    /// unit goes back to the game.
     pub fn update_animated(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -227,9 +196,6 @@ impl MeshTracker {
         Ok(())
     }
 
-    /// Compares the next sent meshes in turn with the game and sends what changed. One that changed in more
-    /// than its inputs and is hidden, or for which the stream has no room, is left to
-    /// [`Self::update_animated`]. The unit of a visible one goes back to the game at once.
     pub fn compare_sent(
         &mut self,
         context: &mut ExtractContext<'_>,
@@ -280,7 +246,6 @@ impl MeshTracker {
         Ok(())
     }
 
-    /// Returns the inputs of an animated mesh, or `None` if it must be read again.
     fn read_animated_inputs(
         &mut self,
         mesh: MeshIndex,
@@ -296,8 +261,6 @@ impl MeshTracker {
         sent.inputs.pointers.read(&mut self.lights, context).ok()
     }
 
-    /// Returns the inputs of a mesh, or `None` if it must be read again, because anything else that was
-    /// read of it has changed or cannot be read.
     fn read_inputs_if_unchanged(
         &mut self,
         mesh: MeshIndex,

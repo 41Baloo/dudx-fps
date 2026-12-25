@@ -17,12 +17,9 @@ use p101_engine::{Engine, Method};
 use slot::{Patch, PointerSlot};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// What a hook does with a call.
 pub enum Decision<S, R> {
-    /// Goes on to the game's function, or to the step `through` in its place. The value goes to
-    /// `through` and `after`.
+    /// The value goes to `through` and `after`.
     Forward(S),
-    /// Returns this result, without the game's function, `through` or `after`.
     Replace(R),
 }
 
@@ -36,19 +33,10 @@ impl Decision<(), ()> {
     }
 }
 
-/// Hooks that need each other. They go live in the order in which they were added, so a hook that
-/// puts work off is added after those that do this work later.
-///
-/// ```ignore
-/// let mut hooks = HookSet::default();
-/// hooks.for_feature(engine, &FEATURE).add(|e| &e.body.update, UpdateBody::site())?;
-/// hooks.install()?;
-/// ```
 #[derive(Default)]
 pub struct HookSet(Vec<Patch>);
 
 impl HookSet {
-    /// Returns what adds the hooks of a feature to this set.
     pub fn for_feature(
         &mut self,
         engine: Live<Engine>,
@@ -61,9 +49,8 @@ impl HookSet {
         }
     }
 
-    /// Installs all hooks, or none if another add-on has hooked one of the methods by then. If a later
-    /// hook fails even so, those before it stay, and this requests shutdown with the reason and returns
-    /// [`HookError::ShuttingDown`]. Once a shutdown is requested, it installs no further ones.
+    /// Hooks go live in order. Add each hook after the ones it needs.
+    /// If a later patch fails, earlier hooks stay and we request shutdown.
     pub fn install(&self) -> Result<(), HookError> {
         self.0.iter().try_for_each(|patch| patch.check())?;
         let mut installed = Self::lock_installed();
@@ -85,21 +72,17 @@ impl HookSet {
         Ok(())
     }
 
-    /// Locks and returns the patches that are in the client's vtables. While the lock is held, no
-    /// [`HookSet`] installs another one, so a vtable that is copied meanwhile misses none.
     fn lock_installed() -> MutexGuard<'static, Vec<Patch>> {
         static INSTALLED: Mutex<Vec<Patch>> = Mutex::new(Vec::new());
         INSTALLED.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Returns what one of the client's slots holds instead of our hook, such as the function of an
-    /// add-on that came after us, or `None` if all hooks are in place.
+    /// Returns what a slot holds instead of our hook, or `None` if all hooks are in place.
     pub fn foreign_function(&self) -> Option<FunctionAddress> {
         self.0.iter().find_map(|patch| patch.foreign_function())
     }
 }
 
-/// Adds the hooks of one feature to a [`HookSet`].
 pub struct FeatureHooks<'a> {
     engine: Live<Engine>,
     feature: &'static Feature,
@@ -107,10 +90,7 @@ pub struct FeatureHooks<'a> {
 }
 
 impl FeatureHooks<'_> {
-    /// Adds a hook on a method, in the vtables that [`Method`] lists.
-    ///
-    /// # Panics
-    /// If the site is already bound.
+    /// Panics if the site is already bound.
     pub fn add<O: 'static, F: Copy + 'static, const N: usize>(
         &mut self,
         select: impl FnOnce(&Engine) -> &Method<O, F, N>,

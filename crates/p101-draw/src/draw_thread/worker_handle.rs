@@ -16,28 +16,21 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The running draw thread, as the game's thread sees it.
 pub(super) struct WorkerHandle {
     thread: JoinHandle<DrawWorker>,
     /// The worker has the receiver and outlives the thread, so no frame is lost.
     submitted: Sender<CommandBuffer>,
-    /// The replies to played frames, each with the buffer of the frame before. That of the played one
-    /// stays for extra frames.
+    /// Each reply comes with the buffer of the frame before: the played one stays for extra frames.
     played: Receiver<(Reply, CommandBuffer)>,
-    /// How many submitted frames have no reply yet.
     queued_frames: usize,
-    /// Buffers of played frames, for later ones.
     free_buffers: Vec<CommandBuffer>,
-    /// Whether the newest reply says that the mirror had a plan.
     has_plan: bool,
     ownership_changes: Vec<OwnershipChanges>,
     game_frame_start: Instant,
 }
 
-/// What the draw thread answers to a frame.
 #[derive(Default)]
 pub(super) struct Reply {
-    /// Whether the mirror had a plan for the frame.
     pub has_plan: bool,
     pub ownership_changes: Option<OwnershipChanges>,
 }
@@ -46,7 +39,6 @@ impl WorkerHandle {
     /// The mirror must have room for every queued frame and the one the game is recording.
     const MAX_QUEUED_FRAMES: usize = LiveMirror::MAX_PLANS - 1;
 
-    /// Starts the draw thread for a device that has these settings.
     pub fn spawn(device: &SharedDevice, state: Box<DeviceState>) -> Result<Self, StartError> {
         let (submitted, frames) = mpsc::channel();
         let (replies, played) = mpsc::channel();
@@ -67,7 +59,6 @@ impl WorkerHandle {
         })
     }
 
-    /// Fails if the draw thread has stopped by itself, as it does when the device is lost.
     pub fn ensure_running(&self) -> Result<(), StopReason> {
         if self.thread.is_finished() {
             return Err(StopReason::WorkerStopped);
@@ -75,8 +66,7 @@ impl WorkerHandle {
         Ok(())
     }
 
-    /// Waits while the draw thread is too far behind. Returns a buffer for the next frame, which may still
-    /// hold an old one.
+    /// The buffer may still hold an old frame.
     pub fn wait_for_buffer(&mut self) -> Result<CommandBuffer, StopReason> {
         wait_until(|| {
             self.take_played();
@@ -124,7 +114,6 @@ impl WorkerHandle {
         });
     }
 
-    /// Returns whether the mirror had a plan for the newest frame that was played.
     pub fn has_plan(&mut self) -> bool {
         self.take_played();
         self.has_plan
@@ -135,8 +124,7 @@ impl WorkerHandle {
         take(&mut self.ownership_changes)
     }
 
-    /// Lets the draw thread finish and returns its worker, which has frames left only if the thread has
-    /// stopped by itself.
+    /// The worker has frames left only if the thread has stopped by itself.
     pub fn join(self) -> DrawWorker {
         let Self {
             thread, submitted, ..
@@ -157,7 +145,6 @@ impl WorkerHandle {
     }
 }
 
-/// Waits for something that the draw thread does. Logs once if that takes long.
 fn wait_until(mut is_done: impl FnMut() -> bool) {
     const LONG: Duration = Duration::from_secs(1);
     let start = Instant::now();

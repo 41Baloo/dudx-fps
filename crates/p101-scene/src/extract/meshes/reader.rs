@@ -14,22 +14,16 @@ use p101_hooks::{ClassCache, ClassName};
 use std::hash::{BuildHasher, Hasher};
 use thunderdome::Index;
 
-/// What was sent of a mesh, to tell whether it has changed when it is read again.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct MeshVersion {
-    /// Hash of the record [`Mesh`](crate::stream::Mesh).
     geometry: u64,
-    /// Hash of the record [`MeshPipelineState`](crate::stream::MeshPipelineState).
     pipeline_state: u64,
-    /// Compared too, because another one may set states that the record does not hold.
     shader: *mut Shader,
 }
 
-/// Reads the meshes one by one, and holds parts of the last one.
 pub(super) struct MeshReader {
     pub shaders: ShaderCache,
     geometry: Geometry,
-    /// Watches what the mesh was read from, but not its shader.
     pub detector: ChangeDetector,
     class_names: ClassCache<ClassName>,
     bytes: Vec<u8>,
@@ -48,8 +42,7 @@ impl MeshReader {
         }
     }
 
-    /// Reads a mesh and returns its pipeline state; the reader has the rest until the next call. Notes in
-    /// `scene` which skin its bones belong to.
+    /// The reader has the rest of the mesh until the next call.
     pub fn read(
         &mut self,
         node: Index,
@@ -87,8 +80,6 @@ impl MeshReader {
         })
     }
 
-    /// Sends the records of the mesh read last that differ from the `old` version, each with the blobs that it names.
-    /// Returns the new version.
     pub fn send_records(
         &self,
         mesh: NodeId,

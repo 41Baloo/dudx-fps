@@ -1,5 +1,3 @@
-//! The types of meshes and of what they are drawn with, as they lie in memory.
-
 mod light;
 mod property;
 mod shader;
@@ -13,16 +11,13 @@ use super::{
 };
 
 structs! {
-    /// The part of a [`Mesh`] that says how it is drawn.
     MeshDrawState at 0xe0 in Mesh {
         0xe0 pub properties: *mut PropertyState,
         0xe8 pub effects: *mut EffectState,
         0xf0 pub material_instances: *mut MaterialInstance,
         0xfc pub material_instance_count: u32,
-        /// The index of the instance that the mesh is drawn with, or `u32::MAX`.
+        /// `u32::MAX` for none.
         0x100 pub active_material_instance: u32,
-        /// Whether the engine checks before every draw that the shader still fits, and picks another
-        /// if not.
         0x104 pub picks_shader_per_draw: u8,
         0x118 pub streams: *mut *mut StreamReference,
         0x124 pub stream_count: u32,
@@ -34,7 +29,6 @@ structs! {
         0x194 pub submesh_count: u16,
     }
 
-    /// A material of a mesh, with the shader that the engine has picked for it.
     MaterialInstance {
         0x00 pub shader: *mut Shader,
         0x08 pub material: *mut Material,
@@ -54,7 +48,7 @@ structs! {
         0x08 pub index: u32,
     }
 
-    /// A buffer of vertices, indices or other data of meshes. `stride` and `size` are in bytes.
+    /// `stride` and `size` are in bytes.
     DataStream {
         0x20 pub regions: *mut DataRegion,
         0x30 pub elements: *mut DataElement,
@@ -65,12 +59,11 @@ structs! {
         0x50 pub access: u8,
         0x52 pub is_locked: u8,
         0x54 pub has_no_stride: u8,
-        /// The bytes in the memory of the process. Null once the engine has uploaded a static
-        /// stream and freed them.
+        /// Null once the engine has uploaded a static stream and freed its bytes.
         0x60 pub system_copy: *mut u8,
     }
 
-    /// The skin of a mesh. Thirteen floats are a [`Transform`](super::Transform), field by field.
+    /// Thirteen floats are a [`Transform`](super::Transform), field by field.
     SkinningModifier {
         0x30 pub flags: u16,
         0x34 pub bone_count: u32,
@@ -82,10 +75,8 @@ structs! {
         0x98 pub bone_bounds: *mut [f32; 4],
     }
 
-    /// The particles of a system that are on show, as arrays with `count` entries each. An array
-    /// that the system does not have is null. They are right for a frame only after its
-    /// [`ParticleLayout::complete`](crate::ParticleLayout::complete). The angles are in radians, and a
-    /// particle is as large as its size times its scale.
+    /// Arrays of `count` entries or null, valid in a frame only after `ParticleLayout::complete`.
+    /// Angles are in radians. A particle is as large as its size times its scale.
     ParticleArrays at 0x1d8 in Node {
         0x1d8 pub count: u32,
         0x230 pub positions: *mut [f32; 3],
@@ -97,14 +88,13 @@ structs! {
         0x270 pub colors: *mut u32,
         0x278 pub angles: *mut f32,
         0x288 pub axes: *mut [f32; 3],
-        /// The node above the trees of all particles. It is nobody's child, so a walk through the
-        /// scene does not find it.
+        /// Above the trees of all particles. Nobody's child, so a scene walk does not find it.
         0x2a8 pub tree_parent: *mut Node,
     }
 }
 
 dense_structs! {
-    /// The part of a [`DataStream`] that a submesh uses. Both numbers count entries of the stream.
+    /// Both numbers count entries of the stream.
     #[derive(Clone, Copy)]
     DataRegion {
         pub start: u32,
@@ -131,8 +121,6 @@ impl MeshDrawState {
     pub const TRIANGLE_LIST: u32 = 0;
     pub const TRIANGLE_STRIP: u32 = 1;
 
-    /// Returns the modifiers that are switched on, or `None` if there are more than the array
-    /// holds.
     pub fn active_modifiers(&self) -> Option<impl Iterator<Item = *mut MeshModifier>> {
         let modifiers = self.modifiers.get(..self.modifier_count.into())?;
         let is_active = |index: usize| self.enabled_modifiers >> index & 1 != 0;
@@ -144,7 +132,6 @@ impl MeshDrawState {
 impl MaterialInstance {
     const SHADER_PICKED: u32 = 2;
 
-    /// Returns whether the engine has picked a shader and nothing has changed since.
     pub fn has_shader(&self) -> bool {
         self.state == Self::SHADER_PICKED && !self.shader.is_null()
     }
@@ -158,8 +145,7 @@ impl DataStream {
     pub const VERTICES: u32 = 1;
     /// Streams used for other data such as submesh bone palettes.
     pub const USER: u32 = 3;
-    /// The two bits for writing in the `lock_flags` of [`UnlockStream`](super::UnlockStream), that of
-    /// the game and that of its tools.
+    /// The write bits of `UnlockStream`'s `lock_flags`: the game's and that of its tools.
     pub const WRITE_LOCKS: u8 = 1 << 1 | 1 << 3;
 
     pub fn is_static(&self) -> bool {
@@ -188,7 +174,7 @@ impl SkinningModifier {
 impl ParticleArrays {
     pub const MASTER_MASK: u32 = 0xfff;
 
-    /// Returns whether each particle has a rotation of its own, not that of its master.
+    /// If not, a particle has the rotation of its master.
     pub fn has_rotations(&self) -> bool {
         !self.angles.is_null() && !self.axes.is_null()
     }

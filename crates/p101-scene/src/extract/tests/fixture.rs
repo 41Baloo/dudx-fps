@@ -17,12 +17,10 @@ thread_local! {
     static STEP: Cell<Duration> = const { Cell::new(Duration::ZERO) };
 }
 
-/// A clock that moves on by one step whenever the extractor reads it.
 pub struct TestClock;
 
 impl TestClock {
-    /// So short a step that no frame of a small scene is late. Copies of buffers, a new scene and
-    /// background work can still take several frames.
+    /// So short a step that no frame of a small scene is late.
     pub const NORMAL: Duration = Duration::from_micros(2);
 
     pub fn set_step(step: Duration) {
@@ -41,15 +39,13 @@ pub struct TestFigure {
     pub mesh: TestMesh,
 }
 
-/// Makes the blob anew for the mirror, which was built with another copy of this crate.
 fn to_mirror_blob(blob: &Blob) -> Arc<p101_scene::stream::Blob> {
     use p101_scene::stream::{Blob, BlobId};
     let hash = blob.id.hash;
     Blob::with_id(BlobId { hash }, blob.bytes.clone())
 }
 
-/// A frame is [`Self::update`], [`Self::deliver`] and [`Self::split`]. No draw thread compares our
-/// draws with the game's here: the test says itself which of them are equal.
+/// A frame is [`Self::update`], [`Self::deliver`] and [`Self::split`].
 pub struct Fixture {
     pub game: &'static TestGame,
     objects: Vec<*mut ClientObject>,
@@ -60,7 +56,6 @@ pub struct Fixture {
     receiver: StreamReceiver,
     mirror: Mirror,
     pub plan: Option<FramePlan>,
-    /// Another number stands for a new draw loop, whose draws nobody has compared yet.
     pub loop_id: u32,
 }
 
@@ -118,8 +113,6 @@ impl Fixture {
         self.particle_systems.insert(particles.node, particles);
     }
 
-    /// Does what the game does when it draws the meshes and particles that are not ours: it ranks the
-    /// meshes and picks the shaders of the particles.
     fn imitate_game_draws(&self) {
         for mesh in self.meshes.values() {
             if !self.is_ours(mesh.node) {

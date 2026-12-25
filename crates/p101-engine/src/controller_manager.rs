@@ -3,8 +3,7 @@ use crate::{abi::*, layout::*, symbols::*};
 const FIND_SLOT: u32 = 0x90;
 
 layout! {
-    /// The controller that plays the animations of a figure. It finds the nodes that they move by
-    /// name, through its palette.
+    /// Plays the animations of a figure. Finds the nodes that they move by name, in its palette.
     ControllerManagerLayout(code) {
         pub vtable: Global<Vtable<Controller>> =
             code.at(build_manager::VTABLE).vtable()?.address(),
@@ -29,8 +28,7 @@ layout! {
 }
 
 layout! {
-    /// The table in which the engine finds the nodes of a figure by name. It keeps those that it has
-    /// found.
+    /// The table in which the engine finds a figure's nodes by name. It keeps those that it found.
     ObjectPaletteLayout(code) {
         let [vtable] = code.function(FIND).vtables(FIND_SLOT)?;
 

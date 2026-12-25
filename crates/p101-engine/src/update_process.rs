@@ -5,14 +5,12 @@ const BEFORE_WALK_SLOT: u32 = 0x18;
 const START_JOBS_SLOT: u32 = 0x20;
 
 layout! {
-    /// An update process holds the settings and the job list of a walk through the scene.
     UpdateProcessLayout(code) {
         let [vtable] = code.function(START_JOBS).vtables::<UpdateProcess, 1>(START_JOBS_SLOT)?;
         let _ = vtable.function_at(BEFORE_WALK_SLOT)?.skip(0, "C2 00 00")?;
 
         /// The process that the game's own walks use.
         pub instance: Global<*mut UpdateProcess> = code.at(update_scene::INSTANCE).global()?,
-        /// Starts the jobs that the walk has collected.
         pub start_jobs: Method<UpdateProcess, StartJobs> =
             code.function(START_JOBS).method(START_JOBS_SLOT)?,
         /// Initializes an empty job list in memory of the caller.

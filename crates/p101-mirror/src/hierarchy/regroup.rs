@@ -6,11 +6,6 @@ use p101_scene::stream::NodeId;
 use std::{mem::take, ops::Range};
 
 impl Hierarchy {
-    /// Puts new nodes and those of dissolved groups into groups again.
-    ///
-    /// Before that it dissolves more: each group in whose run a new node lies, and then, until nothing
-    /// is left to dissolve, small groups beside a small gap and all groups from an ungrouped skin to
-    /// the ones with its bones.
     pub(super) fn regroup(&mut self) {
         let added = take(&mut self.tree.added);
         if added.is_empty() && !self.has_dissolved_groups() {
@@ -56,7 +51,6 @@ impl Hierarchy {
         }
     }
 
-    /// Dissolves the group that would have this added subtree in the middle of its run.
     fn dissolve_group_around(&mut self, subtree_root: NodeId) {
         if !self.groups.is_empty()
             && self.tree.get(subtree_root).is_some()
@@ -68,7 +62,6 @@ impl Hierarchy {
         }
     }
 
-    /// Lets a small gap merge with small groups beside it.
     fn dissolve_beside_small_gaps(&mut self, ungrouped: &UngroupedNodes) {
         for (gap_index, gap) in ungrouped.gaps.iter().enumerate() {
             if gap.is_empty() || ungrouped.cost(gap.clone()) >= UngroupedNodes::SMALL_GROUP_COST {
@@ -81,8 +74,6 @@ impl Hierarchy {
         }
     }
 
-    /// Lets one group take each ungrouped skin, its bones and all that lies between them. A bone
-    /// above its skin needs nothing, because each group has copies of its ancestors.
     fn dissolve_between_skins_and_bones(&mut self, ungrouped: &UngroupedNodes) {
         for (gap_index, gap) in ungrouped.gaps.iter().enumerate() {
             for node in &ungrouped.nodes[gap.clone()] {
@@ -100,7 +91,6 @@ impl Hierarchy {
         }
     }
 
-    /// Returns the groups from a gap up to the group or the gap of this location.
     fn groups_between(
         &self,
         gap_index: usize,

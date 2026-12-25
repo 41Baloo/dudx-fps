@@ -8,22 +8,18 @@ use super::{
 };
 use crate::plan::DrawLists;
 
-/// Nodes that one thread updates and culls.
 pub(super) struct NodeGroup {
     pub members: GroupMembers,
     pub visibility: Visibility,
     pub transforms: GroupTransforms,
     pub skins: Skins,
     pub draw_lists: DrawLists,
-    /// Its work in a frame: one for each own node and one for each bone matrix.
     pub cost: usize,
-    /// Whether the next regroup removes it and puts its nodes into new groups.
     pub is_dissolved: bool,
 }
 
 impl NodeGroup {
-    /// The location of each own node has to name this group already, because skins find their bones by
-    /// it.
+    /// Each own node's location must name this group already, because skins find their bones by it.
     pub fn new(members: GroupMembers, cost: usize, tree: &NodeTree) -> Self {
         Self {
             visibility: Visibility::default(),
@@ -36,7 +32,6 @@ impl NodeGroup {
         }
     }
 
-    /// Updates what is stale and lists what the group draws in this frame.
     pub fn update_and_cull(&mut self, context: &CullContext<'_>) {
         self.visibility.update(&self.members, context);
         self.transforms.update(&self.members, &self.skins);

@@ -123,8 +123,7 @@ impl TestGame {
         *BEFORE_PRESENT.lock().unwrap() = Some(Box::new(run));
     }
 
-    /// Presents a frame and waits until the draw thread is in its `Present`. It stays there until the
-    /// sender is dropped.
+    /// The draw thread stays in its `Present` until the sender is dropped.
     fn block_draw_thread(&self) -> mpsc::Sender<()> {
         let (blocked, is_blocked) = mpsc::channel();
         let (release, released) = mpsc::channel();
@@ -216,7 +215,6 @@ impl TestGame {
     }
 }
 
-/// While the draw thread is blocked, frames queue up, and it drops all but the last.
 #[test]
 fn shows_same_pixels_with_draw_thread() {
     const LAST_FRAME: u8 = 7;
@@ -241,8 +239,7 @@ fn shows_same_pixels_with_draw_thread() {
     assert!(last_picture(Some(blocked)) == expected);
 }
 
-/// The game resets its device when its window gets another size. Direct3D refuses that while anything still
-/// holds the back buffer.
+/// Direct3D refuses a reset while anything still holds the back buffer.
 #[test]
 fn device_resets_while_draw_thread_runs() {
     on_game_thread(|_| ());
@@ -256,7 +253,6 @@ fn device_resets_while_draw_thread_runs() {
     }
 }
 
-/// Meanwhile the loop gives up objects that nobody needs any more, and only the block needs the texture.
 #[test]
 fn state_block_keeps_its_texture() {
     const FRAMES_UNTIL_RELEASE: usize = 40;
