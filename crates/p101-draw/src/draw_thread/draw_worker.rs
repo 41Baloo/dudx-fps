@@ -43,7 +43,7 @@ use std::{
 use windows::{Win32::Foundation::HWND, core::Interface};
 
 /// Windows may wake a thread that much too late.
-const SPIN: Duration = Duration::from_millis(2);
+pub(super) const SPIN: Duration = Duration::from_millis(2);
 
 #[derive(Debug, thiserror::Error)]
 enum DrawError {
@@ -119,8 +119,13 @@ impl DrawWorker {
     }
 
     fn draw_frames(&mut self, replies: &Sender<(Reply, CommandBuffer)>) -> Result<(), DrawError> {
-        while let Some(commands) = self.frames.next() {
+        let mut last_draw_time = Duration::ZERO;
+        while let Some(mut commands) = self.frames.next() {
             let began = Instant::now();
+            let expected_present_end = commands.expected_present_end.take();
+            if let Some(expected_present_end) = &expected_present_end {
+                let _ = expected_present_end.send(began + last_draw_time);
+            }
             let refreshes = Refreshes::of_window(self.device.window());
             self.pace
                 .begin_frame(began, refreshes, commands.frame_start);
@@ -128,6 +133,8 @@ impl DrawWorker {
             let _ = replies.send((reply, buffer));
             if is_drawn {
                 self.present_game_frame()?;
+                last_draw_time = began.elapsed();
+                drop(expected_present_end);
                 self.show_extra_frames()?;
             }
         }
