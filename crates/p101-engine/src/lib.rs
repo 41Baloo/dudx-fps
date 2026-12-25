@@ -19,6 +19,7 @@ mod figure_building;
 mod image;
 mod layout;
 mod mesh;
+mod mouse;
 mod node;
 mod overhead_text;
 mod particles;
@@ -83,6 +84,7 @@ engine! {
     particles { particles: ParticleLayout }
     data_stream { data_stream: DataStreamLayout }
     chat { chat: ChatLayout }
+    mouse { mouse: MouseLayout }
     overhead_text { overhead_text: OverheadTextLayout }
     figure_building { figure_building: FigureBuildingLayout }
     collision { collision: CollisionLayout }

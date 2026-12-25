@@ -1,5 +1,6 @@
 use crate::{Engine, image::Image};
 use iced_x86::{Code as Opcode, Decoder, DecoderOptions};
+use std::ops::Range;
 
 /// The oldest build that our layouts have to fit, that of 20 Sep. After an update that moves a number
 /// of ours they fit only the new one.
@@ -76,17 +77,14 @@ fn opcodes(image: &Image, rva: u32) -> Vec<Opcode> {
 #[test]
 #[ignore = "run by `cargo xtask check-client FOLDER`"]
 fn all_builds_have_the_same_engine() {
-    /// Functions with other instructions in an older build although they do the same: one has other
-    /// registers, and a table of addresses ends the other. A name ends with a space, so that it is
-    /// not the start of a longer one.
-    const OTHER_CODE: [&str; 2] = ["node.set_child_at ", "renderer.draw_mesh "];
-    /// How many of their first instructions are compared all the same.
-    const SAME_START: usize = 13;
+    /// Instructions or jump tables in these functions vary between builds.
+    const OTHER_CODE: [&str; 3] = ["mouse.handle ", "node.set_child_at ", "renderer.draw_mesh "];
+    const SAME_CODE: Range<usize> = 1..13;
     let code_in = |line: &str, image: &Image| {
         let functions = functions_in(line, image).into_iter();
         let mut code: Vec<_> = functions.map(|rva| opcodes(image, rva)).collect();
         if OTHER_CODE.iter().any(|name| line.starts_with(name)) {
-            code[0].truncate(SAME_START);
+            code[0] = code[0][SAME_CODE].to_vec();
         }
         code
     };

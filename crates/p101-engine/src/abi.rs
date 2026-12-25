@@ -41,9 +41,9 @@ opaque_types! {
         PoseHandler, Property, PropertyLink, Renderer, SequenceNames, Simulator,
         SimulatorStep, Surface, TargetGroup, UploadLock, VisibleArray;
     "A class of the game itself. An update can move its fields.":
-        Behavior, Body, CameraController, ChatBox, ChatLine, Client, ClientObject, FileRequest,
-        GameCamera, LoadCallback, OverheadText, Presenter, Preview, RenderBehavior, ResourceManager,
-        ScaleTimer, Timer, View;
+        Behavior, Body, CameraController, ChatBox, ChatLine, Client, ClientObject, Cursor, FileRequest,
+        GameCamera, LoadCallback, MouseMessage, OverheadText, Presenter, Preview, RenderBehavior,
+        ResourceManager, ScaleTimer, Timer, View, WindowManager;
     "An interned string, by the address of its first character. Equal names have the same address. \
      A [`NameHeader`] lies directly before it.":
         Name;
@@ -284,6 +284,7 @@ fn_types! {
     ) -> u8;
     MovePreviewBody = (*mut Preview, *mut Timer, body: *mut SharedPtr<Body>) -> u8;
     ShowChat = (*mut ChatBox, *mut ChatLine) -> usize;
+    HandleMouse = (*mut WindowManager, *mut MouseMessage);
     UpdateText = (*mut OverheadText, now: f32) -> u32;
 
     ViewDraw = (*mut View, *mut *mut Camera, *mut *mut Node) -> u8;
