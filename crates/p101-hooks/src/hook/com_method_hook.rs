@@ -66,6 +66,3 @@ impl<F: Copy, const N: usize> ComMethodHook<F, N> {
         unsafe { original.to_function() }
     }
 }
-
-#[cfg(test)]
-mod tests;

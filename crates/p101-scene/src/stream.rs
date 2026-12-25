@@ -9,11 +9,7 @@ mod queue;
 mod record;
 mod render_state;
 mod scene;
-#[cfg(test)]
-mod tests;
 
-#[cfg(test)]
-pub(crate) use blob::MADE_ON_THREAD;
 pub use blob::{Blob, BlobId};
 pub use mesh::{
     Bone, BoneBound, Primitive, Semantic, SkinRoot, SubmeshRange, VertexElement, VertexFormat,

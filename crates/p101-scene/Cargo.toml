@@ -8,29 +8,25 @@ repository.workspace = true
 [lib]
 doctest = false
 
-[features]
-testing = ["dep:indexmap", "dep:windows", "p101-engine/testing", "p101-hooks/testing"]
-
 [dependencies]
 arrayvec.workspace = true
 crossbeam-queue.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
-indexmap = { workspace = true, optional = true }
 p101-engine = { path = "../p101-engine" }
 p101-hooks = { path = "../p101-hooks" }
 rtrb.workspace = true
 thiserror.workspace = true
 thunderdome.workspace = true
 tracing.workspace = true
-windows = { workspace = true, optional = true }
 zerocopy.workspace = true
 
 [dev-dependencies]
-allocation-counter.workspace = true
 fastrand.workspace = true
+indexmap.workspace = true
+p101-hooks = { path = "../p101-hooks", features = ["testing"] }
 p101-mirror = { path = "../p101-mirror" }
-p101-scene = { path = ".", features = ["testing"] }
+p101-scene = { path = "." }
 
 [lints]
 workspace = true

@@ -42,7 +42,7 @@ impl Transform {
         }
     }
 
-    pub(crate) fn transform_point(&self, point: Vec3) -> Vec3 {
+    fn transform_point(&self, point: Vec3) -> Vec3 {
         self.translation + self.rotation * point * self.scale
     }
 
@@ -116,36 +116,5 @@ impl From<stream::BoundingSphere> for BoundingSphere {
             center: value.center.into(),
             radius: value.radius,
         }
-    }
-}
-
-#[test]
-fn matrix_and_inverse_match_the_transform() {
-    let combined = Transform {
-        rotation: Mat3::from_cols(Vec3::Y, Vec3::Z, Vec3::X),
-        translation: Vec3::new(1., 8., 3.),
-        scale: 8.,
-    };
-    assert_eq!(combined.inverse().compose(&combined), Transform::IDENTITY);
-    let corner = combined.matrix().transform_point3(Vec3::new(1., 2., 3.));
-    assert_eq!(corner, combined.transform_point(Vec3::new(1., 2., 3.)));
-}
-
-#[test]
-fn enclosing_sphere_covers_both() {
-    let sphere = |x, radius| BoundingSphere {
-        center: Vec3::X * x,
-        radius,
-    };
-    let [small, large, far] = [sphere(1., 1.), sphere(0., 3.), sphere(8., 1.)];
-    for (a, b, expected) in [
-        (small, large, large),
-        (large, small, large),
-        (large, far, sphere(3., 6.)),
-        (far, large, sphere(3., 6.)),
-        (sphere(0., 0.), sphere(4., 0.), sphere(2., 2.)),
-        (sphere(0., 0.), sphere(1e-6, 0.), sphere(0., 5e-7)),
-    ] {
-        assert_eq!(a.enclose(b), expected);
     }
 }

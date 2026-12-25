@@ -124,6 +124,36 @@ impl FeatureHooks<'_> {
 }
 
 #[cfg(test)]
-pub(crate) mod test_vtable;
-#[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    use crate::{Address, testing::TestProcess};
+
+    type Method = unsafe extern "system-unwind" fn(u32) -> u32;
+
+    extern "system-unwind" fn add_one(value: u32) -> u32 {
+        value + 1
+    }
+
+    fn before(value: u32) -> Decision<(), u32> {
+        match value {
+            0 => Decision::Replace(100),
+            _ => panic!("a mistake"),
+        }
+    }
+
+    crate::hook_site!(Hook(value: u32) -> u32, any before before);
+
+    #[test]
+    fn calls_the_game_after_a_panic() {
+        static FEATURE: Feature = Feature::new("test");
+        TestProcess::run(|| {
+            let method: &mut Method = Box::leak(Box::new(add_one));
+            let slot = unsafe { PointerSlot::<Method>::new(Address::from_ptr(method)) }.unwrap();
+            let hooks = HookSet(Hook::site().bind(vec![slot], add_one, &FEATURE));
+            hooks.install().unwrap();
+            let results = [0, 1, 0].map(|value| unsafe { slot.load()(value) });
+            assert_eq!(results, [100, 2, 1]);
+            assert_eq!(*Shutdown::reasons(), ["test panicked: a mistake"]);
+        });
+    }
+}

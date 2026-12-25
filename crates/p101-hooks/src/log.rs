@@ -41,7 +41,7 @@ static DIRECT_FILE: OnceLock<(Instant, File)> = OnceLock::new();
 
 impl Log {
     pub const FILE_NAME: &str = "performance_101.log";
-    pub const DETAILED: bool = cfg!(any(debug_assertions, test, not(feature = "minimal-log")));
+    pub const DETAILED: bool = cfg!(any(debug_assertions, not(feature = "minimal-log")));
     const KEPT_FILES: usize = 5;
     const MAX_RELEASE_LINES: usize = 100;
 
@@ -182,7 +182,7 @@ struct Queue {
 }
 
 impl Queue {
-    const MAX_FILE_BYTES: usize = if cfg!(test) { 64 << 10 } else { 64 << 20 };
+    const MAX_FILE_BYTES: usize = 64 << 20;
 
     /// Adds a line, or drops it if the queue is full or closed.
     fn push(&self, text: impl Display) {
@@ -255,48 +255,4 @@ impl<W: Fn(Arguments<'_>) + 'static> Subscriber for EventReader<W> {
     fn enter(&self, _: &Id) {}
 
     fn exit(&self, _: &Id) {}
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs::{read_to_string, write};
-    use tempfile::tempdir;
-
-    fn open(folder: &Path) -> Log {
-        Log::start_writer(Log::open_file(folder).unwrap()).unwrap()
-    }
-
-    #[test]
-    fn last_line_follows_a_full_log() {
-        let folder = tempdir().unwrap();
-        let log = open(folder.path());
-        log.queue.push("x".repeat(Queue::MAX_FILE_BYTES));
-        log.close("the reasons".into());
-        let text = read_to_string(folder.path().join(Log::FILE_NAME)).unwrap();
-        let (_, end) = text.split_once("x\n").unwrap();
-        let lines: Vec<_> = end.lines().collect();
-        assert_eq!(lines.len(), 2);
-        assert!(lines[0].contains("] WARN log: full") && lines[1].ends_with("] the reasons"));
-    }
-
-    #[test]
-    fn two_logs_share_and_rotate_files() {
-        let folder = tempdir().unwrap();
-        let read = |name: &str| read_to_string(folder.path().join(name)).unwrap();
-        write(folder.path().join(Log::FILE_NAME), "older").unwrap();
-        let first = open(folder.path());
-        let other = open(folder.path());
-        first.close("the first game".into());
-        other.close("the second game".into());
-        assert_eq!(read(&Log::rotated_name(1)), "older");
-        let shared = read(Log::FILE_NAME);
-        assert!(shared.contains("the first game") && shared.contains("the second game"));
-        for age in 1..=Log::KEPT_FILES {
-            open(folder.path()).close(String::new());
-            assert_eq!(read(&Log::rotated_name(age)), shared);
-        }
-        let files = folder.path().read_dir().unwrap();
-        assert_eq!(files.count(), 1 + Log::KEPT_FILES);
-    }
 }

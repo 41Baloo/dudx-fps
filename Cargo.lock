@@ -12,12 +12,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "allocation-counter"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "beb9e990c0a33699f1984d85a6abead615ccc72dd8130bf3e15dcabe2ca149c9"
-
-[[package]]
 name = "archery"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -265,7 +259,6 @@ name = "p101-draw"
 version = "0.0.0"
 dependencies = [
  "hashbrown",
- "p101-draw",
  "p101-hooks",
  "p101-mirror",
  "p101-scene",
@@ -311,7 +304,6 @@ version = "0.1.0"
 dependencies = [
  "glam",
  "libloading",
- "object",
  "p101-cuts",
  "p101-draw",
  "p101-engine",
@@ -331,7 +323,6 @@ dependencies = [
  "arrayvec",
  "bitflags",
  "crossbeam-queue",
- "fastrand",
  "glam",
  "hashbrown",
  "p101-hooks",
@@ -347,7 +338,6 @@ dependencies = [
 name = "p101-scene"
 version = "0.0.0"
 dependencies = [
- "allocation-counter",
  "arrayvec",
  "crossbeam-queue",
  "fastrand",
@@ -362,7 +352,6 @@ dependencies = [
  "thiserror",
  "thunderdome",
  "tracing",
- "windows",
  "zerocopy",
 ]
 

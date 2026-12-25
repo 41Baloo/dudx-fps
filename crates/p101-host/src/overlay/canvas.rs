@@ -115,11 +115,6 @@ impl Canvas {
         self.scale
     }
 
-    #[cfg(test)]
-    pub fn pixels(&mut self) -> &[u32] {
-        self.bitmap.pixels()
-    }
-
     /// Returns whether the picture changes. Until the next [`Self::redraw`] the canvas holds a copy of the background.
     pub fn adapt_to_background(&mut self, background: HDC, corner: IVec2) -> bool {
         let [width, height] = self.size().to_array();

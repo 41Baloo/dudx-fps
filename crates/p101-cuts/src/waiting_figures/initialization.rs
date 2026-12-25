@@ -3,9 +3,6 @@
 //! before it binds a sequence if the slice is over, and always before the figure enters the scene.
 //! During a pause the rest of the game sees no manager, and a hidden figure stays hidden.
 
-#[cfg(test)]
-mod tests;
-
 use super::{
     CUT,
     pending_part::{PendingPart, StrongPart},

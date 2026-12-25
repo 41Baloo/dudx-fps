@@ -19,17 +19,12 @@ pub(crate) struct Refreshes {
 
 impl Refreshes {
     /// Returns the refreshes of the monitor that shows the window. The compositor knows only those
-    /// of one monitor, so if the window's has another rate, the start is a guess. For the tests of this
-    /// crate every monitor has 144 Hz.
+    /// of one monitor, so if the window's has another rate, the start is a guess.
     pub fn of_window(window: HWND) -> Self {
         /// The same in every frame, so that the refreshes stay evenly spaced.
         static GUESSED_START: LazyLock<Instant> = LazyLock::new(Instant::now);
         const FALLBACK_RATE: u32 = 60;
-        let rate = if cfg!(test) {
-            144
-        } else {
-            window.refresh_rate().unwrap_or(FALLBACK_RATE)
-        };
+        let rate = window.refresh_rate().unwrap_or(FALLBACK_RATE);
         let interval = Duration::from_secs(1) / rate;
         let has_same_rate = |found: &Self| found.interval.abs_diff(interval) < interval / 32;
         Self::from_compositor()

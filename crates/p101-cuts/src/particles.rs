@@ -1,9 +1,6 @@
 //! Particle systems whose particles are small trees of nodes. The trees are updated only when a
 //! view comes to the system, so its bound is computed from the positions of the particles.
 
-#[cfg(test)]
-mod tests;
-
 use crate::cut::{Cut, CutError};
 use glam::{Mat3, Vec3};
 use p101_engine::abi::{

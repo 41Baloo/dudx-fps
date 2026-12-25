@@ -36,7 +36,7 @@ struct ExpectedDraw {
 
 impl Verifier {
     /// The most units that are compared in one frame.
-    pub const MAX_UNITS: usize = 256;
+    const MAX_UNITS: usize = 256;
 
     /// Queues a draw, unless its unit was queued in an earlier frame since the last sweep or finds
     /// no room.

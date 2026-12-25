@@ -38,11 +38,7 @@ mod loop_control;
 mod tests;
 mod worker_handle;
 
-#[cfg(feature = "testing")]
-pub(crate) use call_target::CallTarget;
 pub use command_buffer::Marker;
-#[cfg(feature = "testing")]
-pub use device_hooks::before_present;
 
 use crate::plan_renderer::FAILED_COMPARISONS;
 use command_buffer::SplitDraws;
@@ -99,16 +95,6 @@ impl DrawThread {
                 );
             }
             thread::sleep(Duration::from_millis(1));
-        }
-    }
-
-    /// Ends the loop and lets none start for an hour, or lets one start with the next `Present`.
-    #[cfg(feature = "testing")]
-    pub fn set_enabled(_: Game<'_>, is_enabled: bool) {
-        const PAUSE: Duration = Duration::from_secs(3600);
-        loop_control::LoopControl::delay_start(if is_enabled { Duration::ZERO } else { PAUSE });
-        if !is_enabled && DrawLoop::is_running() {
-            DrawLoop::stop("set_enabled", StopReason::Requested);
         }
     }
 

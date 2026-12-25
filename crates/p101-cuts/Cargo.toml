@@ -21,7 +21,7 @@ windows.workspace = true
 
 [dev-dependencies]
 fastrand.workspace = true
-p101-scene = { path = "../p101-scene", features = ["testing"] }
+p101-hooks = { path = "../p101-hooks", features = ["testing"] }
 
 [lints]
 workspace = true

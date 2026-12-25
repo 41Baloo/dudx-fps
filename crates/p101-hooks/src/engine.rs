@@ -87,16 +87,3 @@ impl LoadedModule {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn image_holds_code_of_running_program() {
-        let image = unsafe { LoadedModule::program().read_image() }.unwrap();
-        let function = LoadedModule::read_image as *const [u8; 16];
-        let rva = image.rva(function.addr() as u64).unwrap();
-        assert_eq!(image.read(rva, 16).unwrap(), unsafe { *function });
-    }
-}

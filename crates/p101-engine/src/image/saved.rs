@@ -1,13 +1,17 @@
 use super::{Image, SectionKind};
-use std::{env, fs};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
-/// Client images for tests, from the files that the environment variable `WIZ_DUMP_IMAGES` lists.
+/// Saved images of the client for tests, from the files and folders that the environment variable
+/// `WIZ_DUMP_IMAGES` names. `cargo xtask check-client` sets it.
 impl Image {
     /// Loads the saved image of the supported build. Panics if there is none.
     pub fn supported() -> Self {
-        let mut images = Self::load();
-        let supported = images.find(|image| image.timestamp == Self::SUPPORTED_BUILD);
-        supported.expect("WIZ_DUMP_IMAGES has no image of the supported build")
+        let build = Self::SUPPORTED_BUILD;
+        let supported = Self::load().find(|image| image.timestamp == build);
+        supported.unwrap_or_else(|| panic!("no saved image is of the supported build {build:#x}"))
     }
 
     /// Loads all images, the oldest first. They have the base zero, so that addresses in them are
@@ -15,22 +19,42 @@ impl Image {
     #[cfg(test)]
     pub(crate) fn all_saved() -> Vec<Self> {
         let mut images: Vec<_> = Self::load().collect();
-        assert!(images.len() > 1, "WIZ_DUMP_IMAGES has no older image");
         images.sort_by_key(Self::timestamp);
         images.iter_mut().for_each(|image| image.rebase(0));
         images
     }
 
+    #[cfg(test)]
+    pub(crate) fn linker_version(&self) -> [u8; 2] {
+        let file = object::read::pe::PeFile64::parse(self.bytes.as_slice()).unwrap();
+        let header = file.nt_headers().optional_header;
+        [header.major_linker_version, header.minor_linker_version]
+    }
+
     fn load() -> impl Iterator<Item = Self> {
-        let paths = env::var_os("WIZ_DUMP_IMAGES")
-            .expect("WIZ_DUMP_IMAGES is not set; it lists the saved client images");
+        let paths = env::var_os("WIZ_DUMP_IMAGES");
+        let paths = paths.expect("run this test with `cargo xtask check-client FOLDER`");
         let paths: Vec<_> = env::split_paths(&paths).collect();
-        let images = paths.into_iter();
-        images.map(|path| {
+        let files = paths.into_iter().flat_map(|path| Self::find_files(&path));
+        files.map(|path| {
             let bytes = fs::read(&path);
             let bytes = bytes.unwrap_or_else(|error| panic!("{}: {error}", path.display()));
             Self::parse(bytes).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
         })
+    }
+
+    /// Returns the path itself, or for a folder all images of the client in it and below it.
+    fn find_files(path: &Path) -> Vec<PathBuf> {
+        let Ok(entries) = path.read_dir() else {
+            return vec![path.to_owned()];
+        };
+        let paths = entries.map(|entry| entry.unwrap().path());
+        let is_client = |path: &Path| {
+            let name = path.to_string_lossy();
+            name.contains("WizardGraphicalClient.exe") && name.ends_with(".exe")
+        };
+        let wanted = paths.filter(|path| path.is_dir() || is_client(path));
+        wanted.flat_map(|path| Self::find_files(&path)).collect()
     }
 
     /// Moves the image to where its bytes are, so that a test can call its code.

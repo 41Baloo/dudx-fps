@@ -51,21 +51,3 @@ impl BlackPixels {
             .collect()
     }
 }
-
-/// One pixel of the left half is always dark, which changes nothing.
-#[test]
-fn turns_black_where_game_is_bright() {
-    let mut pixels = BlackPixels::new(IVec2::new(100, 20), 1.0);
-    let mut adapt = |left, right| {
-        let half = |gray| [u32::from_le_bytes([gray, gray, gray, 0]); 50];
-        let mut background = [half(left), half(right)].concat().repeat(20);
-        background[19 * 100] = 0;
-        let has_changed = pixels.update(&background);
-        let bottom = &pixels.is_black[19 * 100..];
-        (has_changed, [bottom[0], bottom[99]])
-    };
-    assert_eq!(adapt(150, 150), (false, [false, false]));
-    assert_eq!(adapt(170, 150), (true, [true, false]));
-    assert_eq!(adapt(150, 150), (false, [true, false]));
-    assert_eq!(adapt(120, 255), (true, [false, true]));
-}

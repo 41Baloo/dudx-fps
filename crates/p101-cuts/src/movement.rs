@@ -2,9 +2,6 @@
 //! but one in eight runs all the same, in case the ground moves. The player's own movement tick
 //! always runs.
 
-#[cfg(test)]
-mod tests;
-
 use crate::{
     address_cache::AddressCache,
     cut::{Cut, CutError},

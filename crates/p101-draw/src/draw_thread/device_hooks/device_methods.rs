@@ -29,7 +29,7 @@ use windows::{
 use windows_numerics::Matrix4x4;
 
 /// Missing from the `windows` bindings.
-pub const D3DERR_DEVICELOST: HRESULT = HRESULT(0x8876_0868_u32 as i32);
+const D3DERR_DEVICELOST: HRESULT = HRESULT(0x8876_0868_u32 as i32);
 
 /// # Safety
 /// The pointer must be null or readable as `count` values of `T`.

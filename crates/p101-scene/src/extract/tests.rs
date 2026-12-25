@@ -1,50 +1,28 @@
-//! Tests that read the scene of the test engine and compare what a mirror makes of it with what the game
-//! would draw. `fixture` runs the frames, `comparison` tells how a plan differs from the game's draws and
-//! `particle_system` makes the mesh particles. The other modules hold the tests.
-//!
-//! The mirror links this crate as a library, whose `p101_scene::stream` has other types than
-//! `crate::stream` in a test.
+//! Changes the scene of a saved client at random and compares what the mirror makes of it with what the game
+//! would draw.
 
 mod comparison;
-mod data;
-mod edits;
-mod errors;
-mod fallbacks;
-mod figures;
 mod fixture;
-mod guarded_memory;
-mod mirror_thread;
-mod moving_nodes;
+mod game;
+mod mesh;
 mod particle_system;
-mod particles;
 mod random_changes;
-mod units;
-mod values;
 
 use crate::{
-    extract::{
-        SceneExtraction,
-        error::ExtractError,
-        extractor::Extractor,
-        fallback::{FigureFallback, MeshFallback},
-        test_engine::{FieldAccess, StructAccess, TestGame, TestMesh},
-    },
     stream::NodeId,
-    world_split::{FrameId, OwnershipChange, OwnershipChanges, WorldFallback, WorldSplit},
+    world_split::{OwnershipChange, OwnershipChanges, WorldSplit},
 };
-use fixture::{Fallback, Fixture, TestClock, TestFigure};
-use glam::Vec3;
-use p101_engine::abi::{Node, Transform};
+use fixture::{Fixture, TestClock, TestFigure};
+use game::{SceneNodes, StructAccess, TestGame};
+use glam::{Mat3, Mat4, Vec3};
+use indexmap::IndexMap;
+use mesh::TestMesh;
+use p101_engine::abi::{Node, Transform, mesh::*};
+use p101_hooks::testing::{FieldAccess, new_object, on_game_thread};
 use particle_system::TestParticleSystem;
-use std::{
-    assert_matches,
-    collections::HashMap,
-    ptr::{dangling_mut, null_mut},
-    time::Duration,
-};
+use std::{cell::Cell, collections::HashMap, ptr::null_mut, time::Duration};
 
-impl From<p101_scene::stream::NodeId> for crate::stream::NodeId {
-    fn from(id: p101_scene::stream::NodeId) -> Self {
-        Self::new(id.slot, id.generation)
-    }
+/// The mirror links this crate as a library, whose types are others than those of a test.
+fn to_node_id(id: p101_scene::stream::NodeId) -> NodeId {
+    NodeId::new(id.slot, id.generation)
 }

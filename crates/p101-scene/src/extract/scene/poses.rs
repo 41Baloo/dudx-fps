@@ -78,7 +78,7 @@ impl PosedNode {
 }
 
 impl PoseTracker {
-    pub const MAX_SKELETONS: usize = 1 << 11;
+    const MAX_SKELETONS: usize = 1 << 11;
     const MAX_NODES: usize = 1 << 15;
     const PREFETCH_DISTANCE: usize = 8;
 

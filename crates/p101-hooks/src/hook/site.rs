@@ -129,15 +129,6 @@ impl<F: Copy> HookSite<F> {
         slots.into_iter().map(patch).collect()
     }
 
-    /// Binds the site to a function of a test.
-    ///
-    /// # Panics
-    /// If the site is already bound.
-    #[cfg(feature = "testing")]
-    pub fn bind_fake(&'static self, original: F, feature: &'static Feature) {
-        self.set_binding(Original::Function(original), feature);
-    }
-
     /// # Panics
     /// If the site is already bound.
     pub(super) fn set_binding(&self, original: Original<F>, feature: &'static Feature) {

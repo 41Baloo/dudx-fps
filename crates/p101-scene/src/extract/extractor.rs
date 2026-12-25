@@ -58,20 +58,20 @@ unsafe impl Send for Extractor {}
 impl Extractor {
     /// Time for the edits and for reading a new snapshot, from the start of the update or of
     /// [`Self::begin_particle_search`]. The next update goes on with what is left.
-    pub const SNAPSHOT_BUDGET: Duration = Duration::from_micros(1500);
+    const SNAPSHOT_BUDGET: Duration = Duration::from_micros(1500);
     /// Time for the simulations that the game completes early, from the end of
     /// [`Self::begin_particle_search`]. The game draws the systems that are left.
-    pub const PARTICLE_BUDGET: Duration = Duration::from_millis(1);
+    const PARTICLE_BUDGET: Duration = Duration::from_millis(1);
     /// Time from the start of the update for all that a frame needs. The game draws a frame that takes
     /// longer.
-    pub const FRAME_BUDGET: Duration = Duration::from_millis(4);
+    const FRAME_BUDGET: Duration = Duration::from_millis(4);
     /// Time from the start of the update for reading changed animated meshes again and for the background
     /// tasks.
     const BACKGROUND_BUDGET: Duration = Duration::from_micros(300);
     /// Time that reading animated meshes again and the background tasks each get at least, even in a late update.
-    pub const MIN_BACKGROUND_BUDGET: Duration = Duration::from_micros(100);
+    const MIN_BACKGROUND_BUDGET: Duration = Duration::from_micros(100);
     /// A snapshot that is lost within this time after its earliest start delays the next one by as much.
-    pub const SNAPSHOT_PAUSE: Duration = Duration::from_secs(5);
+    const SNAPSHOT_PAUSE: Duration = Duration::from_secs(5);
 
     pub fn new(
         clock: Clock,
@@ -136,9 +136,9 @@ impl Extractor {
         next
     }
 
-    /// Reads the scene and sends what changed, also if the game has to draw this frame. An error has
-    /// already lost the snapshot when it is returned. Only the tests look at it.
-    pub fn update(&mut self, game: Game<'_>, call: WorldViewCall) -> Result<(), ExtractError> {
+    /// Reads the scene and sends what changed, also if the game has to draw this frame. An error loses the
+    /// snapshot.
+    pub fn update(&mut self, game: Game<'_>, call: WorldViewCall) {
         let timer = WorkTimer::start(self.clock);
         let updated = EditLock::read(game, |game| self.update_scene(game, timer, call));
         let result = match updated {
@@ -152,7 +152,6 @@ impl Extractor {
         if let Err(error) = result {
             self.lose_snapshot(error);
         }
-        result
     }
 
     /// Reads the scene and sends the frame, which the mirror plans while the background tasks run.
@@ -178,7 +177,7 @@ impl Extractor {
     }
 
     /// Returns whether all nodes of the snapshot were sent. Meshes may still wait.
-    pub fn has_snapshot(&self) -> bool {
+    fn has_snapshot(&self) -> bool {
         self.stream.is_open() && self.scene.tree.complete_root().is_some()
     }
 

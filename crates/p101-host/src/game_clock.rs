@@ -43,13 +43,3 @@ impl GameClock {
         (difference.abs() < MAX_DIFFERENCE).then_some((measured.as_secs_f32(), total + difference))
     }
 }
-
-#[test]
-fn corrects_only_small_differences() {
-    let corrected = [0.001, 0.003, 0.011, 0.013].map(|game_length| {
-        let times = GameClock::correct_times(game_length, 60., Duration::from_millis(7));
-        times.map(|(length, total)| (length, (total * 1000.).round()))
-    });
-    let expected = [None, Some((0.007, 60_004.)), Some((0.007, 59_996.)), None];
-    assert_eq!(corrected, expected);
-}

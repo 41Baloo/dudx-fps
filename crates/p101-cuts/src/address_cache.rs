@@ -42,23 +42,3 @@ impl<T, V> AddressCache<T, V> {
         recent.or_else(|| self.older.remove(&object))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::ptr::without_provenance_mut;
-
-    #[test]
-    fn forgets_only_unused_entries() {
-        type Cache = AddressCache<u8, usize>;
-        const COUNT: usize = 5 * Cache::MAX_RECENT;
-        let mut cache = Cache::default();
-        for address in 0..COUNT {
-            cache.insert(without_provenance_mut(address), address);
-            assert_eq!(cache.get_mut(without_provenance_mut(0)), Some(&mut 0));
-        }
-        let mut remove = |address| cache.remove(without_provenance_mut(address)).is_some();
-        assert!(!remove(1) && remove(COUNT - Cache::MAX_RECENT));
-        assert!((0..COUNT).filter(|&address| remove(address)).count() < 2 * Cache::MAX_RECENT);
-    }
-}

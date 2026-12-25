@@ -18,29 +18,20 @@ impl TestProcess {
     const CHILD_MARKER: &str = "P101_TEST_CHILD";
     const TIMEOUT_MS: u32 = 300_000;
 
-    /// Runs the current test again in a child process with a temporary folder of its own, and there the
-    /// body. Returns what the child wrote to stderr, or `None` in the child.
-    ///
-    /// # Panics
-    /// As [`Self::check`] does.
-    pub fn run(body: impl FnOnce()) -> Option<String> {
+    /// Runs the current test again in a child process, and there the body.
+    pub fn run(body: impl FnOnce()) {
         if env::var_os(Self::CHILD_MARKER).is_some() {
-            body();
-            return None;
+            return body();
         }
         let mut command = Command::new(env::current_exe().unwrap());
         command.args(["--exact", thread::current().name().unwrap()]);
         command.args(["--include-ignored", "--nocapture"]);
         command.env(Self::CHILD_MARKER, "");
-        Some(Self::check(&mut command))
+        Self::check(&mut command);
     }
 
-    /// Runs one test in a process with a temporary folder of its own, and returns what it wrote to
-    /// stderr.
-    ///
-    /// # Panics
-    /// If the test fails or needs more than five minutes.
-    pub fn check(command: &mut Command) -> String {
+    /// Runs one test in a process with a temporary folder of its own, for at most five minutes.
+    pub fn check(command: &mut Command) {
         let folder = tempdir().unwrap();
         command.env("TMP", folder.path());
         let paths = ["stdout", "stderr"].map(|name| folder.path().join(name));
@@ -56,6 +47,5 @@ impl TestProcess {
             paths.map(|path| String::from_utf8_lossy(&fs::read(path).unwrap()).into_owned());
         let has_passed = status.success() && text.contains("1 passed");
         assert!(has_passed, "{status} {text}{errors}");
-        errors
     }
 }

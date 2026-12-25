@@ -2,9 +2,6 @@
 //! only once on a PC and gets it from us in every later session.
 
 mod compiled_shader;
-#[cfg(test)]
-mod tests;
-
 use compiled_shader::{CompiledShader, ShaderKey};
 use hashbrown::HashMap;
 use p101_hooks::{Decision, Feature, HookError, LoadedModule, Session, StopSignal, hook_site};

@@ -22,8 +22,5 @@ tracing.workspace = true
 windows.workspace = true
 zerocopy.workspace = true
 
-[dev-dependencies]
-fastrand.workspace = true
-
 [lints]
 workspace = true

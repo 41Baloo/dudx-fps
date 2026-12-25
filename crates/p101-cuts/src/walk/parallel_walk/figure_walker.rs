@@ -1,6 +1,3 @@
-#[cfg(test)]
-mod tests;
-
 use super::{ParallelWalk, figure_queue::FigureQueue};
 use p101_engine::abi::{JobList, Node};
 use p101_hooks::{Session, StopSignal, Walker};
@@ -27,7 +24,7 @@ pub(in crate::walk) struct FigureWalker;
 impl FigureWalker {
     pub const COUNT: usize = 4;
     /// How long a thread sleeps if nothing wakes it.
-    pub const MAX_SLEEP: Duration = Duration::from_secs(1);
+    const MAX_SLEEP: Duration = Duration::from_secs(1);
 
     pub fn start_all(session: &mut Session) {
         let threads = (0..Self::COUNT).map_while(|_| {

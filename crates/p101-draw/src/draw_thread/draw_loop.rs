@@ -26,9 +26,6 @@ static DRAW_LOOP: Mutex<Option<DrawLoop>> = Mutex::new(None);
 /// Why the loop ended. The log puts the name of the call before it.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum StopReason {
-    #[cfg(feature = "testing")]
-    #[error("requested")]
-    Requested,
     #[error("performance_101 is shutting down")]
     ShuttingDown,
     #[error("the draw thread does not support this call")]

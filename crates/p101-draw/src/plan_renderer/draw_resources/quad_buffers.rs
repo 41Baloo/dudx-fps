@@ -26,7 +26,7 @@ impl QuadBuffers {
     /// Each quad is two triangles of a list.
     pub const PRIMITIVE: Primitive = Primitive::TriangleList;
     /// The most that 16-bit indices can reach.
-    pub const MAX_QUADS: usize = 1 << 14;
+    const MAX_QUADS: usize = 1 << 14;
 
     /// Adds the quads of a mesh to the next [`upload`](Self::upload), unless there are too many.
     pub fn add(

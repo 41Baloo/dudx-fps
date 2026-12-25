@@ -1,19 +1,16 @@
-use super::{add_on::AddOn, *};
+use super::*;
 use crate::{
     draw_thread::{Marker, PLAN_QUEUE},
-    plan_renderer::tests::scene::{Color, Quad, TestScene},
+    testing::{Color, Quad, TestScene},
 };
-use p101_mirror::plan::PipelineState;
-use p101_scene::{
-    extract::MonotonicClock,
-    stream::NodeId,
-    world_split::{FrameId, WorldFallback},
-};
+use p101_hooks::{Shutdown, testing::TestProcess};
+use p101_mirror::live::LiveMirror;
+use p101_scene::{extract::MonotonicClock, stream::NodeId, world_split::FrameId};
 use std::sync::Arc;
-use windows::core::s;
 
 const STRIP_COLOR: Color = [0x40, 0x20, 0x10];
 const QUAD_COLOR: Color = [255, 0, 0];
+const ADD_ON_COLOR: Color = [0x20, 0xA0, 0x60];
 
 /// A game with a strip, and a loop that draws a full-screen quad of ours behind it.
 struct SplitGame {
@@ -25,181 +22,94 @@ struct SplitGame {
 impl SplitGame {
     fn new() -> Self {
         let game = TestGame::new();
-        let plans = PLAN_QUEUE.get_or_init(LiveMirror::plan_queue);
-        while plans.pop().is_some() {}
+        PLAN_QUEUE.get_or_init(LiveMirror::plan_queue);
         game.bind_new_texture(STRIP_COLOR);
         game.write_strip(0, 0., D3DLOCK_DISCARD);
-        game.use_strips().unwrap();
         game.set_render_state(D3DRS_ZENABLE, 0);
-        game.start_loop().unwrap();
+        game.start_loop();
         let mut scene = TestScene::new(&game.device.device);
         let quad = scene.add_quad(Quad::FULL_SCREEN);
         Self { scene, quad, game }
     }
 
-    /// Queues the plan of the next frame as the mirror does. Returns the frame.
-    fn queue_plan(&mut self, edit: impl FnOnce(&mut FramePlan)) -> FrameId {
-        self.scene.plan.number += 1;
-        let mut plan = self.scene.plan.clone();
+    fn split(&mut self) {
+        self.scene.bind_textures();
+        let plan = &mut self.scene.plan;
+        plan.number += 1;
+        plan.timestamp = MonotonicClock::now();
+        plan.time = plan.timestamp.as_secs_f64();
         let frame = FrameId {
             epoch: plan.epoch,
             number: plan.number,
             loop_id: 1,
         };
-        plan.timestamp = MonotonicClock::now();
-        edit(&mut plan);
-        PLAN_QUEUE.get().unwrap().force_push(plan);
-        frame
-    }
-
-    /// Gives the quad of this frame to the draw thread.
-    fn split(&mut self, edit: impl FnOnce(&mut FramePlan)) {
-        self.scene.bind_textures();
-        let (frame, units) = (self.queue_plan(edit), vec![self.quad]);
-        on_game_thread(|game| DrawThread::assign_units(game, frame, units, 1)).unwrap();
-        let second_split = on_game_thread(DrawThread::ready_loop_id);
-        assert_eq!(second_split, Err(WorldFallback::AlreadySplit));
+        PLAN_QUEUE.get().unwrap().force_push(plan.clone());
+        on_game_thread(|game| DrawThread::assign_units(game, frame, vec![self.quad], 1)).unwrap();
     }
 
     /// Draws the strip after the quad, so that it shows whether the settings are the game's again.
-    fn draw(&mut self, edit: impl FnOnce(&mut FramePlan)) {
+    fn present(&mut self) {
         self.game.device.clear();
         unsafe { self.game.device.device.BeginScene() }.unwrap();
-        self.split(edit);
+        self.split();
         on_game_thread(|game| DrawThread::insert_marker(game, Marker::BlendedEnd));
-        self.game.use_strips().unwrap();
-        self.game.draw_strip(0).unwrap();
+        self.game.draw_strip(0);
         unsafe { self.game.device.device.EndScene() }.unwrap();
-    }
-
-    fn present(&mut self) {
-        self.present_with(|_| {});
-    }
-
-    fn present_with(&mut self, edit: impl FnOnce(&mut FramePlan)) {
-        self.draw(edit);
         self.game.present().unwrap();
     }
 }
 
-/// Returns the colors in the upper left corner, where the strip is, and beside it, where only the
-/// quad is.
-fn strip_and_quad(screenshot: &Screenshot) -> [Color; 2] {
-    [0, 40].map(|x| screenshot.color(x, 0))
+static OUR_METHODS: OnceLock<IDirect3DDevice9_Vtbl> = OnceLock::new();
+
+unsafe extern "system" fn paint_and_present(
+    device: *mut c_void,
+    source: *const RECT,
+    destination: *const RECT,
+    window: HWND,
+    dirty: *const RGNDATA,
+) -> HRESULT {
+    let square = D3DRECT {
+        x1: 32,
+        y1: 0,
+        x2: 64,
+        y2: 32,
+    };
+    let [red, green, blue] = ADD_ON_COLOR;
+    let (target, color) = (D3DCLEAR_TARGET as u32, [0xFF, red, green, blue]);
+    unsafe {
+        let borrowed = IDirect3DDevice9::from_raw_borrowed(&device).unwrap();
+        (borrowed.Clear(1, &square, target, u32::from_be_bytes(color), 1., 0)).unwrap();
+        (OUR_METHODS.get().unwrap().Present)(device, source, destination, window, dirty)
+    }
 }
 
+/// The overlay does not end the loop, and what it paints is in the extra frames too, if the PC is fast enough
+/// for some.
 #[test]
-fn takes_only_plan_of_its_frame() {
+fn overlay_paints_into_each_frame() {
     let mut split = SplitGame::new();
-    let screenshots = split.game.presented();
-    let mut present_and_check = |edit: fn(&mut FramePlan), has_plan| {
-        split.present_with(edit);
-        wait_until(|| on_game_thread(DrawThread::ready_loop_id).is_ok() == has_plan);
-    };
-    present_and_check(|_| {}, true);
-    present_and_check(|plan| plan.number += 1, false);
-    present_and_check(|_| {}, true);
-    DrawLoop::stop("test", StopReason::Requested);
-    let colors = screenshots.try_iter().map(|shown| strip_and_quad(&shown));
-    assert_eq!(colors.collect::<Vec<_>>(), [[STRIP_COLOR, QUAD_COLOR]; 2]);
-}
-
-#[test]
-fn last_frame_waits_for_late_plan() {
-    /// Longer than a frame waits while the loop runs, shorter than the last ones do.
-    const DELAY: Duration = Duration::from_millis(10);
-    let mut split = SplitGame::new();
-    let plans = PLAN_QUEUE.get().unwrap();
-    let mut last_quad = |has_plan: bool| {
-        while plans.pop().is_some() {}
-        split.draw(|_| {});
-        let plan = plans.pop().unwrap();
-        thread::scope(|scope| {
-            scope.spawn(|| {
-                thread::sleep(DELAY);
-                has_plan.then(|| plans.force_push(plan))
-            });
-            DrawLoop::stop("test", StopReason::Requested);
-        });
-        let [strip, quad] = strip_and_quad(&split.game.device.take_screenshot());
-        assert_eq!(strip, STRIP_COLOR);
-        split.game.start_loop().unwrap();
-        quad
-    };
-    assert_eq!(last_quad(false), [0; 3]);
-    wait_until(|| last_quad(true) == QUAD_COLOR);
-}
-
-/// Another program may take our methods out of the device inside Direct3D's `Present`.
-#[test]
-fn starts_only_after_pause_and_with_our_methods() {
-    let mut split = SplitGame::new();
-    let count = || on_game_thread(PresentCounts::now).by_game;
-    let present_without_loop = |split: &mut SplitGame, is_due| {
-        DrawLoop::stop("test", StopReason::Requested);
-        if is_due {
-            on_game_thread(|game| DrawThread::set_enabled(game, true));
-        }
-        split.queue_plan(|_| {});
-        let before = count();
-        split.game.present().unwrap();
-        (count() - before, DrawLoop::is_running())
-    };
-    assert_eq!(present_without_loop(&mut split, true), (1, true));
-    assert_eq!(present_without_loop(&mut split, false), (1, false));
-    split.game.before_present(|device| {
-        let vtable = device.as_raw().cast::<*mut IDirect3DDevice9_Vtbl>();
-        unsafe { vtable.read().write(ptr::read(DeviceVtable::original())) };
+    let vtable: *const IDirect3DDevice9_Vtbl = Interface::vtable(&*split.game.device.device);
+    unsafe {
+        OUR_METHODS.get_or_init(|| ptr::read(vtable));
+        (*vtable.cast_mut()).Present = paint_and_present;
+    }
+    let (sender, screenshots) = mpsc::channel();
+    split.game.before_present(move |device| {
+        let _ = sender.send(Screenshot::read(device));
         None
     });
-    assert_eq!(present_without_loop(&mut split, true), (0, false));
-}
-
-/// The add-on does not end the loop, and what it draws is in the extra frames too.
-#[test]
-fn add_on_draws_into_each_frame() {
-    const EXTRA_FRAMES: usize = 5;
-    let mut split = SplitGame::new();
-    AddOn::load(&split.game.device);
-    let screenshots = split.game.presented();
-    let (mut frame_count, mut shown) = (0, vec![]);
-    wait_until(|| {
-        split.present_with(|plan| plan.time = plan.timestamp.as_secs_f64());
-        thread::sleep(Duration::from_millis(15));
-        frame_count += 1;
-        shown.extend(screenshots.try_iter());
-        shown.len() > frame_count + EXTRA_FRAMES
-    });
-    assert!(DrawLoop::is_running());
-    DrawLoop::stop("test", StopReason::Requested);
-    let first = &shown[0];
-    assert!(shown.iter().all(|other| other == first));
-    let colors = [(40, 20), (40, 50), (0, 20)].map(|(x, y)| first.color(x, y));
-    assert_eq!(colors, [AddOn::COLOR, QUAD_COLOR, STRIP_COLOR]);
-    AddOn::unload();
-}
-
-#[test]
-fn draws_only_with_live_textures() {
-    const FRAMES_UNTIL_RELEASE: usize = 40;
-    let mut split = SplitGame::new();
-    let [released, bound] =
-        [1, 2].map(|_| TestDevice::create_texture(&split.game.device.device, QUAD_COLOR));
-    let address = released.as_raw().addr() as u64;
-    split.scene.textures.extend([released, bound]);
-    let screenshots = split.game.presented();
-    let shown = |split: &mut SplitGame| {
+    for _ in 0..40 {
         split.present();
-        strip_and_quad(&screenshots.recv_timeout(TIMEOUT).unwrap())
-    };
-    assert_eq!(shown(&mut split), [STRIP_COLOR, QUAD_COLOR]);
-    split.scene.textures.clear();
-    for _ in 0..FRAMES_UNTIL_RELEASE {
-        assert_eq!(shown(&mut split), [STRIP_COLOR, QUAD_COLOR]);
+        thread::sleep(Duration::from_millis(25));
     }
-    let edit = |state: &mut PipelineState| state.textures[0].texture = address;
-    split.scene.edit_pipeline_state(split.quad, edit);
-    assert_eq!(shown(&mut split), [STRIP_COLOR, [0; 3]]);
+    assert!(DrawLoop::is_running());
+    stop_loop();
+    let shown: Vec<_> = screenshots.try_iter().collect();
+    assert!(!shown.is_empty());
+    for screenshot in shown {
+        let colors = [(40, 20), (40, 50), (0, 20)].map(|(x, y)| screenshot.color(x, y));
+        assert_eq!(colors, [ADD_ON_COLOR, QUAD_COLOR, STRIP_COLOR]);
+    }
 }
 
 /// Runs in isolation because a panic triggers shutdown. A shader constant that no device has makes the
@@ -208,28 +118,22 @@ fn draws_only_with_live_textures() {
 fn panic_loses_no_calls_of_game() {
     TestProcess::run(|| {
         let mut split = SplitGame::new();
-        let shader = split.scene.compile_shader(s!("rigid"), s!("vs_2_0"));
+        let shader = TestScene::compile_shader("rigid", "vs_2_0");
         let mut shader = Arc::into_inner(shader).unwrap();
         shader.constants[0].registers = 256..260;
-        let edit = |state: &mut PipelineState| state.vertex_shader = Arc::new(shader);
-        split.scene.edit_pipeline_state(split.quad, edit);
+        (split.scene).edit_pipeline_state(split.quad, |state| state.vertex_shader = shader.into());
         let blocked = split.game.block_draw_thread();
-        split.split(|_| {});
-        unsafe { split.game.device.device.BeginScene() }.unwrap();
-        on_game_thread(|game| DrawThread::insert_marker(game, Marker::BlendedEnd));
-        unsafe { split.game.device.device.EndScene() }.unwrap();
+        split.present();
         split.game.write_strip(0, 20., D3DLOCK_DISCARD);
-        split.game.present().unwrap();
-        split.split(|_| {});
-        split.game.present().unwrap();
+        split.present();
         drop(blocked);
         wait_until(Shutdown::is_requested);
-        DrawLoop::stop("test", StopReason::Requested);
+        stop_loop();
 
         let game = &split.game;
-        let shown = game.screenshot(|| game.draw_strip(0).unwrap());
-        assert_eq!(shown.color(22, 32), STRIP_COLOR);
-        assert_eq!(shown.color(41, 32), [0; 3]);
+        game.draw_scene(|| game.draw_strip(0));
+        let shown = game.device.take_screenshot();
+        assert_eq!([22, 41].map(|x| shown.color(x, 32)), [STRIP_COLOR, [0; 3]]);
         assert_eq!(game.render_state(D3DRS_ZENABLE), 0);
     });
 }

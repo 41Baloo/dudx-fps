@@ -14,8 +14,8 @@ mod player;
 mod present_counts;
 mod refreshes;
 mod saved_state;
-#[cfg(feature = "testing")]
-pub mod testing;
+#[cfg(test)]
+mod testing;
 mod window;
 
 pub use draw_thread::{DrawThread, Marker};

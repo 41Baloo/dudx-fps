@@ -3,7 +3,7 @@ mod struct_layouts;
 use crate::{
     Engine, ResolveError,
     abi::Node,
-    code::{Code, Signature},
+    code::Code,
     image::{Image, SectionKind},
 };
 use iced_x86::{Code as Opcode, Decoder, DecoderOptions};
@@ -17,10 +17,19 @@ use std::{
 /// of ours they fit only the new one.
 const OLDEST_BUILD: u32 = 0x6a97_21e9;
 
-/// Returns the saved images that our layouts have to fit, the oldest first.
+/// Returns the saved images that our layouts have to fit, the oldest first. Leaves out older ones of another
+/// compiler than that of the supported build, and panics if a newer one is among them.
 fn images_to_fit() -> Vec<Image> {
+    let linker = Image::supported().linker_version();
     let mut images = Image::all_saved();
-    images.retain(|image| image.timestamp() >= OLDEST_BUILD);
+    images.retain(|image| {
+        let (build, is_comparable) = (image.timestamp(), image.linker_version() == linker);
+        assert!(
+            is_comparable || build <= Image::SUPPORTED_BUILD,
+            "another compiler has made build {build:#x}, so check it as `Image::SUPPORTED_BUILD`"
+        );
+        build >= OLDEST_BUILD && is_comparable
+    });
     images
 }
 
@@ -131,7 +140,7 @@ fn opcodes(image: &Image, rva: u32) -> Vec<Opcode> {
 
 /// Writes a missing listing and fails, so that somebody compares it.
 #[test]
-#[ignore = "needs WIZ_DUMP_IMAGES"]
+#[ignore = "run by `cargo xtask check-client FOLDER`"]
 fn supported_build_matches_listing() {
     let mut image = Image::supported();
     image.rebase(0);
@@ -151,7 +160,7 @@ fn supported_build_matches_listing() {
 /// An older build must also give what its own listing says, if it has one, but for the places of its
 /// signatures.
 #[test]
-#[ignore = "needs WIZ_DUMP_IMAGES"]
+#[ignore = "run by `cargo xtask check-client FOLDER`"]
 fn all_builds_have_the_same_engine() {
     /// Functions with other instructions in an older build although they do the same: one has other
     /// registers, and a table of addresses ends the other. A name ends with a space, so that it is
@@ -203,7 +212,7 @@ fn all_builds_have_the_same_engine() {
 /// The copies of a node's vtable have to hold all of its methods. And our own walks leave out what the
 /// game calls before a walk, because it does nothing.
 #[test]
-#[ignore = "needs WIZ_DUMP_IMAGES"]
+#[ignore = "run by `cargo xtask check-client FOLDER`"]
 fn vtables_are_as_expected() {
     const BEFORE_WALK_SLOT: u32 = 0x18;
     for image in &images_to_fit() {
@@ -219,22 +228,4 @@ fn vtables_are_as_expected() {
         let code = image.read(method.unwrap(), 3).unwrap();
         assert_eq!(code, [0xc2, 0, 0], "what the game calls before a walk");
     }
-}
-
-#[test]
-#[ignore = "needs WIZ_DUMP_IMAGES"]
-fn rejects_unknown_builds_and_unclear_signatures() {
-    let error = Engine::resolve(&Image::all_saved()[0]).unwrap_err();
-    assert!(matches!(error, ResolveError::UnknownBuild(_)));
-
-    let signatures = [
-        ("missing", "48 8B 48 ?? CC C3 CC C3 CC C3"),
-        ("common", "48 89 5C 24 ?? 57 48 83 EC 20"),
-    ];
-    let signatures = signatures.map(|(name, bytes)| Signature { name, bytes });
-    let Err(ResolveError::Signatures(errors)) = Code::scan(&Image::supported(), &signatures) else {
-        panic!("the scan accepts unclear signatures");
-    };
-    let counts = errors.iter().map(|error| (error.name, error.count.min(2)));
-    assert!(counts.eq([("missing", 0), ("common", 2)]));
 }

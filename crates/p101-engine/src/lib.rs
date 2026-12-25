@@ -5,8 +5,8 @@
 //! global variables and the fields of the game's own classes in the code of the client. The fields of
 //! the engine's classes and most slots of the vtables are written out as numbers, because no update
 //! has moved them. The tests compare in all saved images the code that reads these fields and the
-//! functions in these slots. They are ignored without `--include-ignored`, so run them after each
-//! change here, and after an update of the game, once [`Image::SUPPORTED_BUILD`] names the new build.
+//! functions in these slots. Run them with `cargo xtask check-client FOLDER` after each change here, and
+//! after an update of the game, once [`Image::SUPPORTED_BUILD`] names the new build.
 
 #![forbid(unsafe_code)]
 

@@ -70,7 +70,7 @@ impl MovableWindow {
         self.window.show(game_window, corner, draw)
     }
 
-    pub fn take_mouse_events(&mut self, game_window: &GameWindow) {
+    fn take_mouse_events(&mut self, game_window: &GameWindow) {
         while let Some(event) = MouseEvent::next(self.handle()) {
             match event {
                 MouseEvent::LeftPress(cursor) => self.begin_left_press(game_window, cursor),
@@ -85,7 +85,7 @@ impl MovableWindow {
         mem::take(&mut self.is_right_clicked)
     }
 
-    pub fn begin_left_press(&mut self, game_window: &GameWindow, cursor: IVec2) {
+    fn begin_left_press(&mut self, game_window: &GameWindow, cursor: IVec2) {
         self.left_press = Some(LeftPress {
             start: cursor,
             start_corner: self.placement.corner(game_window, self.window.size()),
@@ -94,7 +94,7 @@ impl MovableWindow {
         });
     }
 
-    pub fn move_left_press(&mut self, game_window: &GameWindow, cursor: IVec2) {
+    fn move_left_press(&mut self, game_window: &GameWindow, cursor: IVec2) {
         const CLICK_RANGE: i32 = 3;
         let Some(press) = &mut self.left_press else {
             return;

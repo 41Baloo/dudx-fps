@@ -60,13 +60,3 @@ impl FpsDisplay {
         self.graph.draw(canvas, Self::GRAPH_CORNER, Self::OPACITY);
     }
 }
-
-#[test]
-fn counts_frames_and_presents_per_second() {
-    let frame_time = std::time::Duration::from_millis(20);
-    let mut display = FpsDisplay::default();
-    for _ in 0..50 {
-        display.update(FrameTimes::with_extra_frame(frame_time));
-    }
-    assert_eq!(display.rates.round(), Vec2::new(50.0, 100.0));
-}

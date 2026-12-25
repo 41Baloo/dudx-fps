@@ -12,8 +12,6 @@ mod meshes;
 mod names;
 mod round_robin;
 mod scene;
-#[cfg(feature = "testing")]
-pub mod test_engine;
 #[cfg(test)]
 mod tests;
 mod view;

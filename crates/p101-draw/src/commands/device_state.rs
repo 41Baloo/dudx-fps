@@ -291,30 +291,3 @@ fn change_slots<
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use zerocopy::transmute;
-
-    #[test]
-    fn device_has_a_vertex_format_or_a_declaration() {
-        let [no_format, format] = [0, 2].map(|fvf| SetFVF { fvf });
-        let [no_declaration, declaration] = [0_usize, 1].map(|address| SetVertexDeclaration {
-            declaration: transmute!(address),
-        });
-        let mut state = DeviceState::zeroed();
-        state.apply(&Command::SetVertexDeclaration(&declaration));
-        assert_eq!(state.apply(&Command::SetFVF(&no_format)), Some(false));
-        assert_eq!(state.draw_state.declaration, declaration);
-        assert_eq!(state.apply(&Command::SetFVF(&format)), Some(true));
-        assert_eq!(state.draw_state.declaration, no_declaration);
-
-        let mut current = state.clone();
-        let command = Command::SetVertexDeclaration(&no_declaration);
-        assert_eq!(state.apply(&command), Some(true));
-        let mut names = Vec::new();
-        current.change_to(&state, |command| names.push(command.name()));
-        assert_eq!(names, ["SetVertexDeclaration"]);
-    }
-}

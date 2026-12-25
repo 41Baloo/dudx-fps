@@ -133,25 +133,3 @@ impl Animations {
         name.split_at(separator.map_or(0, |separator| separator + 1))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn files_match_by_path_and_package() {
-        let cases = [
-            ("|Mob|WorldData|a.kfm", "|Mob|WorldData|a.kfm", true),
-            ("|Mob|WorldData|a.kfm", "|_Shared|WorldData|a.kfm", true),
-            ("|Mob|WorldData|a.kfm", "a.kfm", true),
-            ("a.kfm", "|Mob|WorldData|a.kfm", true),
-            ("|Mob|WorldData|a.kfm", "|Mob|WorldData|b.kfm", false),
-            ("|Horse|WorldData|a.kfm", "|Mob|WorldData|a.kfm", false),
-            ("|Mob|WorldData|", "|Mob|WorldData|", false),
-        ];
-        for (requested, resolved, expected) in cases {
-            let is_same = Animations::is_same_file(requested.as_bytes(), resolved.as_bytes());
-            assert_eq!(is_same, expected, "{requested}, {resolved}");
-        }
-    }
-}

@@ -1,9 +1,6 @@
 //! The lights that reach a figure or another body, looked up once when the presenter adds it to the
 //! scene. The engine counts lights among its *effects*, which are not those of `effect_ticks`.
 
-#[cfg(test)]
-mod tests;
-
 use crate::cut::Cut;
 use p101_engine::abi::{self, Body, Node, Presenter, SharedPtr, SimpleMethod, mesh::EffectState};
 use p101_hooks::{Decision, Game, Scope, hook_site};

@@ -53,7 +53,7 @@ impl BufferCopies {
     const MAX_COPIES: usize = 1 << 16;
     /// No new copy is made while all blobs together have more bytes than this, those of the mirror and the
     /// plans included.
-    pub const MAX_USED_BYTES: usize = 512 << 20;
+    const MAX_USED_BYTES: usize = 512 << 20;
 
     /// Adds the hooks on the deletion and the writes of buffers. Deletion comes first, so that no copy of a
     /// deleted buffer stays.

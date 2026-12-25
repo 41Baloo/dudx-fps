@@ -21,7 +21,7 @@ use windows::{
 const METHOD_COUNT: usize = size_of::<IDirect3DDevice9_Vtbl>() / size_of::<usize>();
 
 /// Direct3D's own methods, which are the same for all devices that have our vtable.
-pub(super) static ORIGINAL: OnceLock<IDirect3DDevice9_Vtbl> = OnceLock::new();
+static ORIGINAL: OnceLock<IDirect3DDevice9_Vtbl> = OnceLock::new();
 
 /// The ID of the thread that has made the newest device with our vtable.
 static OWNER_THREAD: AtomicU32 = AtomicU32::new(0);
@@ -101,8 +101,8 @@ impl DeviceVtable {
     /// # Panics
     /// If no device has our vtable yet.
     pub fn original() -> &'static IDirect3DDevice9_Vtbl {
-        #[cfg(feature = "testing")]
-        if let Some(changed) = super::test_present::changed_vtable() {
+        #[cfg(test)]
+        if let Some(changed) = crate::draw_thread::tests::changed_methods() {
             return changed;
         }
         let original = ORIGINAL.get();

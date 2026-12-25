@@ -3,9 +3,6 @@
 
 mod binding_key;
 mod bone_index;
-#[cfg(test)]
-mod tests;
-
 use crate::cut::{Cut, CutError};
 use binding_key::BindingKey;
 use bone_index::BoneIndex;

@@ -8,9 +8,6 @@ repository.workspace = true
 [lib]
 doctest = false
 
-[features]
-testing = ["p101-scene/testing"]
-
 [dependencies]
 hashbrown.workspace = true
 p101-hooks = { path = "../p101-hooks" }
@@ -25,7 +22,7 @@ windows-numerics.workspace = true
 zerocopy = { workspace = true, features = ["alloc"] }
 
 [dev-dependencies]
-p101-draw = { path = ".", features = ["testing"] }
+p101-hooks = { path = "../p101-hooks", features = ["testing"] }
 
 [lints]
 workspace = true

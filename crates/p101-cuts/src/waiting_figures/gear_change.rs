@@ -1,8 +1,5 @@
 //! The gear changes of all characters but the player's.
 
-#[cfg(test)]
-mod tests;
-
 use super::{
     CUT,
     held_figure::HeldFigure,
@@ -84,10 +81,7 @@ impl GearChange {
     /// Queues the gear change of a figure that is already built and returns whether it waits. A
     /// second one is not queued while the first still waits, because the game reads the gear when
     /// it builds.
-    pub(super) fn delay(
-        game: Game<'_>,
-        pointer: &SharedPtr<ClientObject>,
-    ) -> Result<bool, CutError> {
+    fn delay(game: Game<'_>, pointer: &SharedPtr<ClientObject>) -> Result<bool, CutError> {
         let engine = game.engine();
         let behavior = game.read_field(&engine.object.render_behavior, pointer.object)?;
         let manager = &engine.render_behavior.actor_manager;
