@@ -44,9 +44,9 @@ impl FpsDisplay {
         self.graph.add(&frames);
     }
 
-    pub fn draw(&self, canvas: &mut Canvas, refresh_rate: u32, is_limited: bool) {
+    pub fn draw(&self, canvas: &mut Canvas, refresh_rate: Option<u32>, is_limited: bool) {
         let [fps, presents] = self.rates.round().to_array();
-        let shown = presents.min(refresh_rate as f32);
+        let shown = refresh_rate.map_or(presents, |rate| presents.min(rate as f32));
         canvas.move_to(Self::RATES_START);
         canvas.draw_text(&fps.to_string(), Self::OPACITY);
         canvas.draw_text(" | ", Self::FAINT_OPACITY);

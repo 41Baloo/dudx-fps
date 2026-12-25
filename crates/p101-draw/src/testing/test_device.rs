@@ -1,8 +1,5 @@
 use super::{OffscreenDevice, Screenshot};
-use crate::{
-    buffer::Buffer,
-    draw_thread::{CallTarget, GAME_WINDOW_CLASS},
-};
+use crate::{buffer::Buffer, draw_thread::CallTarget, window::GAME_WINDOW_CLASS};
 use std::{
     ops::Deref,
     ptr::{null, null_mut},

@@ -1,6 +1,6 @@
 use super::DeviceVtable;
 use crate::{
-    DeviceError, SharedDevice,
+    DeviceError, HwndExt, SharedDevice,
     draw_thread::{
         FEATURE,
         draw_loop::{DrawLoop, StopReason},
@@ -16,12 +16,10 @@ use windows::{
             IDirect3DDevice9,
         },
         System::Threading::GetCurrentThreadId,
-        UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetClassNameW, GetWindowThreadProcessId},
+        UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetWindowThreadProcessId},
     },
     core::{HRESULT, Interface},
 };
-
-pub(crate) const GAME_WINDOW_CLASS: &str = "Wizard Graphical Client";
 
 type CreateDevice = unsafe extern "system-unwind" fn(
     *mut c_void,
@@ -115,14 +113,7 @@ unsafe fn is_of_game(window: HWND, parameters: *const D3DPRESENT_PARAMETERS) -> 
     };
     let window = unsafe { GetAncestor(window, GA_ROOT) };
     let threads = unsafe { [GetWindowThreadProcessId(window, None), GetCurrentThreadId()] };
-    has_game_window_class(window) && threads[0] == threads[1]
-}
-
-pub fn has_game_window_class(window: HWND) -> bool {
-    let mut class = [0; 64];
-    let length = unsafe { GetClassNameW(window, &mut class) };
-    let class = class.into_iter().take(length as usize);
-    class.eq(GAME_WINDOW_CLASS.encode_utf16())
+    window.has_game_window_class() && threads[0] == threads[1]
 }
 
 /// Runs a call that makes or resets the game's device, with vsync turned off in the parameters that it

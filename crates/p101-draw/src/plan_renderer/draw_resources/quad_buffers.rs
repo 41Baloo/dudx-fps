@@ -1,5 +1,5 @@
 use super::{
-    gpu_mesh::{DrawCall, GpuMesh, MeshKey, MeshResources, primitive_type},
+    gpu_mesh::{DrawCall, GpuMesh, MeshKey, MeshResources},
     resource::Resource,
     slot_table::SlotTable,
 };
@@ -42,7 +42,7 @@ impl QuadBuffers {
         let draw_call = DrawCall {
             bones: (0..0).into(),
             command: DrawIndexedPrimitive {
-                primitive_type: primitive_type(Self::PRIMITIVE),
+                primitive_type: Self::PRIMITIVE as u32,
                 base_vertex: 4 * first as i32,
                 min_vertex: 0,
                 vertex_count: 4 * count as u32,

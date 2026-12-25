@@ -42,10 +42,7 @@ mod worker_handle;
 pub(crate) use call_target::CallTarget;
 pub use command_buffer::Marker;
 #[cfg(feature = "testing")]
-pub(crate) use device_hooks::GAME_WINDOW_CLASS;
-#[cfg(feature = "testing")]
 pub use device_hooks::before_present;
-pub use device_hooks::has_game_window_class;
 
 use crate::plan_renderer::FAILED_COMPARISONS;
 use command_buffer::SplitDraws;

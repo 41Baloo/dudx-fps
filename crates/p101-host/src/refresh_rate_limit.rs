@@ -1,4 +1,4 @@
-use p101_draw::refresh_rate;
+use p101_draw::HwndExt;
 use p101_hooks::Game;
 use std::{
     cell::Cell,
@@ -48,7 +48,10 @@ impl RefreshRateLimit {
         if !Self::is_on() {
             return;
         }
-        let interval = Duration::from_secs(1) / refresh_rate(window);
+        let Some(refresh_rate) = window.refresh_rate() else {
+            return;
+        };
+        let interval = Duration::from_secs(1) / refresh_rate;
         let now = Instant::now();
         let due = Self::next_due(LAST_DUE.get(), now, interval);
         LAST_DUE.set(Some(due));

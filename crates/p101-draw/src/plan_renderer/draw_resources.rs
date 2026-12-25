@@ -8,7 +8,6 @@ mod resource_cache;
 mod slot_table;
 mod upload_batch;
 
-pub use gpu_mesh::primitive_type;
 pub use pipeline_state::GpuPipelineState;
 
 use super::{DrawFallback, PendingDraw};

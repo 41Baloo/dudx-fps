@@ -1,5 +1,5 @@
 use glam::IVec2;
-use p101_draw::has_game_window_class;
+use p101_draw::HwndExt;
 use windows::Win32::{
     Foundation::*,
     Graphics::Gdi::ClientToScreen,
@@ -26,7 +26,7 @@ impl GameWindow {
         let handle = unsafe { GetForegroundWindow() };
         let mut process_id = 0;
         unsafe { GetWindowThreadProcessId(handle, Some(&mut process_id)) };
-        let is_game = process_id == std::process::id() && has_game_window_class(handle);
+        let is_game = process_id == std::process::id() && handle.has_game_window_class();
         if !is_game || unsafe { IsIconic(handle) }.as_bool() {
             return None;
         }

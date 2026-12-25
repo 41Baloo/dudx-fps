@@ -82,36 +82,96 @@ fn read_commit() -> Result<Vec<u8>, ReleaseError> {
     )
 }
 
-/// Builds the DLL without the paths of these folders.
-fn build_dll(folders: [&Path; 2], has_watermark: bool) -> Result<Vec<u8>, ReleaseError> {
-    let path = Path::new(DLL);
-    if path.exists() {
-        fs::remove_file(path).map_err(at(path))?;
-    }
-    let flags = folders.map(|folder| format!("--remap-path-prefix={}=~", folder.display()));
-    let mut build = Command::new("cargo");
-    build
-        .args(["build", "--release", "--locked", "--package", "p101-host"])
-        .args(["--target-dir", "target"])
-        .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
-    if !has_watermark {
-        build.args(["--features", "no-watermark"]);
-    }
-    run("cargo build", &mut build)?;
-    fs::read(path).map_err(at(path))
+struct Release {
+    has_watermark: bool,
+    home: PathBuf,
+    cargo_home: PathBuf,
 }
 
-/// Fails if the DLL holds the name of the user, their folder or this PC.
-fn check_private_names(dll: &[u8], home: &Path) -> Result<(), ReleaseError> {
-    let [user, computer] = ["USERNAME", "COMPUTERNAME"].map(env::var_os);
-    let folder = home.file_name().map(OsStr::to_owned);
-    for name in [folder, user, computer].into_iter().flatten() {
-        let name = name.to_string_lossy().into_owned();
-        if has_name(dll, &name) {
-            return Err(ReleaseError::PrivateName(name));
+impl Release {
+    fn build_dll(&self) -> Result<Vec<u8>, ReleaseError> {
+        let path = Path::new(DLL);
+        if path.exists() {
+            fs::remove_file(path).map_err(at(path))?;
         }
+        let flags = [&self.home, &self.cargo_home]
+            .map(|folder| format!("--remap-path-prefix={}=~", folder.display()));
+        let mut build = Command::new("cargo");
+        build
+            .args(["build", "--release", "--locked", "--package", "p101-host"])
+            .args(["--target-dir", "target"])
+            .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
+        if !self.has_watermark {
+            build.args(["--features", "no-watermark"]);
+        }
+        run("cargo build", &mut build)?;
+        fs::read(path).map_err(at(path))
     }
-    Ok(())
+
+    fn check_private_names(&self, dll: &[u8]) -> Result<(), ReleaseError> {
+        let [user, computer] = ["USERNAME", "COMPUTERNAME"].map(env::var_os);
+        let folder = self.home.file_name().map(OsStr::to_owned);
+        for name in [folder, user, computer].into_iter().flatten() {
+            let name = name.to_string_lossy().into_owned();
+            if has_name(dll, &name) {
+                return Err(ReleaseError::PrivateName(name));
+            }
+        }
+        Ok(())
+    }
+
+    fn collect_notices(&self) -> Result<String, ReleaseError> {
+        let mut tree = Command::new("cargo");
+        tree.args(["tree", "--locked", "--package", "p101-host", "--no-dedupe"])
+            .args(["--edges", "normal,no-proc-macro"])
+            .args(["--prefix", "none", "--format", "{p}|{l}"]);
+        let tree = run("cargo tree", &mut tree)?;
+        let tree = String::from_utf8_lossy(&tree);
+        let packages: BTreeSet<_> = tree
+            .lines()
+            .filter(|package| !package.starts_with("p101-"))
+            .filter_map(|package| package.split_once('|'))
+            .collect();
+
+        let mut users = BTreeMap::<_, Vec<_>>::new();
+        for (package, licence) in packages {
+            let mut choices = licence.split(" OR ");
+            if !choices.any(|choice| USABLE_LICENCES.contains(&choice)) {
+                return Err(ReleaseError::UncheckedLicence {
+                    package: package.to_owned(),
+                    licence: licence.to_owned(),
+                });
+            }
+            let licences = read_licences(&self.package_folder(package)?)?;
+            if licences.is_empty() && package.split(' ').next() != Some(WITHOUT_LICENCE_FILE) {
+                return Err(ReleaseError::NoLicenceFile(package.to_owned()));
+            }
+            for text in licences {
+                users.entry(text).or_default().push(package);
+            }
+        }
+        let mut notices = NOTICES.replace("\r\n", "\n");
+        for (text, users) in users {
+            let (line, users) = ("=".repeat(80), users.join("\n"));
+            notices += &format!("\n{line}\n{users}\n\n{text}\n");
+        }
+        Ok(notices)
+    }
+
+    fn package_folder(&self, package: &str) -> Result<PathBuf, ReleaseError> {
+        let registries = self.cargo_home.join("registry/src");
+        let name = package.replacen(" v", "-", 1);
+        for registry in fs::read_dir(&registries).map_err(at(&registries))? {
+            let folder = registry.map_err(at(&registries))?.path().join(&name);
+            if folder.exists() {
+                return Ok(folder);
+            }
+        }
+        Err(ReleaseError::NoSource {
+            package: package.to_owned(),
+            registries,
+        })
+    }
 }
 
 /// Returns whether the bytes hold the name in UTF-8 or UTF-16, in upper or lower case. A name in the address of the
@@ -135,60 +195,6 @@ fn test_dll() -> Result<(), ReleaseError> {
         .args(["--test", "dll", "--", "--nocapture"])
         .env("P101_TEST_RELEASE", dll);
     run("the test of the release", &mut test).map(drop)
-}
-
-/// Returns the licences of all libraries in the DLL, each with the packages that use it.
-fn collect_notices(cargo_home: &Path) -> Result<String, ReleaseError> {
-    let registries = cargo_home.join("registry/src");
-    let mut tree = Command::new("cargo");
-    tree.args(["tree", "--locked", "--package", "p101-host", "--no-dedupe"])
-        .args(["--edges", "normal,no-proc-macro"])
-        .args(["--prefix", "none", "--format", "{p}|{l}"]);
-    let tree = run("cargo tree", &mut tree)?;
-    let tree = String::from_utf8_lossy(&tree);
-    let packages: BTreeSet<_> = tree
-        .lines()
-        .filter(|package| !package.starts_with("p101-"))
-        .filter_map(|package| package.split_once('|'))
-        .collect();
-
-    let mut users = BTreeMap::<_, Vec<_>>::new();
-    for (package, licence) in packages {
-        let mut choices = licence.split(" OR ");
-        if !choices.any(|choice| USABLE_LICENCES.contains(&choice)) {
-            return Err(ReleaseError::UncheckedLicence {
-                package: package.to_owned(),
-                licence: licence.to_owned(),
-            });
-        }
-        let licences = read_licences(&package_folder(&registries, package)?)?;
-        if licences.is_empty() && package.split(' ').next() != Some(WITHOUT_LICENCE_FILE) {
-            return Err(ReleaseError::NoLicenceFile(package.to_owned()));
-        }
-        for text in licences {
-            users.entry(text).or_default().push(package);
-        }
-    }
-    let mut notices = NOTICES.replace("\r\n", "\n");
-    for (text, users) in users {
-        let (line, users) = ("=".repeat(80), users.join("\n"));
-        notices += &format!("\n{line}\n{users}\n\n{text}\n");
-    }
-    Ok(notices)
-}
-
-fn package_folder(registries: &Path, package: &str) -> Result<PathBuf, ReleaseError> {
-    let name = package.replacen(" v", "-", 1);
-    for registry in fs::read_dir(registries).map_err(at(registries))? {
-        let folder = registry.map_err(at(registries))?.path().join(&name);
-        if folder.exists() {
-            return Ok(folder);
-        }
-    }
-    Err(ReleaseError::NoSource {
-        package: package.to_owned(),
-        registries: registries.to_owned(),
-    })
 }
 
 /// Returns the licences in a folder and all folders below it, as a package can hold a copy of
@@ -217,10 +223,14 @@ fn make_release(has_watermark: bool) -> Result<(), ReleaseError> {
     let commit = read_commit()?;
     let home = env::home_dir().ok_or(ReleaseError::NoHome)?;
     let cargo_home = env::var_os("CARGO_HOME").filter(|path| !path.is_empty());
-    let cargo_home = cargo_home.map_or_else(|| home.join(".cargo"), PathBuf::from);
-    let notices = collect_notices(&cargo_home)?;
-    let dll = build_dll([&home, &cargo_home], has_watermark)?;
-    check_private_names(&dll, &home)?;
+    let release = Release {
+        has_watermark,
+        cargo_home: cargo_home.map_or_else(|| home.join(".cargo"), PathBuf::from),
+        home,
+    };
+    let notices = release.collect_notices()?;
+    let dll = release.build_dll()?;
+    release.check_private_names(&dll)?;
     test_dll()?;
     if read_commit()? != commit {
         return Err(ReleaseError::NewCommit);

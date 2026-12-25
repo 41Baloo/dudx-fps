@@ -16,9 +16,10 @@ mod refreshes;
 mod saved_state;
 #[cfg(feature = "testing")]
 pub mod testing;
+mod window;
 
-pub use draw_thread::{DrawThread, Marker, has_game_window_class};
+pub use draw_thread::{DrawThread, Marker};
 pub use present_counts::PresentCounts;
-pub use refreshes::refresh_rate;
+pub use window::HwndExt;
 
 use device::{DeviceError, SharedDevice};

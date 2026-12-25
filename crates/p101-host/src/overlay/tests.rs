@@ -76,7 +76,7 @@ fn draws_everything_within_its_window() {
     }
     for scale in [1.0, 4.0 / 3.0, 2.0] {
         assert_draws_within(&FpsDisplay::STYLE, scale, |canvas| {
-            display.draw(canvas, 144, true);
+            display.draw(canvas, Some(144), true);
         });
         assert_draws_within(&Watermark::STYLE, scale, Watermark::draw);
     }

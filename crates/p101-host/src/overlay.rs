@@ -20,7 +20,7 @@ use game_window::GameWindow;
 use hotkey::Hotkey;
 use message_hook::MessageHook;
 use movable_window::MovableWindow;
-use p101_draw::refresh_rate;
+use p101_draw::HwndExt;
 use p101_hooks::{Game, Session, StopSignal};
 use placement::Placement;
 use std::{
@@ -122,7 +122,7 @@ impl Overlay {
             return Ok(());
         }
         self.fps_window.update(game_window, |canvas| {
-            let refresh_rate = refresh_rate(game_window.handle);
+            let refresh_rate = game_window.handle.refresh_rate();
             self.fps_display
                 .draw(canvas, refresh_rate, RefreshRateLimit::is_on());
         })?;

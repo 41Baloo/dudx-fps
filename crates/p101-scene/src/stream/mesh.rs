@@ -7,8 +7,8 @@ values! {
     #[derive(Eq, Default)]
     pub enum Primitive {
         #[default]
-        TriangleList,
-        TriangleStrip,
+        TriangleList = 4,
+        TriangleStrip = 5,
     }
 
     /// The vertices, indices or palette entries that a submesh uses.

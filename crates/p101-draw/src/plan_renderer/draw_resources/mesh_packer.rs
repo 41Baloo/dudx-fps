@@ -1,4 +1,4 @@
-use super::gpu_mesh::{DrawCall, primitive_type};
+use super::gpu_mesh::DrawCall;
 use crate::{commands::DrawIndexedPrimitive, plan_renderer::DrawFallback};
 use p101_mirror::plan::{Geometry, Submesh};
 use p101_scene::stream::{Primitive, Semantic, VertexElement, VertexFormat};
@@ -135,7 +135,7 @@ impl<'a> MeshPacker<'a> {
             _ => self.mesh.draw_calls.push_mut(DrawCall {
                 bones: (bones.start..bones.start).into(),
                 command: DrawIndexedPrimitive {
-                    primitive_type: primitive_type(self.geometry.primitive),
+                    primitive_type: self.geometry.primitive as u32,
                     base_vertex: (self.vertices.len() / self.mesh.stride) as i32,
                     min_vertex: 0,
                     vertex_count: 0,
@@ -157,7 +157,7 @@ impl<'a> MeshPacker<'a> {
     /// and fit into the same palette, and 16-bit indices reach its vertices.
     fn can_join(submesh: &Submesh, draw_call: &DrawCall, max_bones: usize) -> bool {
         let (bones, command) = (submesh.matrix_range, &draw_call.command);
-        command.primitive_type == primitive_type(Primitive::TriangleList)
+        command.primitive_type == Primitive::TriangleList as u32
             && draw_call.bones.end == bones.start
             && bones.end - draw_call.bones.start <= max_bones
             && command.vertex_count + submesh.vertex_count <= Self::MAX_JOINED_VERTICES
