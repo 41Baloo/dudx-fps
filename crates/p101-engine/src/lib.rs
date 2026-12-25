@@ -9,6 +9,7 @@
 pub mod abi;
 mod behavior;
 mod body;
+mod camera_controller;
 mod chat;
 mod client;
 mod code;
@@ -66,6 +67,7 @@ engine! {
     client { client: ClientLayout, object: ObjectLayout }
     behavior { behavior: BehaviorLayout, render_behavior: RenderBehaviorLayout }
     body { body: BodyLayout }
+    camera_controller { camera_controller: CameraControllerLayout }
     controller_manager {
         controller_manager: ControllerManagerLayout,
         object_palette: ObjectPaletteLayout

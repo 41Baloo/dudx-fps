@@ -275,6 +275,7 @@ macro_rules! fn_types {
 fn_types! {
     UpdateAvatar = (*mut Client, *mut SharedPtr<ClientObject>);
     ObjectUpdate = (*mut ClientObject, *mut Timer);
+    UpdateCamera = (*mut CameraController, *mut Timer);
     PresenterUpdate = (*mut Presenter, *mut Timer) -> u8;
     AddToScene = (
         presenter: *mut Presenter,

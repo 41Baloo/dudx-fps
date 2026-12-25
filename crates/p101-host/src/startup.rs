@@ -5,6 +5,7 @@ use crate::{
     preview_speed::PreviewSpeed,
     refresh_rate_limit::RefreshRateLimit,
     settings::SettingsFile,
+    smooth_camera::SmoothCamera,
     split_hooks::SplitHooks,
     text_speed::TextSpeed,
 };
@@ -93,6 +94,7 @@ impl Startup {
         }
         Self::log_failed_start("mouse look", MouseLook::start(engine));
         Self::log_failed_start("preview speed", PreviewSpeed::start(engine));
+        Self::log_failed_start("smooth camera", SmoothCamera::start(engine));
         Self::log_failed_start("text speed", TextSpeed::start(engine));
         let shaders = CompiledShaderCache::start(folder.join("shaders"), session);
         Self::log_failed_start("shader cache", shaders);

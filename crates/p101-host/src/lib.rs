@@ -13,6 +13,7 @@ mod overlay;
 mod preview_speed;
 mod refresh_rate_limit;
 mod settings;
+mod smooth_camera;
 mod split_hooks;
 mod startup;
 #[cfg(test)]
