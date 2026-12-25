@@ -1,7 +1,8 @@
-use super::DrawError;
-use crate::{SharedDevice, device::SharedObject};
+use super::{DrawError, SPIN};
+use crate::{IS_LIMITED_TO_REFRESH_RATE, SharedDevice, device::SharedObject};
 use std::{
     ptr::null_mut,
+    sync::atomic::Ordering::Relaxed,
     thread,
     time::{Duration, Instant},
 };
@@ -15,34 +16,46 @@ use windows::{
     core::{Interface, Result},
 };
 
-pub(super) struct GpuFence(SharedObject<IDirect3DQuery9>);
+pub(super) struct GpuFence {
+    query: SharedObject<IDirect3DQuery9>,
+    last_wait: Duration,
+}
 
 impl GpuFence {
     const TIMEOUT: Duration = Duration::from_secs(1);
 
     pub fn new(device: &SharedDevice) -> Result<Self> {
         let query = unsafe { device.CreateQuery(D3DQUERYTYPE_EVENT) }?;
-        Ok(Self(device.share(query)))
+        Ok(Self {
+            query: device.share(query),
+            last_wait: Duration::ZERO,
+        })
     }
 
     fn is_pending(&self) -> Result<bool> {
-        let get_data = Interface::vtable(&*self.0).GetData;
-        match unsafe { get_data(self.0.as_raw(), null_mut(), 0, D3DGETDATA_FLUSH) } {
+        let get_data = Interface::vtable(&*self.query).GetData;
+        match unsafe { get_data(self.query.as_raw(), null_mut(), 0, D3DGETDATA_FLUSH) } {
             S_OK => Ok(false),
             S_FALSE => Ok(true),
             error => Err(error.into()),
         }
     }
 
-    pub fn wait(&self) -> std::result::Result<(), DrawError> {
-        unsafe { self.0.Issue(D3DISSUE_END) }?;
+    pub fn wait(&mut self) -> std::result::Result<(), DrawError> {
+        unsafe { self.query.Issue(D3DISSUE_END) }?;
         let start = Instant::now();
         while self.is_pending()? {
-            if start.elapsed() > Self::TIMEOUT {
+            let waited = start.elapsed();
+            if waited > Self::TIMEOUT {
                 return Err(DrawError::GpuTimeout);
             }
-            thread::yield_now();
+            if IS_LIMITED_TO_REFRESH_RATE.load(Relaxed) && waited + SPIN < self.last_wait {
+                thread::sleep(Duration::from_micros(500));
+            } else {
+                thread::yield_now();
+            }
         }
+        self.last_wait = start.elapsed();
         Ok(())
     }
 }

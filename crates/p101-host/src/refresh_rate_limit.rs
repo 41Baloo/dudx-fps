@@ -1,16 +1,14 @@
-use p101_draw::HwndExt;
+use p101_draw::{HwndExt, IS_LIMITED_TO_REFRESH_RATE};
 use p101_hooks::Game;
 use std::{
     cell::Cell,
     fs,
     path::Path,
-    sync::atomic::{AtomicBool, Ordering::Relaxed},
+    sync::atomic::Ordering::Relaxed,
     thread,
     time::{Duration, Instant},
 };
 use windows::Win32::Foundation::HWND;
-
-static IS_ON: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     static LAST_DUE: Cell<Option<Instant>> = const { Cell::new(None) };
@@ -24,7 +22,7 @@ impl RefreshRateLimit {
     const OFF: &str = "off";
 
     pub fn load(folder: &Path) {
-        IS_ON.store(Self::is_saved_as_on(folder), Relaxed);
+        IS_LIMITED_TO_REFRESH_RATE.store(Self::is_saved_as_on(folder), Relaxed);
     }
 
     fn is_saved_as_on(folder: &Path) -> bool {
@@ -33,11 +31,11 @@ impl RefreshRateLimit {
     }
 
     pub fn is_on() -> bool {
-        IS_ON.load(Relaxed)
+        IS_LIMITED_TO_REFRESH_RATE.load(Relaxed)
     }
 
     pub fn toggle(folder: &Path) {
-        let is_on = !IS_ON.fetch_not(Relaxed);
+        let is_on = !IS_LIMITED_TO_REFRESH_RATE.fetch_not(Relaxed);
         let text = if is_on { Self::ON } else { Self::OFF };
         if let Err(error) = fs::write(folder.join(Self::FILE), text) {
             tracing::warn!("{} not saved: {error}", Self::FILE);

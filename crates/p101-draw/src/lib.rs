@@ -19,3 +19,6 @@ pub use sprite::SpriteSlot;
 pub use window::HwndExt;
 
 use device::{DeviceError, SharedDevice};
+use std::sync::atomic::AtomicBool;
+
+pub static IS_LIMITED_TO_REFRESH_RATE: AtomicBool = AtomicBool::new(false);

@@ -13,7 +13,7 @@ use super::{
     worker_handle::Reply,
 };
 use crate::{
-    SharedDevice,
+    IS_LIMITED_TO_REFRESH_RATE, SharedDevice,
     commands::DeviceState,
     interleaver::Interleaver,
     plan_renderer::{PlanRenderer, SplitPlan},
@@ -34,13 +34,16 @@ use std::{
     mem::replace,
     ptr::null,
     sync::{
-        atomic::Ordering::SeqCst,
+        atomic::Ordering::{Relaxed, SeqCst},
         mpsc::{Receiver, Sender},
     },
     thread,
     time::{Duration, Instant},
 };
 use windows::{Win32::Foundation::HWND, core::Interface};
+
+/// Windows may wake a thread that much too late.
+const SPIN: Duration = Duration::from_millis(2);
 
 #[derive(Debug, thiserror::Error)]
 enum DrawError {
@@ -139,7 +142,7 @@ impl DrawWorker {
         Ok(())
     }
 
-    fn finish_picture(&self) -> Result<(), DrawError> {
+    fn finish_picture(&mut self) -> Result<(), DrawError> {
         if Sprites::are_in_use() {
             Sprites::draw(&self.device);
         }
@@ -147,11 +150,13 @@ impl DrawWorker {
     }
 
     fn present_on_time(&mut self) -> windows::core::Result<()> {
-        let mut now = Instant::now();
+        let now = Instant::now();
         let earliest = self.pace.earliest_present(now);
-        while now < earliest {
+        if IS_LIMITED_TO_REFRESH_RATE.load(Relaxed) {
+            thread::sleep(earliest.saturating_duration_since(now));
+        }
+        while Instant::now() < earliest {
             thread::yield_now();
-            now = Instant::now();
         }
         let (present, device) = (self.device.methods().Present, self.device.as_raw());
         unsafe { present(device, null(), null(), HWND::default(), null()) }.ok()
