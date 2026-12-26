@@ -1,6 +1,6 @@
 use super::mismatch::{Mismatch, Primitives};
 use crate::{
-    Marker,
+    DrawMarker,
     commands::{Command, DrawIndexedPrimitive, DrawState, F32, SetRenderState},
     interleaver::{DeviceObjects, Interleaver},
     plan_renderer::draw_resources::{GpuPipelineState, quad_buffers::QuadBuffers},
@@ -21,11 +21,11 @@ pub struct EngineDraw<'d> {
 
 impl<'d> EngineDraw<'d> {
     pub fn new(
-        marker: Option<Marker>,
+        marker: Option<DrawMarker>,
         command: &'d Command<'_>,
         interleaver: &'d Interleaver,
     ) -> Option<Self> {
-        let Some(Marker::GameDraw {
+        let Some(DrawMarker::GameDraw {
             id: Some(id),
             depth,
         }) = marker

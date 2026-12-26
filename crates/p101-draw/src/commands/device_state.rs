@@ -125,7 +125,7 @@ impl DeviceState {
 }
 
 impl DrawState {
-    const UNKNOWN: u8 = u8::MAX;
+    const UNKNOWN_BYTE: u8 = u8::MAX;
 
     pub fn unknown() -> Box<Self> {
         let mut state = Self::new_box_zeroed().unwrap();
@@ -134,7 +134,7 @@ impl DrawState {
     }
 
     pub fn forget(&mut self) {
-        self.as_mut_bytes().fill(Self::UNKNOWN);
+        self.as_mut_bytes().fill(Self::UNKNOWN_BYTE);
     }
 
     /// `None` if the command sets none of these, otherwise whether it changed a setting.

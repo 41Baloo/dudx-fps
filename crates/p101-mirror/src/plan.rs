@@ -66,7 +66,7 @@ pub struct Draw {
     pub world: Transform,
     pub center: Vec3,
     /// In seconds: the game's clock, or the age of a particle.
-    pub time: f32,
+    pub shader_time: f32,
     pub pipeline_state_slot: usize,
     /// Its bones among the matrices of the plan, empty for an unskinned mesh.
     pub matrix_range: Range<usize>,

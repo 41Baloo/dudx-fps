@@ -25,10 +25,8 @@ struct WorldAge {
 }
 
 impl WorldAge {
-    /// In seconds.
-    const MAX_DEVIATION: f64 = 0.06;
-    /// In seconds.
-    const LEAD: f64 = 0.001;
+    const MAX_DEVIATION_SECONDS: f64 = 0.06;
+    const PREDICTION_LEAD_SECONDS: f64 = 0.001;
 
     fn deviation(&self, age: f64) -> f64 {
         age - self.mean
@@ -36,14 +34,14 @@ impl WorldAge {
 
     fn offset(&self, age: f64) -> f64 {
         let deviation = self.deviation(age);
-        let is_jump = deviation.abs() > Self::MAX_DEVIATION;
-        Self::LEAD + if is_jump { 0. } else { deviation }
+        let is_jump = deviation.abs() > Self::MAX_DEVIATION_SECONDS;
+        Self::PREDICTION_LEAD_SECONDS + if is_jump { 0. } else { deviation }
     }
 
     fn end_refresh(&mut self) {
         if let Some(age) = self.last.take() {
             let deviation = self.deviation(age);
-            let is_jump = deviation.abs() > Self::MAX_DEVIATION;
+            let is_jump = deviation.abs() > Self::MAX_DEVIATION_SECONDS;
             self.mean += if is_jump { deviation } else { deviation / 64. };
         }
     }
@@ -68,10 +66,9 @@ impl FramePacing {
     const SAFE_BEFORE: Duration = Duration::from_micros(500);
     /// One that is presented this long after the start of a refresh is not part of it.
     const SAFE_AFTER: Duration = Duration::from_micros(900);
-    /// In between it can go either way. This long after the start is taken as the limit.
-    const LIKELY_LIMIT: Duration = Duration::from_micros(450);
-    /// In seconds.
-    const MAX_AHEAD: f64 = 0.028;
+    /// In between it can go either way: this long after the start is taken as the limit.
+    const PRESENT_CUTOFF: Duration = Duration::from_micros(450);
+    const MAX_AHEAD_SECONDS: f64 = 0.028;
 
     pub fn new() -> Self {
         let now = Instant::now();
@@ -129,7 +126,7 @@ impl FramePacing {
     fn first_free_refresh(&self, time: Instant, game_time: f64) -> Option<Instant> {
         let refresh = self.refreshes.first_after(time.max(self.after_target()));
         let age = self.age_at(refresh, game_time);
-        (self.world_age.deviation(age) <= Self::MAX_AHEAD).then_some(refresh)
+        (self.world_age.deviation(age) <= Self::MAX_AHEAD_SECONDS).then_some(refresh)
     }
 
     pub fn aim_at(&mut self, refresh: Instant) {
@@ -147,7 +144,7 @@ impl FramePacing {
     pub fn record_world_age(&mut self, game_time: f64) -> f64 {
         let age = self.age_at(self.target, game_time);
         self.world_age.last = Some(age);
-        let offset = self.world_age.offset(age).min(Self::MAX_AHEAD);
+        let offset = self.world_age.offset(age).min(Self::MAX_AHEAD_SECONDS);
         if self.has_spare_time() {
             return offset;
         }
@@ -169,7 +166,7 @@ impl FramePacing {
     }
 
     fn earliest_reachable(&self, now: Instant) -> Instant {
-        now + self.costs.median() - Self::LIKELY_LIMIT
+        now + self.costs.median() - Self::PRESENT_CUTOFF
     }
 
     fn needed(&self) -> Duration {

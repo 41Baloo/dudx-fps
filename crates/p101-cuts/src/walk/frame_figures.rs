@@ -60,11 +60,10 @@ impl FrameFigures {
         !self.requires_own_walks
             && self.get(figure).was_queued
             && self.player.is_some_and(|player| player != figure)
-            && self.player_or_carrier(game) != Some(figure)
+            && self.player_top_level_node(game) != Some(figure)
     }
 
-    /// A mount is no carrier: its rider hangs beside it.
-    pub fn player_or_carrier(&self, game: Game<'_>) -> Option<*mut Node> {
+    pub fn player_top_level_node(&self, game: Game<'_>) -> Option<*mut Node> {
         EngineTree::top_level_ancestor(*game, self.player?)
     }
 

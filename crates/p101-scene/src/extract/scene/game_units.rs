@@ -164,8 +164,8 @@ impl SceneTracker {
         let (game, tree) = (view.game, &mut self.tree);
         let units = &mut self.units.game_units;
         let node = tree.nodes.get(parent);
-        let is_above_units = node.is_some_and(|node| node.role == Role::AboveUnits);
-        if !is_above_units || !tree.is_entered_by_cull(view, parent)? {
+        let is_outside_unit = node.is_some_and(|node| node.role == Role::OutsideUnit);
+        if !is_outside_unit || !tree.is_entered_by_cull(view, parent)? {
             return Ok(());
         }
         let children = tree.read_children(game, parent)?;

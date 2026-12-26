@@ -174,7 +174,7 @@ impl ParticleSystems {
             system: system.into(),
             bound,
             world: Transform::from_array(world),
-            has_rotations: arrays.has_rotations(),
+            has_own_rotations: arrays.has_own_rotations(),
             particles,
         });
         Ok(Some(masters))

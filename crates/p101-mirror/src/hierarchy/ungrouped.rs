@@ -81,8 +81,7 @@ impl UngroupedNodes {
         parts
     }
 
-    /// Returns for each node of a gap the end of the longest run that begins with it and must not
-    /// be cut, or the start of the gap if none does.
+    /// For each node the end of the longest run from it that must not be cut, or the gap's start.
     fn uncut_ends(&self, gap: &Range<usize>, tree: &NodeTree) -> Vec<usize> {
         let mut ends = vec![gap.start; gap.len()];
         for index in gap.clone() {

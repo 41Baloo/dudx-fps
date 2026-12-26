@@ -28,8 +28,8 @@ impl Cut {
         Self { add_hooks, ..self }
     }
 
-    pub const fn open_while(self, is_busy: fn() -> bool) -> Self {
-        let feature = self.feature.open_while(is_busy);
+    pub const fn delay_shutdown_while(self, is_busy: fn() -> bool) -> Self {
+        let feature = self.feature.delay_shutdown_while(is_busy);
         Self { feature, ..self }
     }
 
@@ -60,7 +60,11 @@ impl Cut {
             }
             _ => None,
         };
-        let cause = (cut, discriminant(&error), location);
+        let cause = Cause {
+            cut,
+            error_kind: discriminant(&error),
+            location,
+        };
         let count = FAILURES.with_borrow_mut(|failures| {
             let count = failures.entry(cause).or_insert(0);
             *count += 1;
@@ -114,8 +118,9 @@ thread_local! {
     static FAILURES: RefCell<HashMap<Cause, u64>> = RefCell::default();
 }
 
-type Cause = (
-    &'static str,
-    Discriminant<CutError>,
-    Option<&'static Location<'static>>,
-);
+#[derive(PartialEq, Eq, Hash)]
+struct Cause {
+    cut: &'static str,
+    error_kind: Discriminant<CutError>,
+    location: Option<&'static Location<'static>>,
+}

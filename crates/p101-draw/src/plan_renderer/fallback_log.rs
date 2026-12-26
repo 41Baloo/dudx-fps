@@ -4,8 +4,13 @@ use hashbrown::HashSet;
 #[derive(Default)]
 pub struct FallbackLog {
     mismatches: Vec<Mismatch>,
-    /// The `bool` says whether the unit was ours.
-    fallbacks: HashSet<(DrawFallback, bool)>,
+    fallbacks: HashSet<LoggedFallback>,
+}
+
+#[derive(PartialEq, Eq, Hash)]
+struct LoggedFallback {
+    fallback: DrawFallback,
+    was_ours: bool,
 }
 
 impl FallbackLog {
@@ -17,11 +22,11 @@ impl FallbackLog {
         }
     }
 
-    pub fn log_fallback(&mut self, fallback: DrawFallback, is_ours: bool) {
-        if !self.fallbacks.insert((fallback, is_ours)) {
+    pub fn log_fallback(&mut self, fallback: DrawFallback, was_ours: bool) {
+        if !self.fallbacks.insert(LoggedFallback { fallback, was_ours }) {
             return;
         }
-        if is_ours {
+        if was_ours {
             tracing::warn!(
                 "renderer: unit missing from a frame: {fallback}; it goes back to the game"
             );

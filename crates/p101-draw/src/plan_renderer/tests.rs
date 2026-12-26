@@ -1,6 +1,6 @@
 use super::{DrawEncoder, PlanRenderer, SplitPlan, verifier::Outcome};
 use crate::{
-    Marker,
+    DrawMarker,
     commands::{CommandReader, DeviceState},
     interleaver::{DeviceObjects, Interleaver},
     saved_state::SavedState,
@@ -97,7 +97,7 @@ impl RendererTest {
 
 #[derive(Default)]
 struct EngineDraws {
-    draws: Vec<(Marker, Vec<u8>)>,
+    draws: Vec<(DrawMarker, Vec<u8>)>,
     objects: Vec<IUnknown>,
 }
 
@@ -116,7 +116,7 @@ impl EngineDraws {
             state.bind(&draw, &mut encoder);
             state.bind_constants(&draw, &mut encoder);
             gpu_mesh.draw(state, draw.skin_matrices(), &mut encoder);
-            let marker = Marker::GameDraw {
+            let marker = DrawMarker::GameDraw {
                 id: Some(draw.id),
                 depth: draw.depth,
             };

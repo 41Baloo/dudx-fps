@@ -72,7 +72,7 @@ impl DeviceVtable {
     ///
     /// # Safety
     /// The device must be null or live.
-    pub unsafe fn game_device(device: &*mut c_void) -> Option<&IDirect3DDevice9> {
+    pub unsafe fn as_game_device(device: &*mut c_void) -> Option<&IDirect3DDevice9> {
         if OWNER_THREAD.load(SeqCst) != unsafe { GetCurrentThreadId() } {
             return None;
         }

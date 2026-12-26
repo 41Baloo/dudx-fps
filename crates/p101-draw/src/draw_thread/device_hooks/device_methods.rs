@@ -157,7 +157,7 @@ pub(super) unsafe extern "system" fn Reset(
     }
     DrawLoop::stop_and_call_original(this, "Reset", || unsafe {
         let reset = || (DeviceVtable::original().Reset)(this, parameters);
-        match DeviceVtable::game_device(&this) {
+        match DeviceVtable::as_game_device(&this) {
             Some(_) => {
                 Sprites::release_objects();
                 without_vsync("reset", parameters, reset)
@@ -185,14 +185,14 @@ pub(super) unsafe extern "system" fn Present(
     };
     let call_original = || {
         if Sprites::are_in_use()
-            && let Some(device) = unsafe { DeviceVtable::game_device(&this) }
+            && let Some(device) = unsafe { DeviceVtable::as_game_device(&this) }
             && let Ok(device) = SharedDevice::new(device.clone())
         {
             Sprites::draw(&device.with_methods(DeviceVtable::original()));
         }
         let result =
             unsafe { (DeviceVtable::original().Present)(this, source, destination, window, dirty) };
-        if result.is_ok() && unsafe { DeviceVtable::game_device(&this) }.is_some() {
+        if result.is_ok() && unsafe { DeviceVtable::as_game_device(&this) }.is_some() {
             present_counts::BY_GAME.fetch_add(1, SeqCst);
         }
         result
@@ -200,7 +200,7 @@ pub(super) unsafe extern "system" fn Present(
     let result = DrawLoop::with_loop(Subject::Device(this), "Present", submit, call_original);
     if result.is_ok()
         && CallTarget::current() == CallTarget::Loop
-        && let Some(device) = unsafe { DeviceVtable::game_device(&this) }
+        && let Some(device) = unsafe { DeviceVtable::as_game_device(&this) }
     {
         LoopControl::on_present(device);
     }

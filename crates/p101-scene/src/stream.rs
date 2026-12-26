@@ -94,8 +94,7 @@ record::records! {
         system: NodeId,
         bound: BoundingSphere,
         world: Transform,
-        /// If not, each particle takes the rotation of its master.
-        has_rotations: bool,
+        has_own_rotations: bool,
         particles: &'a [Particle],
     }
     QuadParticles<'a> {

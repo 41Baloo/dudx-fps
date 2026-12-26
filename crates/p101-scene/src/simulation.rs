@@ -10,15 +10,14 @@ use std::{f32::consts::SQRT_2, ptr::null_mut};
 #[derive(Clone, Copy)]
 pub struct Simulation {
     pub(crate) system: *mut Node,
-    /// How far a particle reaches from its position at a scale of 1.
-    pub reach: f32,
+    pub unscaled_particle_radius: f32,
     simulator: *mut Simulator,
     complete: CompleteSimulation,
 }
 
 impl Simulation {
     const MAX_TREE_DEPTH: usize = 8;
-    const QUAD_REACH: f32 = SQRT_2;
+    const QUAD_RADIUS: f32 = SQRT_2;
 
     /// # Safety
     /// Only for a hook on the game's thread, right after it got the simulation. An exception of the
@@ -48,52 +47,52 @@ impl Simulation {
         let Some(simulator) = simulator else {
             return Ok(None);
         };
-        let reach = match (has_masters, has_quads) {
+        let radius = match (has_masters, has_quads) {
             (true, false) => {
                 let masters = game.read_field(&layout.masters, system)?;
-                game.batch(|game| Self::reach_of_children(game, &masters, 0))?
+                game.batch(|game| Self::radius_of_children(game, &masters, 0))?
             }
-            (false, true) => Some(Self::QUAD_REACH),
+            (false, true) => Some(Self::QUAD_RADIUS),
             _ => return Ok(None),
         };
         let complete = engine.map(|e| &e.particles.complete.target).function();
-        Ok(reach.map(|reach| Self {
+        Ok(radius.map(|radius| Self {
             system,
-            reach,
+            unscaled_particle_radius: radius,
             simulator,
             complete,
         }))
     }
 
     /// At depth 0 the children are the masters, whose own transforms each particle replaces.
-    fn reach_of_children(
+    fn radius_of_children(
         game: GameMemory<'_>,
         children: &ChildArray,
         depth: usize,
     ) -> Result<Option<f32>, ClassError> {
         let layout = &game.engine().node;
-        let mut max_reach = 0f32;
+        let mut max_radius = 0f32;
         for slot in 0..children.len {
             let child = game.read_child(children, slot)?;
             if child.is_null() {
                 continue;
             }
-            let Some(mut reach) = Self::reach_of_child(game, child, depth)? else {
+            let Some(mut radius) = Self::radius_of_child(game, child, depth)? else {
                 return Ok(None);
             };
             if depth > 0 {
                 let local = game.read_field(&layout.local, child)?;
-                reach = Vec3::from(local.translation).length() + local.scale.abs() * reach;
+                radius = Vec3::from(local.translation).length() + local.scale.abs() * radius;
             }
-            if !reach.is_finite() {
+            if !radius.is_finite() {
                 return Ok(None);
             }
-            max_reach = max_reach.max(reach);
+            max_radius = max_radius.max(radius);
         }
-        Ok(Some(max_reach))
+        Ok(Some(max_radius))
     }
 
-    fn reach_of_child(
+    fn radius_of_child(
         game: GameMemory<'_>,
         child: *mut Node,
         depth: usize,
@@ -115,7 +114,7 @@ impl Simulation {
         match Class::from_vtable(game, vtable)?.name()?.as_bytes() {
             b"NiNode" | b"NiBillboardNode" | b"BillboardNode" => {
                 let children = game.read_field(&node.children, child)?;
-                Self::reach_of_children(game, &children, depth + 1)
+                Self::radius_of_children(game, &children, depth + 1)
             }
             _ => Ok(None),
         }

@@ -36,9 +36,9 @@ impl TextSpeed {
         let engine = game.engine().get();
         let field = &engine.overhead_text.height;
         _ = game.batch::<_, MemoryError>(|game| {
-            let frame_length = game.read_field(&engine.client.frame_length, game.client()?)?;
+            let frame_seconds = game.read_field(&engine.client.frame_seconds, game.client()?)?;
             let step = game.read_field(field, text)? - height;
-            let scaled = step * frame_length * Self::STEPS_PER_SECOND;
+            let scaled = step * frame_seconds * Self::STEPS_PER_SECOND;
             unsafe { game.write_field(field, text, height + scaled) }
         });
     }

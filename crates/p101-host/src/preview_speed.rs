@@ -35,7 +35,7 @@ impl PreviewSpeed {
         let fields = &engine.preview;
         let changed = game.client().and_then(|client| {
             let steps =
-                game.read_field(&engine.client.frame_length, client)? * Self::STEPS_PER_SECOND;
+                game.read_field(&engine.client.frame_seconds, client)? * Self::STEPS_PER_SECOND;
             let yaw_step = game.read_field(&fields.yaw_step, preview)?;
             let bob_step = game.read_global(&fields.bob_step)?;
             let phase = game.read_field(&fields.bob_phase, preview)?;

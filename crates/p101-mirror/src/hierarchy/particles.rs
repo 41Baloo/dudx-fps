@@ -15,7 +15,7 @@ struct ParticleTransforms {
 
 impl ParticleSystem {
     fn local_transform(&self, particle: &Particle, master_rotation: Mat3) -> Transform {
-        let rotation = if self.has_rotations {
+        let rotation = if self.has_own_rotations {
             Mat3::from_axis_angle(particle.axis.into(), -particle.angle)
         } else {
             master_rotation
@@ -100,7 +100,7 @@ impl Culler<'_> {
             }
             self.lists.draws.push(Draw {
                 is_particle: true,
-                time: age,
+                shader_time: age,
                 ..draw
             });
         }

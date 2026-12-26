@@ -100,7 +100,7 @@ impl SkeletonScan {
         scanned.is_unused = scanned.hidden_by.is_some()
             && scanned.parent_index.is_some()
             && UnusedSkeletons::may_be_unused(game, vtable)
-            && Self::is_plain(game, node)?;
+            && Self::is_transform_only(game, node)?;
         match self.used_nodes.kind_of(game, vtable)? {
             Some(ObjectKind::Node) => self.add_children(game, index),
             Some(ObjectKind::Mesh) => self.used_nodes.mark_skin_bones(game, node),
@@ -109,7 +109,7 @@ impl SkeletonScan {
         }
     }
 
-    fn is_plain(game: Game<'_>, node: *mut Node) -> Result<bool, MemoryError> {
+    fn is_transform_only(game: Game<'_>, node: *mut Node) -> Result<bool, MemoryError> {
         let engine = game.engine();
         let layout = &engine.node;
         if game.read_field(&layout.reference_count, node)? != 1

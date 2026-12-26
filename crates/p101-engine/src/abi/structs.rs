@@ -41,8 +41,7 @@ impl KnownFields {
         offset - end
     }
 
-    /// Up to a multiple of 8, as the sizes of the engine's objects are.
-    pub const fn gap_after(&self) -> usize {
+    pub const fn tail_padding(&self) -> usize {
         let size = self.fields[self.fields.len() - 1].end - self.start;
         size.next_multiple_of(align_of::<u64>()) - size
     }
@@ -69,7 +68,7 @@ macro_rules! structs {
                     $(#[$field_doc])*
                     pub $field: $type,
                 )+
-                _after: [u8; $name::KNOWN_FIELDS.gap_after()],
+                _after: [u8; $name::KNOWN_FIELDS.tail_padding()],
             }
         }
 

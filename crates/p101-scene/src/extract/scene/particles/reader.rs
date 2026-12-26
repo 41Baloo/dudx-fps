@@ -83,7 +83,7 @@ impl ParticleReader {
             it.scale *= value.abs()
         })?;
         Self::read_array(game, arrays.ages, particles, |it, value| it.age = value)?;
-        if arrays.has_rotations() {
+        if arrays.has_own_rotations() {
             Self::read_array(game, arrays.angles, particles, |it, value| it.angle = value)?;
             Self::read_array(game, arrays.axes, particles, |it, value| it.axis = value)?;
         }

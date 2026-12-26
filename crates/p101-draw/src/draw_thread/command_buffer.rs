@@ -14,9 +14,8 @@ use std::{
 };
 use windows::core::IUnknown;
 
-/// A place between the game's calls at which our draws come in.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Marker {
+pub enum DrawMarker {
     /// From here to its first marked draw the engine draws the sky, which it centers on the camera.
     ViewBegin,
     GameDraw {
@@ -27,7 +26,7 @@ pub enum Marker {
     BlendedEnd,
 }
 
-impl Marker {
+impl DrawMarker {
     pub(crate) fn comes_after(self, depth: Option<f32>) -> bool {
         match self {
             Self::ViewBegin => false,
@@ -42,7 +41,7 @@ impl Marker {
 #[derive(Default)]
 pub(super) struct CommandBuffer {
     bytes: Vec<u8>,
-    markers: Vec<(usize, Marker)>,
+    markers: Vec<(usize, DrawMarker)>,
     view_start: usize,
     pub new_objects: Vec<SharedObject<IUnknown>>,
     /// Released when the next frame begins, before its new objects: extra frames still use them.
@@ -89,10 +88,10 @@ impl CommandBuffer {
 
     pub fn split(&mut self, draws: SplitDraws) {
         self.split_draws = Some(draws);
-        self.markers.push((self.view_start, Marker::ViewBegin));
+        self.markers.push((self.view_start, DrawMarker::ViewBegin));
     }
 
-    pub fn insert_marker(&mut self, marker: Marker) {
+    pub fn insert_marker(&mut self, marker: DrawMarker) {
         if self.split_draws.is_some() {
             self.markers.push((self.bytes.len(), marker));
         }
@@ -105,7 +104,7 @@ impl CommandBuffer {
     /// `None` comes with the calls before the first marker.
     pub fn commands_by_marker(
         &self,
-    ) -> impl Iterator<Item = (Option<Marker>, CommandReader<'_>)> + Clone {
+    ) -> impl Iterator<Item = (Option<DrawMarker>, CommandReader<'_>)> + Clone {
         let starts = self.markers.iter().map(|&(at, marker)| (at, Some(marker)));
         let ends = self.markers.iter().map(|&(at, _)| at);
         let ends = ends.chain([self.bytes.len()]);

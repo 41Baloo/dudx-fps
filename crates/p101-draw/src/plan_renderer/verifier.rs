@@ -29,11 +29,12 @@ struct ExpectedDraw {
 }
 
 impl Verifier {
-    const MAX_UNITS: usize = 256;
+    const MAX_UNITS_PER_FRAME: usize = 256;
 
     pub fn add(&mut self, id: DrawId, index: usize) {
         let DrawId { unit, member } = id;
-        let has_room = self.units.len() < Self::MAX_UNITS || self.units.contains_key(&unit);
+        let has_room =
+            self.units.len() < Self::MAX_UNITS_PER_FRAME || self.units.contains_key(&unit);
         if self.compared_units.contains(&unit) || !has_room {
             return;
         }

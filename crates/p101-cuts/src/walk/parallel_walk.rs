@@ -51,7 +51,7 @@ impl ParallelWalk {
         if process_vtable != game.engine().update_process.start_jobs.vtable() {
             return Err(CutError::UnknownVtable(Address::from_ptr(process_vtable)));
         }
-        if Self::may_move(game, root)? {
+        if Self::root_may_move(game, root)? {
             return Ok(None);
         }
         let walk = Self::new(game, process)?;
@@ -59,7 +59,7 @@ impl ParallelWalk {
         Ok(queue_guard.map(|guard| (walk, guard)))
     }
 
-    fn may_move(game: Game<'_>, root: *mut Node) -> Result<bool, MemoryError> {
+    fn root_may_move(game: Game<'_>, root: *mut Node) -> Result<bool, MemoryError> {
         let node = &game.engine().node;
         Ok(!game.read_field(&node.first_controller, root)?.is_null()
             || game.read_field(&node.world, root)? != game.read_field(&node.local, root)?)

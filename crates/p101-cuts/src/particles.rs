@@ -80,7 +80,7 @@ impl Particles {
             return Err(CutError::UnknownVtable(Address::from_ptr(vtable)));
         }
         let mut process = game.read(game_process)?;
-        process.time = game.read_field(&engine.particles.time, system)?;
+        process.time = game.read_field(&engine.particles.last_update_time, system)?;
         process.runs_controllers = 1;
         process.submits_modifiers = 1;
         Ok(Some(DelayedUpdate {
@@ -120,14 +120,15 @@ impl Particles {
         if walker.read_vtable(system)? != engine.particles.update_trees.vtable() {
             return Ok(false);
         }
-        let Some(Simulation { reach, .. }) = Simulation::find(*walker, system)? else {
+        let Some(simulation) = Simulation::find(*walker, system)? else {
             return Ok(false);
         };
         let particles = walker.read_field(&engine.particles.arrays, system)?;
         if particles.count == 0 {
             return Ok(false);
         }
-        let [min, max] = Self::enclosing_box(walker, &particles, reach)?;
+        let [min, max] =
+            Self::enclosing_box(walker, &particles, simulation.unscaled_particle_radius)?;
         let world = walker.read_field(&engine.node.world, particles.tree_parent)?;
         let rotation = Mat3::from_cols_array(&world.rotation).transpose();
         let center = Vec3::from(world.translation) + world.scale * (rotation * min.midpoint(max));
@@ -144,7 +145,7 @@ impl Particles {
     fn enclosing_box(
         walker: Walker<'_>,
         particles: &ParticleArrays,
-        reach: f32,
+        unscaled_particle_radius: f32,
     ) -> Result<[Vec3; 2], MemoryError> {
         walker.batch(|memory| {
             let [mut min, mut max] = [[f32::INFINITY; 3], [f32::NEG_INFINITY; 3]];
@@ -152,7 +153,7 @@ impl Particles {
                 let position = memory.read(particles.positions.wrapping_add(index))?;
                 let size = memory.read(particles.sizes.wrapping_add(index))?;
                 let scale = memory.read(particles.scales.wrapping_add(index))?;
-                let radius = (size * scale).abs() * reach;
+                let radius = (size * scale).abs() * unscaled_particle_radius;
                 min = from_fn(|axis| min[axis].min(position[axis] - radius));
                 max = from_fn(|axis| max[axis].max(position[axis] + radius));
             }

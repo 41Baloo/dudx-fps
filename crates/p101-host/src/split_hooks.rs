@@ -2,7 +2,7 @@
 //! blended draws made during `FinishAccumulator`.
 
 use crate::frame_log::FrameLog;
-use p101_draw::{DrawThread, Marker};
+use p101_draw::{DrawMarker, DrawThread};
 use p101_engine::{
     Engine,
     abi::{
@@ -20,7 +20,7 @@ use std::{
     sync::Once,
 };
 
-static FEATURE: Feature = Feature::new("world split").open_while(SplitHooks::is_split);
+static FEATURE: Feature = Feature::new("world split").delay_shutdown_while(SplitHooks::is_split);
 
 thread_local! {
     /// Tracks the world's view from before culling until the split fails or drawing finishes.
@@ -101,7 +101,7 @@ impl SplitHooks {
         FEATURE.try_with_game(|game| match VIEW.get() {
             None => {}
             Some(ViewState::BeforeCull(_)) => Self::log_fallback(WorldFallback::CullNotSeen),
-            Some(_) => DrawThread::insert_marker(game, Marker::BlendedEnd),
+            Some(_) => DrawThread::insert_marker(game, DrawMarker::BlendedEnd),
         });
         result
     }
@@ -180,7 +180,7 @@ impl SplitHooks {
             _ => return Decision::Forward(()),
         };
         let id = SceneExtraction::draw_id(game, mesh);
-        DrawThread::insert_marker(game, Marker::GameDraw { id, depth });
+        DrawThread::insert_marker(game, DrawMarker::GameDraw { id, depth });
         Decision::Forward(())
     }
 
@@ -213,7 +213,7 @@ impl SplitHooks {
     fn after_finish(game: Game<'_>, (): (), (): ()) {
         if Self::is_split() {
             VIEW.take();
-            DrawThread::insert_marker(game, Marker::BlendedEnd);
+            DrawThread::insert_marker(game, DrawMarker::BlendedEnd);
         }
     }
 

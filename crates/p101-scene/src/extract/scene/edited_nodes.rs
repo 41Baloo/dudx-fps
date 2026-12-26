@@ -50,7 +50,7 @@ impl SceneTracker {
             self.tree.detach(child);
         }
         for parent in parent.into_iter().chain(old_parent) {
-            if self.tree.nodes[parent].role != Role::AboveUnits {
+            if self.tree.nodes[parent].role != Role::OutsideUnit {
                 self.invalidate_units(parent);
             }
             self.tree.add_edited_parent(parent)?;

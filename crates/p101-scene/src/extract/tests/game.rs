@@ -196,8 +196,8 @@ impl TestGame {
 
     pub fn set_time(&self, seconds: f64) {
         let layout = &self.engine.client;
-        layout.total_time.set(self.client, seconds);
-        Self::write_global(&layout.global_time, seconds as f32);
+        layout.total_seconds.set(self.client, seconds);
+        Self::write_global(&layout.engine_total_seconds, seconds as f32);
     }
 
     pub fn object_of_figure(&self, root: *mut Node, bones: &[*mut Node]) -> *mut ClientObject {

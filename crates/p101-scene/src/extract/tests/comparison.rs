@@ -54,7 +54,7 @@ impl Fixture {
         let [u, v] = mesh.map.get().transform.get().current_rows();
         registers[10] = [u[0], u[1], 0., u[2]];
         registers[11] = [v[0], v[1], 0., v[2]];
-        registers[12] = [mesh.time.get(); 4];
+        registers[12] = [mesh.shader_time.get(); 4];
         registers[13] = [TestGame::WARP; 4];
         registers[14] = [engine.extra_data.float.get(mesh.opacity); 4];
         registers

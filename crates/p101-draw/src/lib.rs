@@ -13,7 +13,7 @@ mod sprite;
 mod testing;
 mod window;
 
-pub use draw_thread::{DrawThread, Marker};
+pub use draw_thread::{DrawMarker, DrawThread};
 pub use present_counts::PresentCounts;
 pub use sprite::SpriteSlot;
 pub use window::HwndExt;

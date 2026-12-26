@@ -164,8 +164,13 @@ struct BodyState {
     parent_node: *mut Node,
     figure: *mut Node,
     local: Transform,
-    /// Kind and node. `None` if the body is no actor.
-    shadow: Option<(u32, *mut Node)>,
+    actor_shadow: Option<Shadow>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Shadow {
+    kind: u32,
+    node: *mut Node,
 }
 
 struct UpdateInputs {
@@ -193,9 +198,10 @@ impl UpdateInputs {
         if figure.is_null() {
             return Ok(None);
         }
-        let shadow = if is_actor {
+        let actor_shadow = if is_actor {
             let kind = game.read_field(&layout.shadow_kind, body)?;
-            Some((kind, game.read_field(&layout.shadow, body)?))
+            let node = game.read_field(&layout.shadow, body)?;
+            Some(Shadow { kind, node })
         } else {
             None
         };
@@ -209,7 +215,7 @@ impl UpdateInputs {
                 parent_node: game.read_field(&layout.parent_node, body)?,
                 figure,
                 local: game.read_field(&engine.node.local, figure)?,
-                shadow,
+                actor_shadow,
             },
             is_wading_or_scaling: is_in_liquid || is_scaling,
             is_dirty: game.read_field(&layout.is_dirty, body)? != 0,
@@ -234,7 +240,7 @@ impl TrackedBody {
         Self {
             state,
             timer_updates_left: Self::MAX_TIMER_UPDATES
-                - FrameCounter::phase(body, Self::MAX_TIMER_UPDATES),
+                - FrameCounter::offset_in_period(body, Self::MAX_TIMER_UPDATES),
             needs_forced_update: true,
             was_own_walk_skipped: false,
         }

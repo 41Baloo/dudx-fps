@@ -49,12 +49,11 @@ layout! {
         /// Searches the subtree.
         pub find_by_name: Method<Node, FindByName> =
             vtable.method(FIND_BY_NAME_SLOT, "48 89 5C 24 08 48 89 74 24 10 57")?,
-        /// Compares only the object's own name. This is the search of objects without children.
-        pub find_self: Function<FindByName> = find_by_name
+        pub find_self_by_name: Function<FindByName> = find_by_name
             .skip(0x2c, "E8 ?? ?? ?? ?? 48 85 C0 75 ?? 0F B7 8F F2 00 00 00")?
             .call_target()?
             .address(),
-        pub collect: Method<Node, CollectByClass> =
+        pub collect_by_class: Method<Node, CollectByClass> =
             vtable.method(0xa8, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57")?,
         /// Collects the effects of all nodes above, such as lights, and passes them to
         /// [`Self::update_effects_down`].

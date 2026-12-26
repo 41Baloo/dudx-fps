@@ -116,8 +116,7 @@ impl FogProperty {
 }
 
 impl MaterialProperty {
-    /// The engine then draws the mesh with the blended ones, whatever its alpha property says.
-    pub fn is_see_through(&self) -> bool {
+    pub fn is_translucent(&self) -> bool {
         self.alpha < 1.
     }
 }

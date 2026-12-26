@@ -58,7 +58,7 @@ impl Overlay {
 
     fn run(stop: &StopSignal) {
         let mut hotkey = Hotkey::default();
-        while stop.sleep(Self::UPDATE_PERIOD) {
+        while stop.sleep_unless_stopped(Self::UPDATE_PERIOD) {
             hotkey.is_pressed();
             let Some(game_window) = GameWindow::in_foreground() else {
                 continue;
@@ -67,7 +67,7 @@ impl Overlay {
                 .and_then(|overlay| overlay.update_until_shutdown(stop, &mut hotkey));
             if let Err(error) = result {
                 tracing::warn!("overlay hidden for a minute: {error}");
-                stop.sleep(Self::PAUSE_AFTER_ERROR);
+                stop.sleep_unless_stopped(Self::PAUSE_AFTER_ERROR);
             }
         }
     }
@@ -90,7 +90,7 @@ impl Overlay {
     fn update_until_shutdown(mut self, stop: &StopSignal, hotkey: &mut Hotkey) -> Result<()> {
         let mut is_fps_hidden = Self::load();
         FrameTracker::restart();
-        while stop.sleep(Self::UPDATE_PERIOD) {
+        while stop.sleep_unless_stopped(Self::UPDATE_PERIOD) {
             let is_key_pressed = hotkey.is_pressed();
             let Some(game_window) = GameWindow::in_foreground() else {
                 FrameTracker::restart();

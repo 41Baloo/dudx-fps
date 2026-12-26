@@ -12,8 +12,7 @@ layout! {
         pub arrays: FieldOffset<Node, ParticleArrays> = ParticleArrays::field_offset(),
         /// Undrawn templates for the particle trees.
         pub masters: FieldOffset<Node, ChildArray> = FieldOffset::new(0x2d0),
-        /// Seconds on the game's clock at the last update.
-        pub time: FieldOffset<Node, f32> = FieldOffset::new(0x1d0),
+        pub last_update_time: FieldOffset<Node, f32> = FieldOffset::new(0x1d0),
         /// The objects that create the particles. Like forces and colliders, they point to nodes
         /// without owning them.
         pub emitters: FieldOffset<Node, DenseArray<ParticleInput>> = FieldOffset::new(0x1a8),
@@ -22,10 +21,9 @@ layout! {
         /// The forces or the colliders of a step. Other kinds of steps have no such list.
         pub influences: FieldOffset<SimulatorStep, DenseArray<ParticleInput>> =
             FieldOffset::new(0x50),
-        /// The update of a mesh particle system.
         pub update_trees: Method<Node, UpdateNode> =
             code.function(UPDATE_TREES).method(UPDATE_SLOT)?,
-        /// A quad system's update, which stores the time. [`Self::update_trees`] begins with it.
+        /// [`Self::update_trees`] begins with it.
         pub store_time: Function<UpdateNode> =
             code.at(update_trees::STORE_TIME).call_target()?.address(),
         /// Collects the system and those of its trees that the camera can see. One cull of the

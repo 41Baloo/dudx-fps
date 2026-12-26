@@ -1,5 +1,5 @@
 use super::{DrawEncoder, DrawResources, SplitPlan};
-use crate::{Marker, commands::CommandReader, interleaver::Interleaver};
+use crate::{DrawMarker, commands::CommandReader, interleaver::Interleaver};
 use p101_mirror::plan::PlannedDraw;
 use std::{
     iter::from_fn,
@@ -28,11 +28,11 @@ impl<'a> OurDraws<'a> {
     pub fn new(
         split: &SplitPlan<'a>,
         resources: &'a DrawResources,
-        markers: impl Iterator<Item = Option<Marker>>,
+        markers: impl Iterator<Item = Option<DrawMarker>>,
     ) -> Self {
         let mut draws = split.our_draws().peekable();
         let mut chunks = Vec::new();
-        for (part_index, marker) in markers.chain([Some(Marker::BlendedEnd)]).enumerate() {
+        for (part_index, marker) in markers.chain([Some(DrawMarker::BlendedEnd)]).enumerate() {
             let is_due = |draw: &PlannedDraw<'_>| {
                 marker.is_some_and(|marker| marker.comes_after(draw.depth))
             };

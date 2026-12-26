@@ -1,6 +1,6 @@
 use crate::{
     commands::{Command, DrawState, Encode, ObjectAddress, SetVertexShaderConstantF},
-    draw_thread::command_buffer::{CommandBuffer, Marker},
+    draw_thread::command_buffer::{CommandBuffer, DrawMarker},
     interleaver::{DeviceObjects, Interleaver},
 };
 use hashbrown::HashMap;
@@ -35,9 +35,9 @@ impl CameraDrawEncoder {
         for (marker, calls) in commands.commands_by_marker() {
             let view = match marker {
                 None => None,
-                Some(Marker::ViewBegin) => Some(&sky_view),
-                Some(Marker::GameDraw { .. }) => Some(&moved_plan.matrices),
-                Some(Marker::BlendedEnd) => return Some(draws),
+                Some(DrawMarker::ViewBegin) => Some(&sky_view),
+                Some(DrawMarker::GameDraw { .. }) => Some(&moved_plan.matrices),
+                Some(DrawMarker::BlendedEnd) => return Some(draws),
             };
             for command in calls {
                 state.apply(&command);

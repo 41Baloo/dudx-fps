@@ -10,8 +10,7 @@ use thunderdome::Index;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Role {
-    /// A plain node with units below it, or a node that draws nothing.
-    AboveUnits,
+    OutsideUnit,
     Unit {
         our_position: Option<u16>,
         /// Draws before this frame no longer verify the unit.
@@ -25,8 +24,8 @@ pub(super) enum Role {
 impl Role {
     pub fn of_child(self, kind: NodeKind) -> Self {
         match self {
-            Self::AboveUnits if kind == NodeKind::Node => Self::AboveUnits,
-            Self::AboveUnits => Self::Unit {
+            Self::OutsideUnit if kind == NodeKind::Node => Self::OutsideUnit,
+            Self::OutsideUnit => Self::Unit {
                 our_position: None,
                 changed_frame: 0,
             },

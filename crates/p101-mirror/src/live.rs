@@ -33,7 +33,7 @@ impl LiveMirror {
             let cores = WorkerCores::get();
             cores.assign_current_thread();
             let mut mirror = Self::new(mirror_plans, cores.count());
-            while stop.sleep(Self::POLL_INTERVAL) {
+            while stop.sleep_unless_stopped(Self::POLL_INTERVAL) {
                 stream.drain_into(|records, blobs| mirror.process(records, blobs));
             }
         })?;

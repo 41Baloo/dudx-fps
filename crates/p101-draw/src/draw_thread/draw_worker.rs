@@ -86,7 +86,7 @@ struct DrawnFrame {
 }
 
 impl DrawWorker {
-    const CREATION_BUDGET: Duration = Duration::from_millis(2);
+    const GAME_UNIT_CREATION_BUDGET: Duration = Duration::from_millis(2);
 
     pub fn new(
         device: SharedDevice,
@@ -306,9 +306,11 @@ impl DrawWorker {
             plan: shown_plan,
             our_units: &self.our_units,
         };
-        let fallbacks =
-            self.renderer
-                .prepare(&split, Self::CREATION_BUDGET, &self.interleaver.objects);
+        let fallbacks = self.renderer.prepare(
+            &split,
+            Self::GAME_UNIT_CREATION_BUDGET,
+            &self.interleaver.objects,
+        );
         let engine_plan = self.final_deadline.is_none().then_some(plan);
         let parts = commands.commands_by_marker();
         self.renderer.play(

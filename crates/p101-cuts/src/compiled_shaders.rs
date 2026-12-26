@@ -105,7 +105,7 @@ impl CompiledShaderCache {
         let cache = Self::init(d3dx, sender)?;
         fs::create_dir_all(folder)?;
         cache.read(folder)?;
-        while stop.sleep(Self::SAVE_INTERVAL) {
+        while stop.sleep_unless_stopped(Self::SAVE_INTERVAL) {
             let (mut count, mut time) = (0, Duration::ZERO);
             for (shader, compile_time) in compiled.try_iter() {
                 shader.save(folder)?;
