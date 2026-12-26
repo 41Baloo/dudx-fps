@@ -18,7 +18,7 @@ pub(super) enum PlanError {
 
 pub(super) struct Plans {
     queue: Option<PlanQueue>,
-    next: Option<FramePlan>,
+    pending: Option<FramePlan>,
 }
 
 impl Plans {
@@ -26,7 +26,10 @@ impl Plans {
     pub const LAST_TIMEOUT: Duration = Duration::from_millis(50);
 
     pub fn new(queue: Option<PlanQueue>) -> Self {
-        Self { queue, next: None }
+        Self {
+            queue,
+            pending: None,
+        }
     }
 
     pub fn stop(&mut self) {
@@ -34,7 +37,7 @@ impl Plans {
     }
 
     fn pop(&mut self) -> Option<FramePlan> {
-        self.next.take().or_else(|| self.queue.as_ref()?.pop())
+        self.pending.take().or_else(|| self.queue.as_ref()?.pop())
     }
 
     pub fn wait_for(&mut self, frame: FrameId, deadline: Instant) -> Result<FramePlan, PlanError> {
@@ -45,7 +48,7 @@ impl Plans {
                     Ordering::Less => {}
                     Ordering::Equal => return Ok(plan),
                     Ordering::Greater => {
-                        self.next = Some(plan);
+                        self.pending = Some(plan);
                         return Err(PlanError::Overtaken);
                     }
                 }
@@ -63,7 +66,7 @@ impl Plans {
     pub fn has_plan_since(&mut self, frame_start: Duration) -> bool {
         while let Some(plan) = self.pop() {
             if plan.timestamp >= frame_start {
-                self.next = Some(plan);
+                self.pending = Some(plan);
                 return true;
             }
         }

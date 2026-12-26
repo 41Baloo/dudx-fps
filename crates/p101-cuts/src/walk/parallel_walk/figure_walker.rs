@@ -38,7 +38,7 @@ impl FigureWalker {
 
     pub fn run(stop: &StopSignal) {
         let mut job_list = None;
-        while stop.sleep(Self::MAX_SLEEP) {
+        while stop.sleep_unless_stopped(Self::MAX_SLEEP) {
             Self::join_walk(&mut job_list);
         }
     }
@@ -56,7 +56,14 @@ impl FigureWalker {
         let make = walk.engine.map(|e| &e.update_process.make_job_list);
         let (make, list) = (make.function(), &walk.job_list);
         let memory = Box::leak(Box::default());
-        unsafe { make(memory, list.max_concurrent, list.flag, list.bucket_count) }
+        unsafe {
+            make(
+                memory,
+                list.max_concurrent,
+                list.unknown_flag,
+                list.bucket_count,
+            )
+        }
     }
 
     fn walk_figures(walk: ParallelWalk, first_figure: *mut Node) {

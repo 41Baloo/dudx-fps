@@ -38,7 +38,7 @@ impl TestDevice {
         let (adapter, kind, mut device) = (D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, None);
         let behavior =
             D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_PUREDEVICE | D3DCREATE_MULTITHREADED;
-        let direct3d = (SystemD3d9::get().unwrap().create)(D3D_SDK_VERSION);
+        let direct3d = (SystemD3d9::get().unwrap().direct3d_create9)(D3D_SDK_VERSION);
         assert!(!direct3d.is_null(), "Direct3D 9 does not start");
         let (style, class) = (WINDOW_EX_STYLE::default(), w!("STATIC"));
         let window = unsafe {

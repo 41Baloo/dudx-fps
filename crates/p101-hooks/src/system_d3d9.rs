@@ -7,7 +7,7 @@ use windows::{
 
 pub struct SystemD3d9 {
     pub module: LoadedModule,
-    pub create: extern "system" fn(u32) -> *mut c_void,
+    pub direct3d_create9: extern "system" fn(u32) -> *mut c_void,
 }
 
 impl SystemD3d9 {
@@ -39,8 +39,11 @@ impl SystemD3d9 {
 
     fn load() -> Result<Self> {
         let module = LoadedModule::load(&Self::system_path()?)?;
-        let create = unsafe { module.function("Direct3DCreate9") }?;
-        Ok(Self { module, create })
+        let direct3d_create9 = unsafe { module.function("Direct3DCreate9") }?;
+        Ok(Self {
+            module,
+            direct3d_create9,
+        })
     }
 
     /// The full path, because the bare name would find our own DLL.

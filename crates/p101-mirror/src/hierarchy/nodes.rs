@@ -59,8 +59,7 @@ pub(crate) struct Node {
 }
 
 impl Node {
-    /// For a mesh of unknown bound: always in view, so that the game gets to draw it.
-    const UNBOUNDED: BoundingSphere = BoundingSphere {
+    const ALWAYS_IN_VIEW: BoundingSphere = BoundingSphere {
         center: Vec3::ZERO,
         radius: f32::MAX,
     };
@@ -113,7 +112,7 @@ impl Node {
 
     pub fn model_bound(&self) -> BoundingSphere {
         match &self.mesh {
-            Some(mesh) => mesh.model_bound.unwrap_or(Self::UNBOUNDED),
+            Some(mesh) => mesh.model_bound.unwrap_or(Self::ALWAYS_IN_VIEW),
             None => BoundingSphere::default(),
         }
     }

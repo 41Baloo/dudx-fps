@@ -10,12 +10,10 @@ layout! {
 
         pub instance: Global<*mut Client> = code.at(local_player::INSTANCE).global()?,
         pub timer: FieldOffset<Client, Timer> = code.field(update_root::TIMER)?,
-        /// In seconds.
-        pub frame_length: FieldOffset<Client, f32> = code.field(update_root::FRAME_LENGTH)?,
-        /// In seconds.
-        pub total_time: FieldOffset<Client, f64> = code.field(store_total_time::TOTAL_TIME)?,
-        /// The total time as the engine reads it.
-        pub global_time: Global<f32> = code.at(store_total_time::GLOBAL_TIME).global()?,
+        pub frame_seconds: FieldOffset<Client, f32> = code.field(update_root::FRAME_SECONDS)?,
+        pub total_seconds: FieldOffset<Client, f64> = code.field(store_total_time::TOTAL_SECONDS)?,
+        pub engine_total_seconds: Global<f32> =
+            code.at(store_total_time::ENGINE_TOTAL_SECONDS).global()?,
         pub root_object: FieldOffset<Client, *mut ClientObject> =
             code.field(update_root::ROOT_OBJECT)?,
         /// The [`ObjectLayout::id`] of the player's object.
@@ -77,15 +75,15 @@ signatures! {
         ROOT_OBJECT: "48 8B 8B ?? ?? ?? ?? 48 89 4C 24 ?? 48 8B 83 ?? ?? ?? ?? 48 89 44 24 ??
         48 85 C0 74 09 F0 FF 40 08 48 8B 4C 24 ?? 48 8D 44 24 ?? 48 89 44 24 ?? 48 8B 93 ?? ?? ?? ??
         48 85 D2 74 1C 48 8B 02"
-        FRAME_LENGTH: "F3 0F 10 8B ?? ?? ?? ?? 0F 5A C9 48 8B CA FF 90 ?? ?? ?? ?? 48 8B 4C 24 ??
+        FRAME_SECONDS: "F3 0F 10 8B ?? ?? ?? ?? 0F 5A C9 48 8B CA FF 90 ?? ?? ?? ?? 48 8B 4C 24 ??
         48 8B 01"
         TIMER: "48 8D 93 ?? ?? ?? ?? FF 90 ?? ?? ?? ??";
     UPDATE_PRESENTER = "
         48 8B 8B ?? ?? ?? ?? 48 8D BB ?? ?? ?? ?? 48 8B 01 48 8B D7 FF 90 ?? ?? ?? ??"
         PRESENTER: "48 8B 8B ?? ?? ?? ?? 48 8B 01 48 8B D7 FF 50 ?? 84 C0 0F 84";
     STORE_TOTAL_TIME =
-        TOTAL_TIME: "F2 0F 10 8B ?? ?? ?? ?? 66 0F 5A C9"
-        GLOBAL_TIME: "F3 0F 11 0D ?? ?? ?? ?? 45 33 C0 33 D2 48 8B 8B ?? ?? ?? ?? E8";
+        TOTAL_SECONDS: "F2 0F 10 8B ?? ?? ?? ?? 66 0F 5A C9"
+        ENGINE_TOTAL_SECONDS: "F3 0F 11 0D ?? ?? ?? ?? 45 33 C0 33 D2 48 8B 8B ?? ?? ?? ?? E8";
     FRAME_STEPS = "
         48 8B 03 48 8B CB"
         PRE_RENDER: "FF 90 ?? ?? ?? ?? 80 BB ?? ?? ?? ?? 00 75 ?? 48 8B 03 48 8B CB

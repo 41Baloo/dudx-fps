@@ -113,7 +113,7 @@ enum TickDetails {
 }
 
 impl TickState {
-    const MIN_SLOPE_SPEED: f32 = 1e-4;
+    const MIN_TILT_SPEED: f32 = 1e-4;
 
     fn read(
         game: Game<'_>,
@@ -138,11 +138,11 @@ impl TickState {
                 (TickDetails::Movement(state), is_idle)
             }
             TickKind::Slope => {
-                let speeds = game.read_field(&layout.slope_speeds, behavior)?;
+                let speeds = game.read_field(&layout.tilt_speeds, behavior)?;
                 let pitch_and_roll = [pitch, roll];
                 let is_idle = speeds
                     .iter()
-                    .all(|speed| speed.abs() < Self::MIN_SLOPE_SPEED);
+                    .all(|speed| speed.abs() < Self::MIN_TILT_SPEED);
                 (TickDetails::Slope { pitch_and_roll }, is_idle)
             }
         };
@@ -191,7 +191,7 @@ impl TrackedBehavior {
         Self {
             output: state,
             required_ticks: Self::TICKS_AFTER_CHANGE,
-            ticks_since_check: FrameCounter::phase(behavior, Self::CHECK_INTERVAL),
+            ticks_since_check: FrameCounter::offset_in_period(behavior, Self::CHECK_INTERVAL),
         }
     }
 

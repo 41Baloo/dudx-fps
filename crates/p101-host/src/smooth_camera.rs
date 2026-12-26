@@ -43,14 +43,14 @@ impl SmoothCamera {
         let fields = &engine.camera_controller;
         let camera = game.batch::<_, MemoryError>(|game| {
             let last = LAST.take().filter(|last| last.controller == controller);
-            let frame_length = game.read_field(&engine.client.frame_length, game.client()?)?;
+            let frame_seconds = game.read_field(&engine.client.frame_seconds, game.client()?)?;
             let is_turned_by_mouse = game.read_field(&fields.is_turned_by_mouse, controller)?;
             let targets = game.read_field(&fields.angles, controller)?;
             let by_mouse =
                 last.is_some_and(|last| (last.is_turned_by_mouse | is_turned_by_mouse) != 0);
             let mut angles = last.map(|last| last.angles).unwrap_or_default();
             for (angle, target) in angles.iter_mut().zip(targets) {
-                angle.follow(target, frame_length, by_mouse);
+                angle.follow(target, frame_seconds, by_mouse);
             }
             let camera = Self {
                 controller,

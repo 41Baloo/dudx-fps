@@ -101,8 +101,7 @@ dense_structs! {
         pub orientation: [f32; 3],
         pub scale: f32,
         pub added_orientation: [f32; 3],
-        /// How far the root is above `position`, at a scale of 1.
-        pub lift: f32,
+        pub unscaled_root_height: f32,
     }
 
     TargetId {
@@ -194,8 +193,7 @@ structs! {
     JobList {
         0x00 pub vtable: usize,
         0x08 pub bucket_count: u32,
-        /// Meaning unknown.
-        0x20 pub flag: u32,
+        0x20 pub unknown_flag: u32,
         0x24 pub max_concurrent: u16,
     }
 
@@ -264,7 +262,7 @@ fn_types! {
     MakeJobList = (
         memory: *mut JobList,
         max_concurrent: u16,
-        flag: u32,
+        unknown_flag: u32,
         bucket_count: u32,
     ) -> *mut JobList;
     UpdateEffectsDown = (*mut Node, *mut mesh::EffectState);

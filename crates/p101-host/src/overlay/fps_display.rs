@@ -11,9 +11,8 @@ use windows::Win32::Graphics::Gdi::FW_DONTCARE;
 
 #[derive(Default)]
 pub struct FpsDisplay {
-    /// The game's frames and all presents, per second.
-    rates: Vec2,
-    recent: Vec2,
+    game_and_present_fps: Vec2,
+    recent_counts: Vec2,
     recent_seconds: f32,
     graph: Graph,
 }
@@ -41,25 +40,25 @@ impl FpsDisplay {
     const LIMIT_TOP: f32 = 1.0;
     const GRAPH_CORNER: Vec2 = Vec2::new(2.0, 18.0);
 
-    const RATE_PERIOD: f32 = 0.25;
+    const RATE_PERIOD_SECONDS: f32 = 0.25;
     const KEPT_SECONDS: f32 = 0.375;
 
     pub fn update(&mut self, frames: FrameTimes) {
-        self.recent += Vec2::new(frames.count as f32, frames.presents as f32);
+        self.recent_counts += Vec2::new(frames.count as f32, frames.presents as f32);
         self.recent_seconds += frames.total.as_secs_f32();
-        if self.recent_seconds >= Self::KEPT_SECONDS + Self::RATE_PERIOD {
-            self.rates = self.recent / self.recent_seconds;
-            self.recent = self.rates * Self::KEPT_SECONDS;
+        if self.recent_seconds >= Self::KEPT_SECONDS + Self::RATE_PERIOD_SECONDS {
+            self.game_and_present_fps = self.recent_counts / self.recent_seconds;
+            self.recent_counts = self.game_and_present_fps * Self::KEPT_SECONDS;
             self.recent_seconds = Self::KEPT_SECONDS;
         }
         self.graph.add(&frames);
     }
 
     pub fn draw(&self, canvas: &mut Canvas, refresh_rate: Option<u32>, is_limited: bool) {
-        let [fps, presents] = self.rates.round().to_array();
-        let shown = refresh_rate.map_or(presents, |rate| presents.min(rate as f32));
+        let [game_fps, present_fps] = self.game_and_present_fps.round().to_array();
+        let shown = refresh_rate.map_or(present_fps, |rate| present_fps.min(rate as f32));
         canvas.move_to(Self::RATES_START);
-        canvas.draw_text(&fps.to_string(), Self::OPACITY);
+        canvas.draw_text(&game_fps.to_string(), Self::OPACITY);
         canvas.draw_text(" | ", Self::FAINT_OPACITY);
         let limit_start = Vec2::new(canvas.position().x, Self::LIMIT_TOP);
         canvas.draw_text(&shown.to_string(), Self::OPACITY);

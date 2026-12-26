@@ -19,8 +19,7 @@ impl Feature {
         }
     }
 
-    /// Lets the hooks go on after a shutdown for as long as `is_busy` says so.
-    pub const fn open_while(self, is_busy: fn() -> bool) -> Self {
+    pub const fn delay_shutdown_while(self, is_busy: fn() -> bool) -> Self {
         Self { is_busy, ..self }
     }
 

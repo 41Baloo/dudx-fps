@@ -45,7 +45,7 @@ impl Draw {
     fn continues(&self, previous: &Self, in_view: impl Fn(Vec3) -> Vec3, frame_time: f32) -> bool {
         let before = previous.world.translation;
         let is_near = |place| self.world.translation.distance(place) <= MAX_SPEED * frame_time;
-        let aged = self.time - previous.time;
+        let aged = self.shader_time - previous.shader_time;
         self.mesh == previous.mesh
             && (is_near(before) || is_near(in_view(before)))
             && (!self.is_particle || aged > 0. && aged < 3. * frame_time)
@@ -97,7 +97,7 @@ impl FramePlan {
             };
             draw.world.translation += (draw.world.translation - before.world.translation) * steps;
             draw.center += (draw.center - before.center) * steps;
-            draw.time += (draw.time - before.time) * steps;
+            draw.shader_time += (draw.shader_time - before.shader_time) * steps;
             if !draw.matrix_range.is_empty()
                 && self.geometry_version(draw.mesh) == previous.geometry_version(draw.mesh)
             {

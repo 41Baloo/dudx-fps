@@ -21,15 +21,15 @@ impl GameClock {
         let measured = now - last;
         let layout = &game.engine().client;
         let client = game.client()?;
-        let game_length = game.read_field(&layout.frame_length, client)?;
-        let total = game.read_field(&layout.total_time, client)?;
+        let game_length = game.read_field(&layout.frame_seconds, client)?;
+        let total = game.read_field(&layout.total_seconds, client)?;
         let Some((length, total)) = Self::correct_times(game_length, total, measured) else {
             return Ok(());
         };
         unsafe {
-            game.write_field(&layout.frame_length, client, length)?;
-            game.write_field(&layout.total_time, client, total)?;
-            game.write(layout.global_time.address(), &[total as f32])
+            game.write_field(&layout.frame_seconds, client, length)?;
+            game.write_field(&layout.total_seconds, client, total)?;
+            game.write(layout.engine_total_seconds.address(), &[total as f32])
         }
     }
 

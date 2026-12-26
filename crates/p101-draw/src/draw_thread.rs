@@ -11,7 +11,7 @@ mod loop_control;
 mod tests;
 mod worker_handle;
 
-pub use command_buffer::Marker;
+pub use command_buffer::DrawMarker;
 
 use crate::plan_renderer::FAILED_COMPARISONS;
 use command_buffer::SplitDraws;
@@ -84,7 +84,7 @@ impl DrawThread {
             .ok_or(WorldFallback::NoDrawLoop)
     }
 
-    pub fn insert_marker(game: Game<'_>, marker: Marker) {
+    pub fn insert_marker(game: Game<'_>, marker: DrawMarker) {
         DrawLoop::try_with(game, |draw_loop| {
             draw_loop.encoder.commands.insert_marker(marker);
         });

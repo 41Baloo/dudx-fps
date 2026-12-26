@@ -48,8 +48,8 @@ pub struct TestMesh {
     pub palette: *mut DataStream,
     pub sort_key: *mut ExtraData,
     pub opacity: *mut ExtraData,
-    /// The time of the client, or the age of a particle.
-    pub time: *mut f32,
+    /// In seconds: the game's clock, or the age of a particle.
+    pub shader_time: *mut f32,
 }
 
 /// A buffer, the region of it that each submesh uses, and the name and index of each element.
@@ -134,7 +134,7 @@ impl TestGame {
             palette: null_mut(),
             sort_key,
             opacity,
-            time: engine.client.global_time.address(),
+            shader_time: engine.client.engine_total_seconds.address(),
         };
         self.bind_streams(&mesh);
         mesh
@@ -426,11 +426,11 @@ impl TestGame {
 
     pub fn rank(&self, mesh: &TestMesh) -> Option<i8> {
         let layout = &self.engine.extra_data;
-        let is_see_through = mesh.properties.get().material.get().alpha < 1.;
+        let is_translucent = mesh.properties.get().material.get().alpha < 1.;
         let rank = (layout.integer.get(mesh.sort_key) >> 24) as i8;
         let has_rank = layout.name.get(mesh.sort_key) == self.intern(Self::SORT_KEY_NAME);
         (has_rank && Self::is_sorted(mesh)).then_some(match rank {
-            1 if is_see_through => 0,
+            1 if is_translucent => 0,
             rank => rank,
         })
     }

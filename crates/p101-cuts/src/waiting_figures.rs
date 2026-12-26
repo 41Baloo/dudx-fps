@@ -18,7 +18,7 @@ use initialization::{AddSequenceName, EnterScene, Initialization};
 use new_figure::{CallbackType, LoadParts};
 
 pub(crate) static CUT: Cut = Cut::new("waiting figures")
-    .open_while(Initialization::can_pause)
+    .delay_shutdown_while(Initialization::can_pause)
     .with_hooks(|hooks| {
         hooks.add(
             |e| &e.controller_manager.add_sequence_name,

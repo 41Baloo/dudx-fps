@@ -14,7 +14,7 @@ pub(in crate::extract::meshes) struct InputPointers {
     pub path: Option<ArrayVec<(*const usize, usize), { Self::MAX_PATH_LEN }>>,
     pub effects: *mut EffectState,
     pub material: *mut MaterialProperty,
-    pub is_see_through: bool,
+    pub is_translucent: bool,
     /// The alpha of the material if the mesh has an alpha test.
     pub tested_alpha: Option<f32>,
     pub has_controller: bool,
@@ -88,7 +88,7 @@ impl InputPointers {
     }
 
     fn has_new_alpha(&self, material: &MaterialProperty) -> bool {
-        self.is_see_through != material.is_see_through()
+        self.is_translucent != material.is_translucent()
             || (self.tested_alpha).is_some_and(|alpha| alpha != material.alpha)
     }
 

@@ -197,7 +197,7 @@ impl TestScene {
             is_particle: false,
             world,
             center: world.translation,
-            time: 0.,
+            shader_time: 0.,
             pipeline_state_slot: slot,
             matrix_range: (first_bone..lists.skin_matrices.len()).into(),
             inputs: MeshInputs {

@@ -15,10 +15,10 @@ impl FrameCounter {
 
     pub fn is_due<T>(object: *mut T) -> bool {
         const PERIOD: u8 = 4;
-        Self::current() % u64::from(PERIOD) == u64::from(Self::phase(object, PERIOD))
+        Self::current() % u64::from(PERIOD) == u64::from(Self::offset_in_period(object, PERIOD))
     }
 
-    pub fn phase<T>(object: *mut T, period: u8) -> u8 {
+    pub fn offset_in_period<T>(object: *mut T, period: u8) -> u8 {
         const GOLDEN_RATIO: u64 = 0x9e37_79b9_7f4a_7c15;
         let mixed = (object.addr() as u64).wrapping_mul(GOLDEN_RATIO) >> 32;
         (mixed % u64::from(period)) as u8

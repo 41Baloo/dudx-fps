@@ -169,8 +169,8 @@ impl TestParticleSystem {
         let generation = self.random.u32(..) << 12 | tree.master_index as u32;
         let layout = &self.game.engine.node.local;
         let mut rotation = layout.get(self.masters[tree.master_index].root).rotation;
-        tree.mesh.time = arrays.ages.wrapping_add(index);
-        tree.mesh.time.set(age);
+        tree.mesh.shader_time = arrays.ages.wrapping_add(index);
+        tree.mesh.shader_time.set(age);
         (arrays.positions.wrapping_add(index)).set(position.to_array());
         arrays.generations.wrapping_add(index).set(generation);
         arrays.sizes.wrapping_add(index).set(size);

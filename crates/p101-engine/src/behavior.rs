@@ -27,9 +27,9 @@ layout! {
         /// Only a behavior of [`Self::tick_movement`] has the field.
         pub movement_state: FieldOffset<Behavior, MovementState> =
             code.field(stop_movement::MOVEMENT_STATE)?,
-        /// How fast the body tilts about each axis. Only a behavior of [`Self::tick_slope`] has it.
-        pub slope_speeds: FieldOffset<Behavior, [f32; 3]> =
-            code.field(smooth_slope::SLOPE_SPEEDS)?,
+        /// Only a behavior of [`Self::tick_slope`] has it.
+        pub tilt_speeds: FieldOffset<Behavior, [f32; 3]> =
+            code.field(smooth_slope::TILT_SPEEDS)?,
     }
 }
 
@@ -76,5 +76,5 @@ signatures! {
         0F 29 70 C8 0F 29 78 B8 44 0F 29 40 A8 44 0F 29 48 98 44 0F 29 50 88"
         [14.20] "48 8B C4 55 56 57 41 56 41 57 48 8D A8 F8 FD FF FF 48 81 EC E0 02 00 00 48 C7 45 60
         FE FF FF FF 48 89 58 18 0F 29 70 C8 0F 29 78 B8";
-    SMOOTH_SLOPE = SLOPE_SPEEDS: "49 8D 4F ?? E8 ?? ?? ?? ?? 48 8B C8 0F 28 D7 48 8D 55 C0";
+    SMOOTH_SLOPE = TILT_SPEEDS: "49 8D 4F ?? E8 ?? ?? ?? ?? 48 8B C8 0F 28 D7 48 8D 55 C0";
 }

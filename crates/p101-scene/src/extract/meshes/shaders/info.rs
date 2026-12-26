@@ -36,7 +36,6 @@ pub(in crate::extract::meshes) struct ShaderSampler {
 #[derive(Clone, Copy)]
 pub(in crate::extract::meshes) struct WantedAttribute {
     pub interned_name: *mut Name,
-    /// For a mesh without this extra data.
     pub default: ShaderAttribute,
 }
 

@@ -45,7 +45,7 @@ impl PendingPart {
             .address_in(body.object())?;
         Some(StrongPart {
             engine,
-            count: CountedPart(count),
+            count: CountedPart { count },
             body,
         })
     }
@@ -86,10 +86,12 @@ impl StrongPart {
     }
 }
 
-struct CountedPart(*mut u32);
+struct CountedPart {
+    count: *mut u32,
+}
 
 impl Drop for CountedPart {
     fn drop(&mut self) {
-        unsafe { *self.0 -= 1 };
+        unsafe { *self.count -= 1 };
     }
 }

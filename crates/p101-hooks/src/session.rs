@@ -25,7 +25,7 @@ pub struct StopSignal(Arc<AtomicBool>);
 
 impl StopSignal {
     /// Returns whether the thread may go on.
-    pub fn sleep(&self, time: Duration) -> bool {
+    pub fn sleep_unless_stopped(&self, time: Duration) -> bool {
         if !self.0.load(Acquire) {
             thread::park_timeout(time);
         }

@@ -13,7 +13,7 @@ use std::time::Duration;
 pub(crate) struct ParticleSystem {
     pub world: Transform,
     pub bound: BoundingSphere,
-    pub has_rotations: bool,
+    pub has_own_rotations: bool,
     pub particles: Vec<Particle>,
 }
 
@@ -22,7 +22,7 @@ impl From<stream::Particles<'_>> for ParticleSystem {
         Self {
             world: record.world.into(),
             bound: record.bound.into(),
-            has_rotations: record.has_rotations,
+            has_own_rotations: record.has_own_rotations,
             particles: record.particles.to_vec(),
         }
     }

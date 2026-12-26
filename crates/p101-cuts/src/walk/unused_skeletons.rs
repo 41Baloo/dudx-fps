@@ -70,7 +70,7 @@ impl UnusedSkeletons {
             )?,
             Override::hook(
                 engine,
-                |e| &e.node.collect,
+                |e| &e.node.collect_by_class,
                 CollectFromSkeleton::site(),
                 feature,
             )?,

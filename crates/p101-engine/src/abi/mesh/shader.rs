@@ -90,10 +90,9 @@ impl ConstantEntry {
     }
 }
 
-/// `Common` is the index of a map of the [`TexturingProperty`], `Shader` one of its `ShaderMaps`.
 #[derive(Clone, Copy, Debug)]
 pub enum StageMap {
-    Common(usize),
+    Texturing(usize),
     Shader(usize),
     Environment,
 }
@@ -109,8 +108,8 @@ impl D3dTextureStage {
         }
         let number = usize::from(self.map_selector as u16);
         match self.map_selector >> 20 & 0xff {
-            kind @ 0x02..=0x09 => Some(StageMap::Common(kind as usize - 2)),
-            0x10..=0x1f => Some(StageMap::Common(TexturingProperty::FIXED_MAPS + number)),
+            kind @ 0x02..=0x09 => Some(StageMap::Texturing(kind as usize - 2)),
+            0x10..=0x1f => Some(StageMap::Texturing(TexturingProperty::FIXED_MAPS + number)),
             0x20..=0x2f => Some(StageMap::Shader(number)),
             _ => None,
         }

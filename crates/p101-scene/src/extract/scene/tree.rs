@@ -158,7 +158,7 @@ impl SceneTree {
             previous_sibling: None,
             depth,
             child_count: 0,
-            role: parent.map_or(Role::AboveUnits, |parent| parent.role.of_child(class.kind)),
+            role: parent.map_or(Role::OutsideUnit, |parent| parent.role.of_child(class.kind)),
             waits_for_shader: false,
             is_in_particle_system: parent.is_some_and(|parent| {
                 parent.is_in_particle_system || parent.class.kind == NodeKind::ParticleSystem

@@ -196,7 +196,11 @@ impl Geometry {
             let usage = reader.read(reference.semantics.wrapping_add(index))?;
             let name = ShortName::read(reader.game, usage.name)?;
             let semantic = name.and_then(|name| Semantic::from_name(name.as_bytes()));
-            let Some((semantic, is_bind_pose)) = semantic else {
+            let Some(ParsedSemantic {
+                semantic,
+                is_bind_pose,
+            }) = semantic
+            else {
                 continue;
             };
             let element = reader.read(stream.elements.wrapping_add(index))?;
@@ -234,8 +238,13 @@ impl VertexFormat {
     }
 }
 
+struct ParsedSemantic {
+    semantic: Semantic,
+    is_bind_pose: bool,
+}
+
 impl Semantic {
-    fn from_name(name: &[u8]) -> Option<(Self, bool)> {
+    fn from_name(name: &[u8]) -> Option<ParsedSemantic> {
         let bind_pose = name.strip_suffix(b"_BP");
         let semantic = match bind_pose.unwrap_or(name) {
             b"POSITION" => Self::Position,
@@ -249,6 +258,9 @@ impl Semantic {
             b"COLOR" => Self::Color,
             _ => return None,
         };
-        Some((semantic, bind_pose.is_some()))
+        Some(ParsedSemantic {
+            semantic,
+            is_bind_pose: bind_pose.is_some(),
+        })
     }
 }

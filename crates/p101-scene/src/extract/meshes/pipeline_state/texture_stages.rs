@@ -59,7 +59,7 @@ impl TextureMapReader<'_, '_> {
         let (property, pointers) = (&self.property, &mut *self.pointers);
         let slot = match map {
             StageMap::Environment => return self.read_environment_map().map(Some),
-            StageMap::Common(index) => {
+            StageMap::Texturing(index) => {
                 pointers.add_to_path(property, |it| &it.maps);
                 property.map(index)
             }

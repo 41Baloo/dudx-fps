@@ -161,7 +161,7 @@ impl Culler<'_> {
             pipeline_state_slot: state.slot(),
             world,
             center: world_bound.center,
-            time: frame.time as f32,
+            shader_time: frame.time as f32,
             matrix_range,
             inputs: mesh.inputs,
             depth: state.sort_depth(forward.dot(world_bound.center), world_bound.radius),

@@ -187,7 +187,7 @@ impl PlannedDraw<'_> {
             ConstantSource::FogColor => color(self.pipeline_state().render_state.fog.color, 0.),
             ConstantSource::AmbientSum => lights().ambient_sum,
             ConstantSource::Light(light) => lights().value(light, self.draw),
-            ConstantSource::Time => [self.draw.time; 4],
+            ConstantSource::Time => [self.draw.shader_time; 4],
             ConstantSource::Attribute(name) => [self.pipeline_state().attribute(name).unwrap(); 4],
         };
         [value].into_iter().collect()

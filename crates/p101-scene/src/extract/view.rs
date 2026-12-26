@@ -36,7 +36,7 @@ impl WorldViewCall {
         }
         let camera = stream::Camera::read(game, self.camera)?;
         let frustum = FrustumPlanes::wider_than_engine(&camera).ok_or(WorldFallback::NoVolume)?;
-        let time = game.read_field(&game.engine().client.total_time, game.client()?)?;
+        let time = game.read_field(&game.engine().client.total_seconds, game.client()?)?;
         if !time.is_finite() {
             return Err(WorldFallback::InvalidTime.into());
         }

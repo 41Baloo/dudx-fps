@@ -11,8 +11,8 @@ use windows::{
 
 struct Core {
     cpu_set: u32,
-    /// Processor group and number of the core.
-    location: (u16, u8),
+    group: u16,
+    index: u8,
     /// Higher for faster cores.
     efficiency_class: u8,
     /// Higher for those that Windows favors among equally fast ones.
@@ -46,11 +46,15 @@ impl Core {
                 continue;
             }
             let set = unsafe { set.Anonymous.CpuSet };
-            let location = (set.Group, set.CoreIndex);
-            if cores.iter().all(|core| core.location != location) {
+            let (group, index) = (set.Group, set.CoreIndex);
+            if cores
+                .iter()
+                .all(|core| (core.group, core.index) != (group, index))
+            {
                 cores.push(Self {
                     cpu_set: set.Id,
-                    location,
+                    group,
+                    index,
                     efficiency_class: set.EfficiencyClass,
                     scheduling_class: unsafe { set.Anonymous2.SchedulingClass },
                 });

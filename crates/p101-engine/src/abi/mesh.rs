@@ -174,8 +174,7 @@ impl SkinningModifier {
 impl ParticleArrays {
     pub const MASTER_MASK: u32 = 0xfff;
 
-    /// If not, a particle has the rotation of its master.
-    pub fn has_rotations(&self) -> bool {
+    pub fn has_own_rotations(&self) -> bool {
         !self.angles.is_null() && !self.axes.is_null()
     }
 }

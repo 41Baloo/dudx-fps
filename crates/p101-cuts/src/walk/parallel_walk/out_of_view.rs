@@ -28,12 +28,12 @@ impl OutOfView {
         let Some(frustum) = frustum else {
             return;
         };
-        let Some(player_or_carrier) = frame.player_or_carrier(game) else {
+        let Some(player_top_level_node) = frame.player_top_level_node(game) else {
             return;
         };
         figures.retain(|&figure| {
             let status = frame.get(figure);
-            figure == player_or_carrier
+            figure == player_top_level_node
                 || status.is_forced
                 || !status.was_queued
                 || FrameCounter::is_due(figure)

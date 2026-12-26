@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    draw_thread::{Marker, PLAN_QUEUE},
+    draw_thread::{DrawMarker, PLAN_QUEUE},
     testing::{Color, Quad, TestScene},
 };
 use p101_hooks::{Shutdown, testing::TestProcess};
@@ -57,7 +57,7 @@ impl SplitGame {
         self.game.device.clear();
         unsafe { self.game.device.device.BeginScene() }.unwrap();
         self.split();
-        on_game_thread(|game| DrawThread::insert_marker(game, Marker::BlendedEnd));
+        on_game_thread(|game| DrawThread::insert_marker(game, DrawMarker::BlendedEnd));
         self.game.draw_strip(0);
         unsafe { self.game.device.device.EndScene() }.unwrap();
         self.game.present().unwrap();

@@ -68,15 +68,15 @@ impl PipelineState {
         let mut state =
             Self::read_with_properties(reader, shaders, extras, shader, &properties, pointers)?;
         if state.is_blended() {
-            let is_see_through = state.input_pointers.is_see_through;
+            let is_translucent = state.input_pointers.is_translucent;
             state.render_state.sort_key =
-                Some(SortKey::from_extras(reader, extras, is_see_through)?);
+                Some(SortKey::from_extras(reader, extras, is_translucent)?);
         }
         Ok(state)
     }
 
     fn is_blended(&self) -> bool {
-        self.render_state.alpha_blend.is_enabled || self.input_pointers.is_see_through
+        self.render_state.alpha_blend.is_enabled || self.input_pointers.is_translucent
     }
 
     /// `pointers` has the effects and the path up to the properties.
@@ -93,7 +93,7 @@ impl PipelineState {
         pointers.material = properties.material;
         let render_state = RenderState::from_properties(reader, properties, info.culling)?;
         let material = reader.game.read(properties.material)?;
-        pointers.is_see_through = material.is_see_through();
+        pointers.is_translucent = material.is_translucent();
         pointers.tested_alpha = render_state.alpha_test.map(|_| material.alpha);
         pointers.has_controller = reader.has_controller(properties.material)?;
         let stages = &info.stages;

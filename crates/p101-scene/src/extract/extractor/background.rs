@@ -29,7 +29,7 @@ impl BackgroundTask {
 impl Extractor {
     /// From the start of the update.
     const LOADING_BUDGET: Duration = Duration::from_micros(1200);
-    const LOADING_THRESHOLD: usize = 64;
+    const WAITING_MESH_THRESHOLD: usize = 64;
 
     pub(super) fn run_background_tasks(
         &mut self,
@@ -37,7 +37,7 @@ impl Extractor {
         timer: WorkTimer,
     ) -> Result<(), ExtractError> {
         let (scene, meshes) = (&mut self.scene, &mut self.meshes);
-        let duration = if scene.waiting_meshes.len() > Self::LOADING_THRESHOLD {
+        let duration = if scene.waiting_meshes.len() > Self::WAITING_MESH_THRESHOLD {
             Self::LOADING_BUDGET
         } else {
             Self::BACKGROUND_BUDGET

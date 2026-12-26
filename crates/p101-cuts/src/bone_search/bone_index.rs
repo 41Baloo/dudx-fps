@@ -71,7 +71,7 @@ impl BoneIndex {
         let find = game.read_method(&layout.find_by_name.slot, vtable)?;
         if find == Address::from_ptr(layout.find_by_name.target.address()) {
             Ok(true)
-        } else if find == Address::from_ptr(layout.find_self.address()) {
+        } else if find == Address::from_ptr(layout.find_self_by_name.address()) {
             Ok(false)
         } else {
             Err(CutError::UnknownVtable(Address::from_ptr(vtable)))

@@ -16,7 +16,8 @@ unsafe extern "system" fn DllMain(module: HMODULE, reason: u32, _: *mut c_void) 
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Direct3DCreate9(sdk_version: u32) -> *mut c_void {
-    let direct3d = SystemD3d9::get().map_or(null_mut(), |system| (system.create)(sdk_version));
+    let direct3d =
+        SystemD3d9::get().map_or(null_mut(), |system| (system.direct3d_create9)(sdk_version));
     unsafe { DrawThread::hook_device_creation(direct3d) };
     direct3d
 }
