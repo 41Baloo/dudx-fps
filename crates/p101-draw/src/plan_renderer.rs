@@ -172,7 +172,7 @@ impl PlanRenderer {
     }
 
     /// `engine_plan` is the plan of the frame that the engine drew, or `None` to compare nothing.
-    /// `camera_draws` replace the engine's draws in the world's view, in order; empty if it stays.
+    /// `camera_draws` replace the engine's draws in the world's view, in order.
     pub fn play<'c>(
         &mut self,
         split: &SplitPlan<'_>,

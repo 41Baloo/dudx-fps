@@ -2,7 +2,6 @@ use super::{CommandBuffer, DrawWorker, FramePlan};
 
 pub(super) struct Prediction {
     pub(super) plan: FramePlan,
-    /// Replacements for the engine's draws in the world's view. Empty if the camera stays.
     pub(super) engine_draws: Vec<Vec<u8>>,
 }
 
@@ -27,12 +26,9 @@ impl DrawWorker {
             return None;
         }
         let plan = frame.extrapolate(self.earlier_plans.front()?, seconds)?;
-        let engine_draws = if plan.camera() == frame.camera() {
-            vec![]
-        } else {
-            self.camera_encoder
-                .encode(commands, &self.interleaver, frame, &plan)?
-        };
+        let engine_draws = self
+            .camera_encoder
+            .encode(commands, &self.interleaver, frame, &plan)?;
         Some(Prediction { plan, engine_draws })
     }
 }
