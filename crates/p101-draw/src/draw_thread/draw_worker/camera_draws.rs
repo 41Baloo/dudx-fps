@@ -18,7 +18,7 @@ impl CameraDrawEncoder {
         self.registers.remove(&object);
     }
 
-    /// `None` if one of the engine's draws cannot be drawn with the camera of `moved_plan`.
+    /// `None` if a draw cannot follow the moving camera or `BlendedEnd` is missing.
     pub fn encode(
         &mut self,
         commands: &CommandBuffer,
@@ -26,25 +26,49 @@ impl CameraDrawEncoder {
         plan: &FramePlan,
         moved_plan: &FramePlan,
     ) -> Option<Vec<Vec<u8>>> {
+        let (camera, moved_camera) = (plan.camera(), moved_plan.camera());
+        let mut draw_cameras = HashMap::new();
+        for (marker, _) in commands.commands_by_marker() {
+            if let Some(DrawMarker::GameDraw { id: Some(id), .. }) = marker {
+                draw_cameras.insert(id, moved_camera);
+            }
+        }
+        for (draw, moved) in plan.draws().zip(moved_plan.draws()) {
+            if let Some(draw_camera) = draw_cameras.get_mut(&draw.id) {
+                draw_camera.world.translation -= moved.world.translation - draw.world.translation;
+            }
+        }
+        let camera_moves = moved_camera != camera;
+        if !camera_moves && draw_cameras.values().all(|it| *it == camera) {
+            return Some(vec![]);
+        }
+        let mut sky_camera = moved_camera;
+        sky_camera.world.translation = camera.world.translation;
         let mut state = interleaver.start_state().draw_state.clone();
         let objects = &interleaver.objects;
-        let mut sky_camera = moved_plan.camera();
-        sky_camera.world.translation = plan.camera().world.translation;
-        let sky_view = CameraMatrices::new(&sky_camera);
         let mut draws = vec![];
         for (marker, calls) in commands.commands_by_marker() {
-            let view = match marker {
-                None => None,
-                Some(DrawMarker::ViewBegin) => Some(&sky_view),
-                Some(DrawMarker::GameDraw { .. }) => Some(&moved_plan.matrices),
+            let draw_camera = match marker {
+                None => camera,
+                Some(DrawMarker::ViewBegin) => sky_camera,
+                Some(DrawMarker::GameDraw { id: None, .. }) => moved_camera,
+                Some(DrawMarker::GameDraw { id: Some(id), .. }) => draw_cameras[&id],
                 Some(DrawMarker::BlendedEnd) => return Some(draws),
             };
+            let view = (draw_camera != camera).then(|| CameraMatrices::new(&draw_camera));
             for command in calls {
                 state.apply(&command);
-                if let Some(view) = view
-                    && command.is_draw()
-                {
-                    draws.push(self.encode_draw(&command, &state, objects, view)?);
+                if marker.is_none() || !command.is_draw() {
+                    continue;
+                }
+                match view.and_then(|view| self.encode_draw(&command, &state, objects, &view)) {
+                    Some(draw) => draws.push(draw),
+                    None if view.is_some() && camera_moves => return None,
+                    None => {
+                        let mut copy = vec![];
+                        command.write(&mut copy);
+                        draws.push(copy);
+                    }
                 }
             }
         }
