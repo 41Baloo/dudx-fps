@@ -21,6 +21,9 @@ layout! {
         /// The forces or the colliders of a step. Other kinds of steps have no such list.
         pub influences: FieldOffset<SimulatorStep, DenseArray<ParticleInput>> =
             FieldOffset::new(0x50),
+        /// Makes the tree of a new particle, with the lights of its system.
+        pub make_tree: Method<Node, MakeParticleTree> =
+            vtable.method(0x150, "89 54 24 10 53 48 83 EC 50 48 89 6C 24 70")?,
         pub update_trees: Method<Node, UpdateNode> =
             code.function(UPDATE_TREES).method(UPDATE_SLOT)?,
         /// [`Self::update_trees`] begins with it.

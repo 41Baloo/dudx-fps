@@ -1,6 +1,6 @@
 use super::{
     CUT, gear_change::GearChange, initialization::Initialization, new_figure::NewFigure,
-    pending_part::PendingPart, shared_ptr::WeakPtr,
+    particle_lights::LAST_LIT_SYSTEM, pending_part::PendingPart, shared_ptr::WeakPtr,
 };
 use crate::uploads::Uploads;
 use p101_engine::abi::{Body, ClientObject, RenderBehavior};
@@ -115,6 +115,7 @@ impl Queue {
                 return;
             };
             let _scope = Scope::enter(&IS_RUNNING_STEP, true);
+            LAST_LIT_SYSTEM.set(None);
             if let Some(step) = figure.step.run(game) {
                 figure.step = step;
                 Self::with(|queue| queue.0.push_front(figure));

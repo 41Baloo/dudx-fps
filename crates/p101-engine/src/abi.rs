@@ -268,6 +268,7 @@ fn_types! {
     UpdateEffectsDown = (*mut Node, *mut mesh::EffectState);
     CullNode = (*mut Node, *mut Culler);
     CompleteSimulation = (*mut Simulator, *mut Node, *mut c_void) -> u8;
+    MakeParticleTree = (system: *mut Node, particle: u32);
     UpdateParticleBound = (*mut BoundUpdater, *mut Node);
     UpdateFlags = (node: *mut Node, needs_update: *mut u8, parent_moves: u8, is_rigid: *mut u8);
     UpdateControllers = (*mut Node, time: f32);

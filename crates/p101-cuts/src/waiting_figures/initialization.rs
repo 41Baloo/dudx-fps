@@ -141,10 +141,6 @@ impl Initialization {
         })
     }
 
-    pub fn can_pause() -> bool {
-        CURRENT_SLICE.get().is_some()
-    }
-
     pub fn is_of(&self, body: *mut Body, behavior: *mut RenderBehavior) -> bool {
         self.figure.part.body() == body && self.figure.behavior.object() == behavior
     }
