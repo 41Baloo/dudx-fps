@@ -5,6 +5,7 @@ mod gear_change;
 mod held_figure;
 mod initialization;
 mod new_figure;
+mod particle_lights;
 mod pending_part;
 mod queue;
 mod shared_ptr;
@@ -14,12 +15,14 @@ pub(crate) use queue::Queue;
 
 use crate::cut::Cut;
 use gear_change::{CollectOptions, UpdateAvatar};
-use initialization::{AddSequenceName, EnterScene, Initialization};
+use initialization::{AddSequenceName, EnterScene};
 use new_figure::{CallbackType, LoadParts};
+use particle_lights::MakeTree;
 
 pub(crate) static CUT: Cut = Cut::new("waiting figures")
-    .delay_shutdown_while(Initialization::can_pause)
+    .delay_shutdown_while(Queue::is_running_step)
     .with_hooks(|hooks| {
+        hooks.add(|e| &e.particles.make_tree, MakeTree::site())?;
         hooks.add(
             |e| &e.controller_manager.add_sequence_name,
             AddSequenceName::site(),
