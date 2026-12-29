@@ -1,4 +1,4 @@
-//! `cargo xtask release` makes a release, with `--no-watermark` one without the watermark.
+//! `cargo xtask release` makes a release.
 //! `cargo xtask check-client FOLDER` tests what of ours still fits the game, on images of its
 //! program saved with Process Dump while the game ran without us. Code of these images runs, so
 //! use only ones that you trust.
@@ -80,7 +80,6 @@ fn read_commit() -> Result<Vec<u8>, ReleaseError> {
 }
 
 struct Release {
-    has_watermark: bool,
     home: PathBuf,
     cargo_home: PathBuf,
 }
@@ -98,9 +97,6 @@ impl Release {
             .args(["build", "--release", "--locked", "--package", "p101-host"])
             .args(["--target-dir", "target"])
             .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
-        if !self.has_watermark {
-            build.args(["--features", "no-watermark"]);
-        }
         run("cargo build", &mut build)?;
         fs::read(path).map_err(at(path))
     }
@@ -221,7 +217,7 @@ fn read_licences(folder: &Path) -> Result<Vec<String>, ReleaseError> {
     Ok(licences)
 }
 
-fn make_release(has_watermark: bool) -> Result<(), ReleaseError> {
+fn make_release() -> Result<(), ReleaseError> {
     env::set_current_dir(ROOT).map_err(at(Path::new(ROOT)))?;
     let folder = Path::new(RELEASE_FOLDER);
     if folder.exists() {
@@ -231,7 +227,6 @@ fn make_release(has_watermark: bool) -> Result<(), ReleaseError> {
     let home = env::home_dir().ok_or(ReleaseError::NoHome)?;
     let cargo_home = env::var_os("CARGO_HOME").filter(|path| !path.is_empty());
     let release = Release {
-        has_watermark,
         cargo_home: cargo_home.map_or_else(|| home.join(".cargo"), PathBuf::from),
         home,
     };
@@ -251,8 +246,7 @@ fn make_release(has_watermark: bool) -> Result<(), ReleaseError> {
     save("LICENSE", include_bytes!("../../LICENSE"))?;
     save("NOTICES.txt", notices.as_bytes())?;
     save("d3d9.dll", &dll)?;
-    let watermark = if has_watermark { "with" } else { "without" };
-    println!("release {watermark} the watermark saved: {RELEASE_FOLDER}");
+    println!("release saved: {RELEASE_FOLDER}");
     Ok(())
 }
 
@@ -260,11 +254,10 @@ fn main() -> ExitCode {
     let arguments: Vec<_> = env::args().skip(1).collect();
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     let result = match arguments[..] {
-        ["release"] => make_release(true),
-        ["release", "--no-watermark"] => make_release(false),
+        ["release"] => make_release(),
         ["check-client", folder] => check_client(folder),
         _ => {
-            eprintln!("usage: cargo xtask release [--no-watermark]");
+            eprintln!("usage: cargo xtask release");
             eprintln!("       cargo xtask check-client FOLDER");
             eprintln!(
                 "       (runs code of the images in FOLDER, so use only ones that you trust)"

@@ -1,9 +1,6 @@
 use super::{
-    canvas::{Canvas, CanvasStyle},
-    game_window::GameWindow,
-    layered_window::LayeredWindow,
-    message_hook::MouseEvent,
-    placement::Placement,
+    canvas::Canvas, fps_display::FpsDisplay, game_window::GameWindow,
+    layered_window::LayeredWindow, message_hook::MouseEvent, placement::Placement,
 };
 use crate::settings::Setting;
 use glam::IVec2;
@@ -18,7 +15,6 @@ use windows::{
 
 pub struct MovableWindow {
     window: LayeredWindow,
-    save: fn(Placement),
     placement: Placement,
     left_press: Option<LeftPress>,
     is_right_clicked: bool,
@@ -32,11 +28,10 @@ struct LeftPress {
 }
 
 impl MovableWindow {
-    pub fn new<S: Setting<Value = Placement>>(style: &'static CanvasStyle) -> Result<Self> {
+    pub fn new() -> Result<Self> {
         Ok(Self {
-            window: LayeredWindow::new(style)?,
-            placement: S::load().clamped(),
-            save: S::save,
+            window: LayeredWindow::new(&FpsDisplay::STYLE)?,
+            placement: FpsDisplay::load().clamped(),
             left_press: None,
             is_right_clicked: false,
         })
@@ -119,7 +114,7 @@ impl MovableWindow {
 
     fn end_left_press(&mut self) {
         if self.left_press.take().is_some() {
-            (self.save)(self.placement);
+            FpsDisplay::save(self.placement);
         }
     }
 

@@ -21,8 +21,7 @@ const LEFT_RELEASE_ELSEWHERE: u32 = WM_APP + 2;
 const RIGHT_CLICK: u32 = WM_APP + 3;
 
 static FPS_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
-static WATERMARK_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
-static LEFT_PRESSED_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
+static IS_LEFT_PRESSED: AtomicBool = AtomicBool::new(false);
 static IS_RIGHT_PRESSED: AtomicBool = AtomicBool::new(false);
 
 /// The points are in pixels of the screen.
@@ -61,10 +60,9 @@ pub struct MessageHook {
 }
 
 impl MessageHook {
-    pub fn new([fps_window, watermark_window]: [HWND; 2], game_window: HWND) -> Self {
+    pub fn new(fps_window: HWND, game_window: HWND) -> Self {
         FPS_WINDOW.store(fps_window.0, Relaxed);
-        WATERMARK_WINDOW.store(watermark_window.0, Relaxed);
-        LEFT_PRESSED_WINDOW.store(null_mut(), Relaxed);
+        IS_LEFT_PRESSED.store(false, Relaxed);
         IS_RIGHT_PRESSED.store(false, Relaxed);
         let hook = unsafe {
             let thread_id = GetWindowThreadProcessId(game_window, None);
@@ -96,17 +94,18 @@ impl MessageHook {
             WM_MOUSEMOVE if !is_left_held => LEFT_RELEASE_ELSEWHERE,
             _ => return,
         };
-        let mut window = HWND(LEFT_PRESSED_WINDOW.swap(null_mut(), Relaxed));
+        let mut is_ours = IS_LEFT_PRESSED.swap(false, Relaxed);
         if event == LEFT_PRESS {
-            window = Self::window_at(Self::cursor(message)).unwrap_or_default();
-            LEFT_PRESSED_WINDOW.store(window.0, Relaxed);
+            is_ours = Self::is_over_fps(Self::cursor(message));
+            IS_LEFT_PRESSED.store(is_ours, Relaxed);
         }
-        if window.0.is_null() {
+        if !is_ours {
             return;
         }
+        let fps_window = Some(HWND(FPS_WINDOW.load(Relaxed)));
         let POINT { x, y } = Self::cursor(message);
         let (x, y) = (WPARAM(x as usize), LPARAM(y as isize));
-        let _ = unsafe { PostMessageW(Some(window), event, x, y) };
+        let _ = unsafe { PostMessageW(fps_window, event, x, y) };
         if event != LEFT_RELEASE_ELSEWHERE {
             message.message = WM_NULL;
         }
@@ -118,8 +117,7 @@ impl MessageHook {
             WM_RBUTTONUP => false,
             _ => return,
         };
-        let fps_window = Some(HWND(FPS_WINDOW.load(Relaxed)));
-        let is_over_fps = Self::window_at(Self::cursor(message)) == fps_window;
+        let is_over_fps = Self::is_over_fps(Self::cursor(message));
         let was_pressed = IS_RIGHT_PRESSED.swap(is_press && is_over_fps, Relaxed);
         let is_ours = if is_press { is_over_fps } else { was_pressed };
         if !is_ours {
@@ -127,6 +125,7 @@ impl MessageHook {
         }
         message.message = WM_NULL;
         if !is_press && is_over_fps {
+            let fps_window = Some(HWND(FPS_WINDOW.load(Relaxed)));
             let _ = unsafe { PostMessageW(fps_window, RIGHT_CLICK, WPARAM(0), LPARAM(0)) };
         }
     }
@@ -138,15 +137,13 @@ impl MessageHook {
         cursor
     }
 
-    fn window_at(cursor: POINT) -> Option<HWND> {
-        let windows = [&FPS_WINDOW, &WATERMARK_WINDOW].map(|window| HWND(window.load(Relaxed)));
-        windows.into_iter().find(|&window| {
-            let mut area = RECT::default();
-            unsafe {
-                (LoadedModule::is_wine() || IsWindowVisible(window).as_bool())
-                    && GetWindowRect(window, &mut area).is_ok()
-                    && PtInRect(&area, cursor).as_bool()
-            }
-        })
+    fn is_over_fps(cursor: POINT) -> bool {
+        let fps_window = HWND(FPS_WINDOW.load(Relaxed));
+        let mut area = RECT::default();
+        unsafe {
+            (LoadedModule::is_wine() || IsWindowVisible(fps_window).as_bool())
+                && GetWindowRect(fps_window, &mut area).is_ok()
+                && PtInRect(&area, cursor).as_bool()
+        }
     }
 }

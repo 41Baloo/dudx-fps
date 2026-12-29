@@ -15,10 +15,8 @@ pub struct CanvasStyle {
     pub is_animated: bool,
     pub size: Vec2,
     pub font: &'static str,
-    pub font_weight: FONT_WEIGHT,
     pub slot: SpriteSlot,
     pub text_size: f32,
-    pub letter_spacing: f32,
 }
 
 /// Drawing coordinates are in pixels at scale one.
@@ -71,8 +69,8 @@ impl Bitmap {
 impl Canvas {
     pub fn new(style: &CanvasStyle, scale: f32, is_sprite: bool) -> Result<Self> {
         let bitmap = Bitmap::new((style.size * scale).round().as_ivec2())?;
-        let to_pixels = |length: f32| (length * scale).round() as i32;
-        let font = Self::font(style, to_pixels(style.text_size), is_sprite);
+        let text_height = (style.text_size * scale).round() as i32;
+        let font = Self::font(style, text_height, is_sprite);
         let dc = unsafe { CreateCompatibleDC(None) };
         if dc.is_invalid() {
             return Err(Error::from_thread());
@@ -82,7 +80,6 @@ impl Canvas {
             SelectObject(dc, (*font).into());
             SetTextAlign(dc, TA_BASELINE | TA_UPDATECP);
             SetBkMode(dc, TRANSPARENT);
-            SetTextCharacterExtra(dc, to_pixels(style.letter_spacing));
         }
         Ok(Self {
             dc,
@@ -100,7 +97,6 @@ impl Canvas {
             ..Default::default()
         };
         if is_sprite {
-            font.lfWeight = style.font_weight.0 as i32;
             font.lfPitchAndFamily = FF_SWISS.0;
         }
         for (target, unit) in font.lfFaceName.iter_mut().zip(style.font.encode_utf16()) {
