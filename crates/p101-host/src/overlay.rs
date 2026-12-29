@@ -12,7 +12,6 @@ mod placement;
 #[cfg(test)]
 mod tests;
 mod update_notice;
-mod watermark;
 
 use crate::{refresh_rate_limit::RefreshRateLimit, settings::Setting};
 use fps_display::FpsDisplay;
@@ -28,13 +27,11 @@ use std::{
     time::{Duration, Instant},
 };
 pub use update_notice::UpdateNotice;
-use watermark::Watermark;
 use windows::core::Result;
 
 pub struct Overlay {
     _message_hook: MessageHook,
     fps_window: MovableWindow,
-    watermark_window: Option<MovableWindow>,
     fps_display: FpsDisplay,
 }
 
@@ -73,16 +70,10 @@ impl Overlay {
     }
 
     fn new(game_window: &GameWindow) -> Result<Self> {
-        let fps_window = MovableWindow::new::<FpsDisplay>(&FpsDisplay::STYLE)?;
-        let watermark_window = (!cfg!(feature = "no-watermark"))
-            .then(|| MovableWindow::new::<Watermark>(&Watermark::STYLE))
-            .transpose()?;
-        let watermark_handle = watermark_window.as_ref().map(MovableWindow::handle);
-        let handles = [fps_window.handle(), watermark_handle.unwrap_or_default()];
+        let fps_window = MovableWindow::new()?;
         Ok(Self {
-            _message_hook: MessageHook::new(handles, game_window.handle),
+            _message_hook: MessageHook::new(fps_window.handle(), game_window.handle),
             fps_window,
-            watermark_window,
             fps_display: FpsDisplay::default(),
         })
     }
@@ -95,9 +86,6 @@ impl Overlay {
             let Some(game_window) = GameWindow::in_foreground() else {
                 FrameTracker::restart();
                 self.fps_window.hide();
-                if let Some(window) = &mut self.watermark_window {
-                    window.hide();
-                }
                 continue;
             };
             self.fps_display.update(FrameTracker::take_frame_times());
@@ -105,15 +93,12 @@ impl Overlay {
                 is_fps_hidden = !is_fps_hidden;
                 Self::save(is_fps_hidden);
             }
-            self.update_windows(&game_window, is_fps_hidden)?;
+            self.update_window(&game_window, is_fps_hidden)?;
         }
         Ok(())
     }
 
-    fn update_windows(&mut self, game_window: &GameWindow, is_fps_hidden: bool) -> Result<()> {
-        if let Some(window) = &mut self.watermark_window {
-            window.update(game_window, Watermark::draw)?;
-        }
+    fn update_window(&mut self, game_window: &GameWindow, is_fps_hidden: bool) -> Result<()> {
         if is_fps_hidden {
             self.fps_window.hide();
             return Ok(());

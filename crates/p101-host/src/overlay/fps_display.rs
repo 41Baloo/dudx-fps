@@ -7,7 +7,6 @@ use super::{
 use crate::settings::Setting;
 use glam::Vec2;
 use p101_draw::SpriteSlot;
-use windows::Win32::Graphics::Gdi::FW_DONTCARE;
 
 #[derive(Default)]
 pub struct FpsDisplay {
@@ -28,10 +27,8 @@ impl FpsDisplay {
         is_animated: true,
         size: Vec2::new(104.0, 34.0),
         font: "Segoe UI Semilight",
-        font_weight: FW_DONTCARE,
         slot: SpriteSlot::Fps,
         text_size: 13.0,
-        letter_spacing: 0.0,
     };
 
     const OPACITY: u8 = 235;

@@ -16,10 +16,6 @@ impl Placement {
         position: Vec2::new(0.5, 0.0),
         scale: 1.0,
     };
-    pub const BELOW_GAME_BUTTONS: Self = Self {
-        position: Vec2::new(1.0, 0.119),
-        scale: 1.0,
-    };
 
     pub fn clamped(self) -> Self {
         let [smallest, .., largest] = Self::SCALES;

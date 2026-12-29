@@ -14,20 +14,19 @@ use windows::{
 
 static ARE_IN_USE: AtomicBool = AtomicBool::new(false);
 static SPRITES: Mutex<Sprites> = Mutex::new(Sprites {
-    slots: [Sprite::EMPTY; 3],
+    slots: [Sprite::EMPTY; 2],
     saved_state: None,
 });
 
 #[derive(Clone, Copy)]
 pub enum SpriteSlot {
     Fps,
-    Watermark,
     Notice,
 }
 
 /// Only the presenting thread and the game's device hooks may release Direct3D objects.
 pub(crate) struct Sprites {
-    slots: [Sprite; 3],
+    slots: [Sprite; 2],
     saved_state: Option<(usize, SharedObject<IDirect3DStateBlock9>)>,
 }
 

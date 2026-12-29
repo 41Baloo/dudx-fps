@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 use windows::{
-    Win32::Graphics::Gdi::{FW_DONTCARE, SetTextAlign, TA_BASELINE, TA_CENTER, TA_UPDATECP},
+    Win32::Graphics::Gdi::{SetTextAlign, TA_BASELINE, TA_CENTER, TA_UPDATECP},
     core::Result,
 };
 
@@ -26,10 +26,8 @@ impl UpdateNotice {
         is_animated: false,
         size: Vec2::new(440.0, 46.0),
         font: "Segoe UI",
-        font_weight: FW_DONTCARE,
         slot: SpriteSlot::Notice,
         text_size: 16.0,
-        letter_spacing: 0.0,
     };
     const OPACITY: u8 = 235;
     const UPDATE_PERIOD: Duration = Duration::from_millis(15);
